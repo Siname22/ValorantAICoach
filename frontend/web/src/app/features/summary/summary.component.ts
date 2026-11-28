@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, OnInit, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { BentoCardComponent } from '../../shared/ui/bento-card/bento-card.component';
@@ -6,6 +6,7 @@ import { I18N_ES } from '../../core/i18n/es';
 import { ApiClientService } from '../../core/api/api-client.service';
 import { ActivePlayerService, parseRiotId } from '../../core/player/active-player.service';
 import { evidencedPriorities } from '../reports/report-detail.component';
+import { TokenService } from '../../core/auth/token.service';
 import {
   PlayerProfile,
   PlayerMatch,
@@ -551,6 +552,25 @@ export class SummaryComponent implements OnInit {
   readonly i18n = I18N_ES;
   private readonly api = inject(ApiClientService);
   private readonly activePlayer = inject(ActivePlayerService);
+  private readonly token = inject(TokenService);
+  private observedVersion = this.activePlayer.version();
+  private observedToken = this.token.currentToken();
+
+  constructor() {
+    effect(() => {
+      const version = this.activePlayer.version();
+      const token = this.token.currentToken();
+      if (version === this.observedVersion && token === this.observedToken) return;
+      this.observedVersion = version;
+      this.observedToken = token;
+      untracked(() => {
+        this.latestReport.set(null);
+        this.latestPlanItems.set([]);
+        this.playerProfile.set(null);
+        this.matches.set([]);
+      });
+    });
+  }
 
   searchQuery = '';
   selectedRegion = 'eu';
@@ -610,7 +630,7 @@ export class SummaryComponent implements OnInit {
     const report = this.latestReport();
     if (report) {
       const priority = evidencedPriorities({ payload: report.payload ?? {}, evidence: report.evidence })
-        .find((item) => item.conclusion.startsWith('Economía:'));
+        .find((item) => item.focus === 'economy');
       if (priority) return `Diagnóstico del informe: ${priority.conclusion}. Evidencia: ${priority.evidence[0]}`;
     }
     return 'Sin telemetría económica suficiente. Sincroniza partidas o genera un informe táctico para analizar la disciplina de compra.';
@@ -629,7 +649,7 @@ export class SummaryComponent implements OnInit {
     const report = this.latestReport();
     if (report) {
       const priority = evidencedPriorities({ payload: report.payload ?? {}, evidence: report.evidence })
-        .find((item) => item.conclusion.startsWith('Rol '));
+        .find((item) => item.focus === 'role');
       if (priority) return `Diagnóstico de rol del informe: ${priority.conclusion}. Evidencia: ${priority.evidence[0]}`;
     }
     const m = this.matches();
@@ -666,6 +686,7 @@ export class SummaryComponent implements OnInit {
 
     // Switching player: drop everything that belonged to the previous one.
     this.activePlayer.set({ gameName, tagLine, region });
+    this.observedVersion = this.activePlayer.version();
     const version = this.activePlayer.version();
     this.playerProfile.set(null);
     this.matches.set([]);
@@ -739,9 +760,10 @@ export class SummaryComponent implements OnInit {
   }
 
   private loadCoachingReport(gameName: string, tagLine: string, region: string, version: number): void {
+    const token = this.token.getToken();
     this.api.getCoachingReports(gameName, tagLine, 1, region).subscribe({
       next: (res: { reports: CoachingReportSummary[]; count: number }) => {
-        if (!this.activePlayer.isCurrent(gameName, tagLine, region, version)) return;
+        if (token !== this.token.getToken() || !this.activePlayer.isCurrent(gameName, tagLine, region, version)) return;
         if (res.reports && res.reports.length > 0) {
           const report = res.reports[0];
           this.latestReport.set(report);
@@ -753,7 +775,7 @@ export class SummaryComponent implements OnInit {
         }
       },
       error: () => {
-        if (this.activePlayer.isCurrent(gameName, tagLine, region, version)) {
+        if (token === this.token.getToken() && this.activePlayer.isCurrent(gameName, tagLine, region, version)) {
           this.dataError.set('No se pudo cargar el último informe.');
         }
       },

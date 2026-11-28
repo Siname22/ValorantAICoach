@@ -8,13 +8,21 @@ aceptan `region`. La vista envía la región activa en ambas llamadas. La API
 devuelve `payload` y `evidence`; el servidor comprueba propietario, jugador y
 región antes de entregar el informe por ID.
 
-La pantalla abre el informe guardado por ID y muestra hasta dos prioridades
-del `critical_flaws` del servidor. Cada prioridad necesita una evidencia
-cuantificable de la misma área; el ejercicio solo se muestra si `training_plan`
-incluye uno para esa área. Si faltan evidencias, no presenta conclusiones ni
-consejos personalizados. Los informes anteriores sin `sample_matches` indican
-que el tamaño de la muestra no está disponible. El resumen evita presentar un
-plan sin evidencias y conserva los estados vacíos y de error.
+La pantalla abre el informe guardado por ID y muestra hasta dos entradas de
+`grounded_priorities`. El servidor crea cada entrada con una conclusión,
+evidencia concreta y un ejercicio propuesto de su agente de origen; no enlaza
+conclusiones con métricas solo por pertenecer a la misma área. Los informes
+anteriores sin este campo muestran sus observaciones, pero no convierten el
+antiguo texto libre en un plan personalizado. Tampoco se muestra la síntesis
+general si no puede verificarse el soporte de cada afirmación. Los informes
+anteriores sin `sample_matches` indican que la muestra no está disponible; un
+valor de cero se presenta expresamente. Resumen aplica las mismas prioridades
+y limpia el plan al cambiar de sesión o jugador.
+
+Tras generar un informe, la vista comprueba su lectura por ID antes de añadirlo
+al historial. Si el almacenamiento no está disponible, conserva en pantalla
+la respuesta auténtica de generación y advierte que no pudo confirmar el
+guardado. La lectura por ID tiene un límite de 15 segundos y ofrece reintento.
 
 El orquestador actual utiliza únicamente la primera partida de las que
 recupera. Los informes nuevos guardan `sample_matches=1` cuando existe una
@@ -22,7 +30,7 @@ partida analizada, o `0` si no la hay. Analizar varias partidas de forma real
 queda pendiente; no se presenta el número de partidas recuperadas como muestra
 del informe.
 
-## Validación local del 28 de noviembre de 2026
+## Validación local del 28 y 29 de noviembre de 2026
 
 Entorno: Angular y FastAPI con Compose, PostgreSQL 16 y proveedor de datos real.
 Alembic se aplicó hasta `20261126_01` en una base de pruebas aislada.
@@ -36,9 +44,10 @@ Alembic se aplicó hasta `20261126_01` en una base de pruebas aislada.
 | Consulta del segundo informe desde otra cuenta | HTTP 404; historial de esa cuenta vacío |
 | Sin informe para el jugador seleccionado | Estado vacío, sin datos de ejemplo |
 | Resumen tras generar otro informe real | Plan vacío cuando el informe no aporta prioridades con evidencia suficiente |
+| Nueva versión con asociaciones explícitas | Generación HTTP 200, `grounded_priorities` presente, guardado y reapertura tras recarga; cero prioridades observadas en ese caso |
 
-Los tres informes reales devolvieron evidencias pero ninguna prioridad en
-`critical_flaws`. La interfaz no creó prioridades ni ejercicios para ellos.
+Los cuatro informes reales observados devolvieron evidencias pero ninguna prioridad
+en `critical_flaws`. La interfaz no creó prioridades ni ejercicios para ellos.
 Las pruebas de interfaz con respuestas API controladas cubren dos prioridades
 con evidencia, datos parciales y ausencia de evidencia. Por tanto, falta
 validar visualmente un plan real con prioridades cuando el proveedor devuelva

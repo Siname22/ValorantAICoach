@@ -159,6 +159,55 @@ class ReportWriterAgent(BaseAgent[ReportWriterInput, ReportWriterOutput]):
         if "evidence" in role_an and isinstance(role_an["evidence"], list):
             evidence.extend(role_an["evidence"])
 
+        # Only expose priorities with an explicit source observation. Broad
+        # agent-area similarity cannot establish that a metric proves a flaw.
+        grounded_priorities: list[dict[str, Any]] = []
+        combat_evidence = next(
+            (
+                ev
+                for ev in match_an.get("evidence", [])
+                if isinstance(ev, dict)
+                and ev.get("metric") == "kd_ratio"
+                and isinstance(ev.get("value"), (int, float))
+                and 0 <= ev["value"] < 0.9
+            ),
+            None,
+        )
+        if combat_evidence is not None:
+            grounded_priorities.append(
+                {
+                    "area": "combat",
+                    "conclusion": (
+                        f"Balance de bajas y muertes: K/D {combat_evidence['value']} "
+                        "en la partida analizada."
+                    ),
+                    "evidence": [combat_evidence],
+                    "exercise": match_an.get("drill"),
+                }
+            )
+        force_risk = next(
+            (
+                ev
+                for ev in econ_an.get("evidence", [])
+                if isinstance(ev, dict)
+                and ev.get("type") == "force_buy_risk"
+                and isinstance(ev.get("remaining"), (int, float))
+                and 0 <= ev["remaining"] < 500
+            ),
+            None,
+        )
+        if force_risk is not None:
+            grounded_priorities.append(
+                {
+                    "area": "economy",
+                    "conclusion": (
+                        "Compra forzada con menos de 500 créditos restantes registrada."
+                    ),
+                    "evidence": [force_risk],
+                    "exercise": econ_an.get("drill"),
+                }
+            )
+
         return ReportWriterOutput(
             report_id=report_id,
             title=title,
@@ -167,6 +216,7 @@ class ReportWriterAgent(BaseAgent[ReportWriterInput, ReportWriterOutput]):
             critical_flaws=flaws,
             training_plan=training_plan,
             evidence=evidence,
+            grounded_priorities=grounded_priorities,
         )
 
 

@@ -1,5 +1,7 @@
 from typing import Any
 
+from pydantic import Field
+
 from agents.shared.models import AgentModel
 
 
@@ -24,3 +26,4 @@ class ReportWriterOutput(AgentModel):
     critical_flaws: list[str]
     training_plan: list[str]
     evidence: list[dict[str, Any]]
+    grounded_priorities: list[dict[str, Any]] = Field(default_factory=list)

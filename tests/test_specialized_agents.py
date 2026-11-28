@@ -136,6 +136,40 @@ async def test_report_writer_synthesis(agent_context):
     assert len(result.critical_flaws) >= 3
     assert len(result.training_plan) >= 3
     assert len(result.evidence) >= 3
+    assert result.grounded_priorities == []
+
+
+@pytest.mark.asyncio
+async def test_report_writer_links_each_priority_to_its_own_observation(agent_context):
+    result = await ReportWriterAgent().run(
+        ReportWriterInput(
+            player_name="Sample",
+            player_tag="TAG",
+            match_analysis={
+                "main_mistake": "Déficit en el balance de bajas/muertes.",
+                "drill": "Practicar duelos coordinados.",
+                "evidence": [{"metric": "kd_ratio", "value": 0.7}],
+            },
+            economy_analysis={
+                "main_mistake": "Compras forzadas arriesgadas.",
+                "drill": "Revisar la compra.",
+                "evidence": [{"type": "force_buy_risk", "round": 2, "remaining": 200}],
+            },
+            role_analysis={
+                "main_mistake": "Uso deficiente de utilidad.",
+                "drill": "Practicar utilidad.",
+                "evidence": [{"role_score": 50.0}],
+            },
+        ),
+        agent_context,
+    )
+    assert len(result.grounded_priorities) == 2
+    assert result.grounded_priorities[0]["area"] == "combat"
+    assert result.grounded_priorities[0]["evidence"] == [
+        {"metric": "kd_ratio", "value": 0.7}
+    ]
+    assert result.grounded_priorities[1]["area"] == "economy"
+    assert result.grounded_priorities[1]["evidence"][0]["remaining"] == 200
 
 
 @pytest.mark.asyncio

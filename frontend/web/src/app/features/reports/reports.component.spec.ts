@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { ReportsComponent } from './reports.component';
@@ -174,6 +174,40 @@ describe('ReportsComponent', () => {
     expect(f.componentInstance.statusMessage()).toBe('Sin partidas suficientes');
     expect(f.componentInstance.reports().length).toBe(0);
   });
+
+  it('shows the generated response without claiming persistence when storage is unavailable', () => {
+    apiSpy.generateCoachingReport.and.returnValue(of({ id: 'ephemeral', payload: { sample_matches: 0 }, evidence: [] }));
+    apiSpy.getCoachingReport.and.returnValue(throwError(() => new Error('404')));
+    const f = create();
+    f.componentInstance.onGenerateReport();
+    f.detectChanges();
+    expect(f.componentInstance.selectedReport()?.id).toBe('ephemeral');
+    expect(f.componentInstance.reports()).toEqual([]);
+    expect(f.componentInstance.statusMessage()).toContain('guardado');
+    expect(f.nativeElement.querySelector('[data-testid="detail-error"]')).toBeNull();
+  });
+
+  it('keeps an explicit saved-report selection when generation finishes later', () => {
+    const pending = new Subject<CoachingReportDetailResponse>();
+    apiSpy.getCoachingReports.and.returnValue(of({ reports: [{ id: 'saved', payload: {} }], count: 1 }));
+    apiSpy.generateCoachingReport.and.returnValue(pending);
+    const f = create();
+    f.componentInstance.onGenerateReport();
+    f.componentInstance.openReport('saved');
+    pending.next({ id: 'new', payload: { sample_matches: 1 }, evidence: [] });
+    expect(f.componentInstance.selectedReport()?.id).toBe('saved');
+  });
+
+  it('offers retry after a report detail request times out', fakeAsync(() => {
+    apiSpy.getCoachingReports.and.returnValue(of({ reports: [{ id: 'saved', payload: {} }], count: 1 }));
+    apiSpy.getCoachingReport.and.returnValue(new Subject<CoachingReportDetailResponse>());
+    const f = create();
+    expect(f.componentInstance.loadingDetail()).toBeTrue();
+    tick(15_001);
+    f.detectChanges();
+    expect(f.componentInstance.loadingDetail()).toBeFalse();
+    expect(f.nativeElement.querySelector('[data-testid="detail-error"]')).toBeTruthy();
+  }));
 
   it('shows a recoverable error when an older report cannot be retrieved by ID', () => {
     apiSpy.getCoachingReports.and.returnValue(of({ reports: [{ id: 'saved', payload: {} }], count: 1 }));

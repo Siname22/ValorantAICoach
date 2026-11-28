@@ -6,6 +6,7 @@ import { I18N_ES } from '../../core/i18n/es';
 import { ApiClientService } from '../../core/api/api-client.service';
 import { ActivePlayerService } from '../../core/player/active-player.service';
 import { TokenService } from '../../core/auth/token.service';
+import { timeout } from 'rxjs';
 import { ReportDetailComponent } from './report-detail.component';
 import {
   CoachingReportDetailResponse,
@@ -320,7 +321,7 @@ export class ReportsComponent {
     this.selectedReport.set(null);
     this.detailError.set(null);
     this.loadingDetail.set(true);
-    this.api.getCoachingReport(p.gameName, p.tagLine, reportId, p.region).subscribe({
+    this.api.getCoachingReport(p.gameName, p.tagLine, reportId, p.region).pipe(timeout(15_000)).subscribe({
       next: (report) => {
         if (requestVersion !== this.detailRequestVersion || token !== this.token.getToken() ||
             !this.activePlayer.isCurrent(p.gameName, p.tagLine, p.region, version)) return;
@@ -363,6 +364,7 @@ export class ReportsComponent {
     if (!p) return;
     const version = this.activePlayer.version();
     const token = this.token.getToken();
+    const selectionAtStart = this.detailRequestVersion;
     this.generating.set(true);
     this.statusMessage.set('Iniciando orquestación de agentes especializados...');
 
@@ -371,12 +373,39 @@ export class ReportsComponent {
         if (token !== this.token.getToken() || !this.activePlayer.isCurrent(p.gameName, p.tagLine, p.region, version)) return;
         this.generating.set(false);
         if (detail && detail.id && detail.payload) {
-          ++this.historyRequestVersion;
-          this.statusMessage.set('¡Informe de coaching generado con éxito!');
-          const item = toReportSummary(detail);
-          this.reports.update((list) => [item, ...list.filter((r) => r.id !== item.id)]);
-          this.openReport(item.id);
-          this.loadProgression(version);
+          const autoSelect = selectionAtStart === this.detailRequestVersion;
+          const selectedVersion = autoSelect ? ++this.detailRequestVersion : null;
+          if (autoSelect) {
+            this.selectedReportId.set(detail.id);
+            this.selectedReport.set(detail);
+            this.detailError.set(null);
+            this.loadingDetail.set(true);
+          }
+          const readbackFailed = () => {
+            if (token !== this.token.getToken() || !this.activePlayer.isCurrent(p.gameName, p.tagLine, p.region, version)) return;
+            if (autoSelect && selectedVersion === this.detailRequestVersion) {
+              this.selectedReport.set(detail);
+              this.loadingDetail.set(false);
+            }
+            this.statusMessage.set('Informe generado, pero no se pudo confirmar que esté guardado.');
+          };
+          this.api.getCoachingReport(p.gameName, p.tagLine, detail.id, p.region)
+            .pipe(timeout(15_000)).subscribe({
+              next: (saved) => {
+                if (token !== this.token.getToken() || !this.activePlayer.isCurrent(p.gameName, p.tagLine, p.region, version)) return;
+                if (saved?.id !== detail.id) { readbackFailed(); return; }
+                ++this.historyRequestVersion;
+                const item = toReportSummary(saved);
+                this.reports.update((list) => [item, ...list.filter((r) => r.id !== item.id)]);
+                if (autoSelect && selectedVersion === this.detailRequestVersion) {
+                  this.selectedReport.set(saved);
+                  this.loadingDetail.set(false);
+                }
+                this.statusMessage.set('¡Informe de coaching generado con éxito!');
+                this.loadProgression(version);
+              },
+              error: readbackFailed,
+            });
         } else {
           this.statusMessage.set('El servidor no devolvió un informe. No hay datos suficientes todavía.');
         }

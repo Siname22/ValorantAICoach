@@ -14,17 +14,26 @@ describe('ReportDetailComponent', () => {
     const view = render({
       id: 'report-a',
       payload: {
-        executive_summary: 'Síntesis observada',
         sample_matches: 2,
-        critical_flaws: [
-          'Combate: mejorar duelos',
-          'Economía: revisar compras',
-          'Rol: revisar apoyo',
-        ],
-        training_plan: [
-          'Mecánica: práctica de duelos',
-          'Finanzas: revisar compra',
-          'Rol: práctica de apoyo',
+        grounded_priorities: [
+          {
+            area: 'combat',
+            conclusion: 'K/D observado: 0.8',
+            evidence: [{ metric: 'kd_ratio', value: 0.8 }],
+            exercise: 'práctica de duelos',
+          },
+          {
+            area: 'economy',
+            conclusion: 'Compra forzada registrada',
+            evidence: [{ type: 'force_buy_risk', round: 2, remaining: 200 }],
+            exercise: 'revisar compra',
+          },
+          {
+            area: 'role',
+            conclusion: 'Rol: revisar apoyo',
+            evidence: [{ role: 'Initiator', role_score: 60 }],
+            exercise: 'práctica de apoyo',
+          },
         ],
       },
       evidence: [
@@ -34,9 +43,8 @@ describe('ReportDetailComponent', () => {
       ],
     });
     expect(view.querySelectorAll('[data-testid="report-priority"]').length).toBe(2);
-    expect(view.textContent).toContain('Síntesis observada');
     expect(view.textContent).toContain('K/D: 0.8');
-    expect(view.textContent).toContain('Valoración económica: 55/100 · compras forzadas: 2');
+    expect(view.textContent).toContain('200 créditos restantes');
     expect(view.textContent).toContain('práctica de duelos');
     expect(view.textContent).toContain('2 partidas analizadas');
     expect(view.textContent).not.toContain('Rol: revisar apoyo');
@@ -46,16 +54,27 @@ describe('ReportDetailComponent', () => {
     const view = render({
       id: 'report-b',
       payload: {
-        executive_summary: 'Síntesis parcial',
-        critical_flaws: ['Combate: revisar duelos', 'Economía: revisar compras'],
-        training_plan: ['Mecánica: práctica de duelos', 'Finanzas: revisar compra'],
+        grounded_priorities: [
+          {
+            area: 'combat',
+            conclusion: 'K/D observado: 0.9',
+            evidence: [{ metric: 'kd_ratio', value: 0.9 }],
+            exercise: 'práctica de duelos',
+          },
+          {
+            area: 'economy',
+            conclusion: 'Economía sin soporte',
+            evidence: [],
+            exercise: 'revisar compra',
+          },
+        ],
       },
       evidence: [{ metric: 'kd_ratio', value: 0.9 }, { status: 'insufficient_data' }],
     });
     expect(view.querySelectorAll('[data-testid="report-priority"]').length).toBe(1);
-    expect(view.textContent).toContain('Combate: revisar duelos');
-    expect(view.textContent).not.toContain('Economía: revisar compras');
-    expect(view.textContent).not.toContain('Finanzas: revisar compra');
+    expect(view.textContent).toContain('K/D observado: 0.9');
+    expect(view.textContent).not.toContain('Economía sin soporte');
+    expect(view.textContent).not.toContain('revisar compra');
     expect(view.querySelector('[data-testid="report-sample-unknown"]')).toBeTruthy();
   });
 
@@ -64,13 +83,25 @@ describe('ReportDetailComponent', () => {
       id: 'report-c',
       payload: {
         executive_summary: 'Conclusión sin soporte',
-        critical_flaws: ['Combate: afirmación sin soporte'],
-        training_plan: ['Mecánica: consejo sin soporte'],
+        grounded_priorities: [],
       },
-      evidence: [{ status: 'insufficient_data', reason: 'No data' }],
+      evidence: [{ metric: 'kd_ratio', value: 0.7 }],
     });
-    expect(view.querySelector('[data-testid="insufficient-report"]')).toBeTruthy();
+    expect(view.querySelector('[data-testid="no-priorities"]')).toBeTruthy();
     expect(view.textContent).not.toContain('Conclusión sin soporte');
     expect(view.textContent).not.toContain('consejo sin soporte');
+  });
+
+  it('shows a known zero sample even without evidence', () => {
+    const view = render({ id: 'report-d', payload: { sample_matches: 0 }, evidence: [] });
+    expect(view.querySelector('[data-testid="report-sample"]')?.textContent).toContain(
+      '0 partidas'
+    );
+    expect(view.querySelector('[data-testid="insufficient-report"]')).toBeTruthy();
+  });
+
+  it('recognizes the older econ_rating evidence shape as an observation', () => {
+    const view = render({ id: 'report-e', payload: {}, evidence: [{ econ_rating: 65 }] });
+    expect(view.textContent).toContain('Valoración económica: 65/100');
   });
 });

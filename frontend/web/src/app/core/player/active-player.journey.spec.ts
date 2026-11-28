@@ -45,7 +45,7 @@ describe('Active player journey (summary -> matches -> reports)', () => {
       of({ reports: [{ id: 'r-' + n, summary: 'Informe de ' + n, created_at: '2026-11-20T10:00:00Z' }], count: 1 })
     );
     api.getCoachingReport.and.callFake((n: string, _tag: string, id: string) =>
-      of({ id, payload: { executive_summary: 'Informe de ' + n, critical_flaws: ['Combate: revisar duelos'] }, evidence: [{ metric: 'kd_ratio', value: 0.8 }] })
+      of({ id, payload: { grounded_priorities: [{ area: 'combat', conclusion: 'Informe de ' + n, evidence: [{ metric: 'kd_ratio', value: 0.8 }] }] }, evidence: [{ metric: 'kd_ratio', value: 0.8 }] })
     );
 
     await TestBed.configureTestingModule({
