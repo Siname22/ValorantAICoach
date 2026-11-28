@@ -4,6 +4,7 @@ import { of, Subject, throwError } from 'rxjs';
 import { ReportsComponent } from './reports.component';
 import { ApiClientService } from '../../core/api/api-client.service';
 import { ActivePlayerService } from '../../core/player/active-player.service';
+import { TokenService } from '../../core/auth/token.service';
 import { CoachingReportDetailResponse, CoachingReportSummary } from '../../core/api/api-models';
 
 describe('ReportsComponent', () => {
@@ -24,10 +25,12 @@ describe('ReportsComponent', () => {
     apiSpy = jasmine.createSpyObj('ApiClientService', [
       'getCoachingReports',
       'getPlayerProgression',
+      'getCoachingReport',
       'generateCoachingReport',
     ]);
     apiSpy.getCoachingReports.and.returnValue(of({ reports: [], count: 0 }));
     apiSpy.getPlayerProgression.and.returnValue(throwError(() => new Error('unavailable')));
+    apiSpy.getCoachingReport.and.callFake((_name, _tag, id) => of({ id, payload: {}, evidence: [] }));
 
     await TestBed.configureTestingModule({
       imports: [ReportsComponent],
@@ -50,11 +53,10 @@ describe('ReportsComponent', () => {
     expect(text).not.toContain('+12.4');
   });
 
-  it('keeps the four agent descriptions', () => {
+  it('does not show fixed agent advice without report evidence', () => {
     const text = create().nativeElement.textContent;
-    for (const n of ['Match Analyst', 'Economy Coach', 'Role Coach', 'Report Writer']) {
-      expect(text).toContain(n);
-    }
+    expect(text).not.toContain('Supervisa la disciplina');
+    expect(text).toContain('Selecciona un informe');
   });
 
   it('loads the report history from the API for the selected player and region', () => {
@@ -80,8 +82,8 @@ describe('ReportsComponent', () => {
     expect(apiSpy.getPlayerProgression).toHaveBeenCalledWith('Alpha', 'EU1', 'eu');
     expect(f.componentInstance.reports().map((r) => r.id)).toEqual(['r-1', 'r-2']);
     const text = f.nativeElement.textContent;
-    expect(text).toContain('Resumen real');
-    expect(text).toContain('Economía irregular');
+    expect(apiSpy.getCoachingReport).toHaveBeenCalledWith('Alpha', 'EU1', 'r-1', 'eu');
+    expect(text).toContain('Informe guardado');
     expect(text).toContain('Alpha#EU1');
   });
 
@@ -171,5 +173,74 @@ describe('ReportsComponent', () => {
     f.componentInstance.onGenerateReport();
     expect(f.componentInstance.statusMessage()).toBe('Sin partidas suficientes');
     expect(f.componentInstance.reports().length).toBe(0);
+  });
+
+  it('shows a recoverable error when an older report cannot be retrieved by ID', () => {
+    apiSpy.getCoachingReports.and.returnValue(of({ reports: [{ id: 'saved', payload: {} }], count: 1 }));
+    apiSpy.getCoachingReport.and.returnValue(throwError(() => new Error('404')));
+    const f = create();
+    expect(f.nativeElement.querySelector('[data-testid="detail-error"]')).toBeTruthy();
+    expect(f.componentInstance.selectedReport()).toBeNull();
+  });
+
+  it('ignores an older region detail response after changing player selection', () => {
+    const old = new Subject<CoachingReportDetailResponse>();
+    apiSpy.getCoachingReports.and.returnValues(
+      of({ reports: [{ id: 'old', payload: {} }], count: 1 }),
+      of({ reports: [{ id: 'current', payload: {} }], count: 1 })
+    );
+    apiSpy.getCoachingReport.and.returnValues(old, of({ id: 'current', payload: {}, evidence: [] }));
+    const f = create();
+    active.set({ gameName: 'Beta', tagLine: 'TAG', region: 'na' });
+    f.detectChanges();
+    old.next({ id: 'old', payload: { executive_summary: 'Stale' }, evidence: [] });
+    expect(apiSpy.getCoachingReport).toHaveBeenCalledWith('Beta', 'TAG', 'current', 'na');
+    expect(f.componentInstance.selectedReport()?.id).toBe('current');
+    expect(f.nativeElement.textContent).not.toContain('Stale');
+  });
+
+  it('clears report data when the account signs out and ignores its late response', () => {
+    const pending = new Subject<CoachingReportDetailResponse>();
+    apiSpy.getCoachingReports.and.returnValue(of({ reports: [{ id: 'private', payload: {} }], count: 1 }));
+    apiSpy.getCoachingReport.and.returnValue(pending);
+    const f = create();
+    const token = TestBed.inject(TokenService);
+    token.setToken('session-a');
+    f.detectChanges();
+    token.clearToken();
+    f.detectChanges();
+    pending.next({ id: 'private', payload: { executive_summary: 'Private' }, evidence: [] });
+    expect(f.componentInstance.selectedReport()).toBeNull();
+    expect(f.componentInstance.reports()).toEqual([]);
+    expect(f.nativeElement.textContent).not.toContain('Private');
+  });
+
+  it('separates two accounts even if they select the same player and region', () => {
+    const old = new Subject<{ reports: CoachingReportSummary[]; count: number }>();
+    apiSpy.getCoachingReports.and.returnValues(
+      old, of({ reports: [{ id: 'second-account', payload: {} }], count: 1 })
+    );
+    const token = TestBed.inject(TokenService);
+    token.setToken('account-a');
+    const f = create();
+    token.setToken('account-b');
+    f.detectChanges();
+    old.next({ reports: [{ id: 'first-account', payload: {} }], count: 1 });
+    expect(f.componentInstance.reports().map((report) => report.id)).toEqual(['second-account']);
+    expect(f.componentInstance.selectedReport()?.id).toBe('second-account');
+  });
+
+  it('ignores a generated report returned after the player and region change', () => {
+    const pending = new Subject<CoachingReportDetailResponse>();
+    apiSpy.generateCoachingReport.and.returnValue(pending);
+    const f = create();
+    f.componentInstance.onGenerateReport();
+    active.set({ gameName: 'Beta', tagLine: 'TAG', region: 'na' });
+    f.detectChanges();
+    pending.next({ id: 'old', payload: { executive_summary: 'Stale' }, evidence: [] });
+    expect(f.componentInstance.reports()).toEqual([]);
+    expect(f.componentInstance.selectedReport()).toBeNull();
+    expect(f.componentInstance.generating()).toBeFalse();
+    expect(f.nativeElement.textContent).not.toContain('Stale');
   });
 });

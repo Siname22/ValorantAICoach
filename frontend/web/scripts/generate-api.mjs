@@ -198,8 +198,9 @@ export class ApiClientService {
     return this.http.post<Models.CoachingReportDetailResponse>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/reports\`, {}, { params });
   }
 
-  getCoachingReport(gameName: string, tagLine: string, reportId: string): Observable<Models.CoachingReportDetailResponse> {
-    return this.http.get<Models.CoachingReportDetailResponse>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/reports/\${reportId}\`);
+  getCoachingReport(gameName: string, tagLine: string, reportId: string, region: string): Observable<Models.CoachingReportDetailResponse> {
+    const params = new HttpParams().set('region', region);
+    return this.http.get<Models.CoachingReportDetailResponse>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/reports/\${encodeURIComponent(reportId)}\`, { params });
   }
 
   getPlayerProgression(gameName: string, tagLine: string): Observable<Models.PlayerProgressionResponse> {

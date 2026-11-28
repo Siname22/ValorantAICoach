@@ -213,7 +213,12 @@ async def test_persistent_player_service_generate_and_list_reports(storage_datab
             provider="riot",
         )
     ]
-    mock_service.get_recent_matches = AsyncMock(return_value=mock_matches)
+    mock_service.get_recent_matches = AsyncMock(
+        return_value=[
+            mock_matches[0],
+            mock_matches[0].model_copy(update={"match_id": "match-rep-2"}),
+        ]
+    )
     mock_service.get_rank = AsyncMock(side_effect=Exception("No rank"))
     mock_service.get_stats_overview = AsyncMock(side_effect=Exception("No stats"))
 
@@ -222,6 +227,7 @@ async def test_persistent_player_service_generate_and_list_reports(storage_datab
         report = await mock_service.generate_coaching_report("Derke", "FNC")
         assert report["id"] != ""
         assert "payload" in report
+        assert report["payload"]["sample_matches"] == 1
         assert "Derke#FNC" in report["payload"]["title"]
 
         # List reports

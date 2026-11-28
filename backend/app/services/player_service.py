@@ -540,6 +540,10 @@ class PlayerService:
             AgentContext(),
         )
         report = output.report or {}
+        if report:
+            # The current orchestrator analyzes only matches[0], even when more
+            # recent matches were fetched. Report the actual analytical sample.
+            report["sample_matches"] = 1 if matches else 0
         if report and region:
             report["region"] = region.lower()
         if report and "created_at" not in report:

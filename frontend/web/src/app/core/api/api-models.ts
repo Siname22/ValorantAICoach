@@ -469,6 +469,7 @@ export interface CoachingReportSummary {
   strengths?: string;
   weaknesses?: string;
   payload?: Record<string, unknown>;
+  evidence?: Record<string, unknown>[];
   player_id?: string;
 }
 

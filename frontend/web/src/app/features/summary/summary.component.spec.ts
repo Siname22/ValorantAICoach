@@ -375,4 +375,45 @@ describe('SummaryComponent', () => {
     const trendDesc = fixture.nativeElement.querySelector('#econ-trend-desc');
     expect(trendDesc.textContent).not.toContain('72.5%');
   });
+
+  it('shows at most two plan priorities from the API when each has evidence', () => {
+    component.searchQuery = 'Alpha#TAG';
+    apiSpy.getPlayer.and.returnValue(of({ game_name: 'Alpha', tag_line: 'TAG', region: 'eu' }));
+    apiSpy.getPlayerMatches.and.returnValue(of({ matches: [], count: 0 }));
+    apiSpy.getCoachingReports.and.returnValue(of({ reports: [{
+      id: 'report-a', payload: {
+        critical_flaws: ['Combate: revisar duelos', 'Economía: revisar compras', 'Rol: revisar apoyo'],
+        training_plan: ['Mecánica: práctica de duelos', 'Finanzas: revisión de compra'],
+      },
+      evidence: [
+        { metric: 'kd_ratio', value: 0.8 },
+        { economy_rating: 55, force_buys: 2 },
+        { role: 'Initiator', role_score: 60 },
+      ],
+    }], count: 1 }));
+    component.onSearch();
+    fixture.detectChanges();
+    const plan = fixture.nativeElement.querySelector('.plan-list') as HTMLElement;
+    expect(plan.querySelectorAll('li').length).toBe(2);
+    expect(plan.textContent).toContain('K/D: 0.8');
+    expect(plan.textContent).toContain('práctica de duelos');
+    expect(plan.textContent).not.toContain('Rol: revisar apoyo');
+  });
+
+  it('withholds report advice when the API supplies no measurable evidence', () => {
+    component.searchQuery = 'Alpha#TAG';
+    apiSpy.getPlayer.and.returnValue(of({ game_name: 'Alpha', tag_line: 'TAG', region: 'eu' }));
+    apiSpy.getPlayerMatches.and.returnValue(of({ matches: [], count: 0 }));
+    apiSpy.getCoachingReports.and.returnValue(of({ reports: [{
+      id: 'report-b', payload: {
+        critical_flaws: ['Economía: afirmación sin soporte'],
+        training_plan: ['Finanzas: consejo sin soporte'],
+      }, evidence: [],
+    }], count: 1 }));
+    component.onSearch();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.plan-list')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('evidencia suficiente');
+    expect(fixture.nativeElement.textContent).not.toContain('consejo sin soporte');
+  });
 });

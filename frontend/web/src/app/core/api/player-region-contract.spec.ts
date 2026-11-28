@@ -28,4 +28,11 @@ describe('Player region HTTP contract', () => {
     expect(progression.request.method).toBe('GET');
     progression.flush({});
   });
+
+  it('scopes report-by-ID reads to the selected region', () => {
+    api.getCoachingReport('Alpha', 'EU1', 'report-1', 'na').subscribe();
+    const request = http.expectOne('/v1/players/Alpha/EU1/reports/report-1?region=na');
+    expect(request.request.method).toBe('GET');
+    request.flush({ id: 'report-1', payload: {}, evidence: [] });
+  });
 });
