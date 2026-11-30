@@ -48,6 +48,14 @@ Alembic se aplicó hasta `20261126_01` en una base de pruebas aislada.
 
 Los cuatro informes reales observados devolvieron evidencias pero ninguna prioridad
 en `critical_flaws`. La interfaz no creó prioridades ni ejercicios para ellos.
+Una revisión agregada de la base conservada el 30 de noviembre confirmó que
+tres informes preceden al contrato `grounded_priorities`; dos contienen una
+métrica de combate bajo el umbral actual, pero carecen del vínculo explícito
+entre conclusión y evidencia. El único informe con el contrato nuevo no
+contiene una observación que cumpla ese umbral. Por ello, inferir prioridades
+para los informes antiguos falsearía su procedencia. La consulta no exportó
+identificadores ni respuestas individuales; el contenedor se detuvo y el
+volumen se conservó.
 Las pruebas de interfaz con respuestas API controladas cubren dos prioridades
 con evidencia, datos parciales y ausencia de evidencia. Por tanto, falta
 validar visualmente un plan real con prioridades cuando el proveedor devuelva
