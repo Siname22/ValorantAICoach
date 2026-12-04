@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import math
 from datetime import UTC, datetime
 from typing import Any, NoReturn
 
@@ -510,40 +511,19 @@ class PlayerService:
         from agents.shared.context import AgentContext
 
         matches = await self.get_recent_matches(
-            game_name, tag_line, region=region, limit=limit
+            game_name, tag_line, region=region, limit=min(limit, 5)
         )
-        rank_name = None
-        try:
-            rank = await self.get_rank(game_name, tag_line, region=region)
-            rank_name = rank.tier_name
-        except Exception:
-            pass
-
-        stats_dict = None
-        if region is None:
-            try:
-                stats = await self.get_stats_overview(game_name, tag_line)
-                stats_dict = stats.model_dump()
-            except Exception:
-                pass
-
         matches_data = [match.model_dump() for match in matches]
         orchestrator = OrchestratorAgent()
         output = await orchestrator.run(
             OrchestratorInput(
                 game_name=game_name,
                 tag_line=tag_line,
-                rank=rank_name,
                 matches=matches_data,
-                player_stats=stats_dict,
             ),
             AgentContext(),
         )
         report = output.report or {}
-        if report:
-            # The current orchestrator analyzes only matches[0], even when more
-            # recent matches were fetched. Report the actual analytical sample.
-            report["sample_matches"] = 1 if matches else 0
         if report and region:
             report["region"] = region.lower()
         if report and "created_at" not in report:
@@ -642,56 +622,171 @@ class PlayerService:
                 raise
             matches = []
         except Exception:
+            if region:
+                raise
             matches = []
         reports = await self.list_coaching_reports(
             game_name, tag_line, region=region, limit=10, user_id=user_id
         )
 
-        def _is_actual_weakness(text: str) -> bool:
-            t = text.lower().strip()
-            if not t:
-                return False
-            ignored_phrases = [
-                "no se detectaron",
-                "insuficiente",
-                "no disponible",
-                "sin errores",
-                "sin fallos",
-                "sin debilidades",
-                "sin compras",
-                "sin telemetría",
-                "sugerencia",
-            ]
-            return not any(phrase in t for phrase in ignored_phrases)
-
         def _extract_focus_areas(
             reps: list[dict[str, Any]],
-        ) -> tuple[list[str], list[str]]:
-            all_w: list[str] = []
-            latest_w: list[str] = []
-            if reps:
-                for i, rep in enumerate(reps):
-                    payload = rep.get("payload", {})
-                    crit = (
-                        payload.get("critical_flaws")
-                        or payload.get("critical_weaknesses")
-                        or []
+        ) -> tuple[list[str], list[str], list[dict[str, str]]]:
+            def _comparable_kd(payload: dict[str, Any]) -> float | None:
+                count = payload.get("sample_matches")
+                if (
+                    payload.get("schema_version") != 2
+                    or not isinstance(count, int)
+                    or isinstance(count, bool)
+                    or count < 1
+                ):
+                    return None
+                for evidence in payload.get("evidence") or []:
+                    if not isinstance(evidence, dict):
+                        continue
+                    numerator = evidence.get("numerator")
+                    denominator = evidence.get("denominator")
+                    recorded_value = evidence.get("value")
+                    provenance = evidence.get("provenance")
+                    if (
+                        evidence.get("kind") != "calculated_metric"
+                        or evidence.get("metric") != "kd_ratio"
+                        or evidence.get("scope") != "player_sample"
+                        or not isinstance(numerator, int)
+                        or isinstance(numerator, bool)
+                        or numerator < 0
+                        or not isinstance(denominator, int)
+                        or isinstance(denominator, bool)
+                        or denominator <= 0
+                        or not isinstance(recorded_value, (int, float))
+                        or isinstance(recorded_value, bool)
+                        or not math.isfinite(recorded_value)
+                        or not isinstance(provenance, list)
+                        or len(provenance) != count
+                    ):
+                        continue
+                    ids = [
+                        item.get("match_id")
+                        for item in provenance
+                        if isinstance(item, dict)
+                    ]
+                    if (
+                        len(ids) != count
+                        or not all(isinstance(item, str) and item for item in ids)
+                        or len(set(ids)) != count
+                    ):
+                        continue
+                    if any(
+                        not isinstance(item.get("kills"), int)
+                        or isinstance(item.get("kills"), bool)
+                        or item["kills"] < 0
+                        or not isinstance(item.get("deaths"), int)
+                        or isinstance(item.get("deaths"), bool)
+                        or item["deaths"] < 0
+                        for item in provenance
+                    ):
+                        continue
+                    if (
+                        sum(item["kills"] for item in provenance) != numerator
+                        or sum(item["deaths"] for item in provenance) != denominator
+                    ):
+                        continue
+                    value = round(numerator / denominator, 2)
+                    if math.isfinite(value) and abs(recorded_value - value) < 0.005:
+                        return value
+                return None
+
+            if not reps:
+                return [], [], []
+            latest = reps[0].get("payload") or {}
+            latest_priorities = latest.get("grounded_priorities") or []
+            active: list[str] = []
+            evaluations: list[dict[str, str]] = []
+            active_ids: set[str] = set()
+            for item in latest_priorities:
+                if not isinstance(item, dict) or not item.get("evidence"):
+                    continue
+                priority_id = item.get("id")
+                conclusion = item.get("conclusion")
+                if not isinstance(priority_id, str) or not isinstance(conclusion, str):
+                    continue
+                active_ids.add(priority_id)
+                active.append(conclusion)
+                evaluations.append(
+                    {"id": priority_id, "status": "active", "conclusion": conclusion}
+                )
+            resolved: list[str] = []
+            seen = set(active_ids)
+            for rep in reps[1:]:
+                payload = rep.get("payload") or {}
+                for item in payload.get("grounded_priorities") or []:
+                    if not isinstance(item, dict) or not item.get("evidence"):
+                        continue
+                    priority_id = item.get("id")
+                    conclusion = item.get("conclusion")
+                    if (
+                        not isinstance(priority_id, str)
+                        or not isinstance(conclusion, str)
+                        or priority_id in seen
+                    ):
+                        continue
+                    seen.add(priority_id)
+                    current_kd = _comparable_kd(latest)
+                    previous_kd = _comparable_kd(
+                        {
+                            "schema_version": payload.get("schema_version"),
+                            "sample_matches": payload.get("sample_matches"),
+                            "evidence": item.get("evidence"),
+                        }
                     )
-                    weakness_texts = [
-                        w if isinstance(w, str) else w.get("area", str(w)) for w in crit
-                    ]
-                    valid_weaknesses = [
-                        w for w in weakness_texts if _is_actual_weakness(w)
-                    ]
-                    if i == 0:
-                        latest_w.extend(valid_weaknesses)
-                    else:
-                        all_w.extend(valid_weaknesses)
-            resolved = [area for area in set(all_w) if area not in latest_w]
-            return latest_w, resolved
+                    comparable = (
+                        priority_id == "combat.low_kd"
+                        and current_kd is not None
+                        and previous_kd is not None
+                        and previous_kd < 0.9
+                    )
+                    status = (
+                        "resolved"
+                        if comparable and current_kd >= 0.9
+                        else (
+                            "outside_ranking"
+                            if len(latest_priorities) >= 2
+                            else "not_evaluable"
+                        )
+                    )
+                    evaluations.append(
+                        {"id": priority_id, "status": status, "conclusion": conclusion}
+                    )
+                    if status == "resolved":
+                        resolved.append(conclusion)
+            for rep in reps:
+                payload = rep.get("payload") or {}
+                if "grounded_priorities" not in payload and (
+                    payload.get("critical_flaws") or payload.get("critical_weaknesses")
+                ):
+                    evaluations.append(
+                        {
+                            "id": "legacy.unverified",
+                            "status": "historical_unverifiable",
+                            "conclusion": (
+                                "Informe histórico sin procedencia verificable"
+                            ),
+                        }
+                    )
+            if not active and _comparable_kd(latest) is not None:
+                evaluations.append(
+                    {
+                        "id": "combat.low_kd",
+                        "status": "evaluated",
+                        "conclusion": "K/D evaluado sin prioridad activa",
+                    }
+                )
+            return active, resolved, evaluations
 
         if not matches:
-            latest_weaknesses, resolved_areas = _extract_focus_areas(reports)
+            latest_weaknesses, resolved_areas, focus_evaluations = _extract_focus_areas(
+                reports
+            )
 
             return {
                 "game_name": game_name,
@@ -700,23 +795,24 @@ class PlayerService:
                 "total_reports_generated": len(reports),
                 "kd_metric": {
                     "name": "K/D Ratio",
-                    "current": 1.0,
-                    "historical_avg": 1.0,
-                    "trend": "stable",
-                    "change_pct": 0.0,
+                    "current": None,
+                    "historical_avg": None,
+                    "trend": "insufficient_data",
+                    "change_pct": None,
                     "data_points": [],
                 },
                 "headshot_metric": None,
                 "win_rate_metric": {
                     "name": "Win Rate %",
-                    "current": 50.0,
-                    "historical_avg": 50.0,
-                    "trend": "stable",
-                    "change_pct": 0.0,
+                    "current": None,
+                    "historical_avg": None,
+                    "trend": "insufficient_data",
+                    "change_pct": None,
                     "data_points": [],
                 },
                 "resolved_focus_areas": resolved_areas,
                 "active_focus_areas": latest_weaknesses,
+                "focus_evaluations": focus_evaluations,
                 "agent_trends": {},
                 "trajectory_narrative": (
                     f"No recent matches recorded for {game_name}#{tag_line} yet. "
@@ -724,15 +820,24 @@ class PlayerService:
                 ),
             }
 
-        sorted_matches = sorted(
-            matches,
-            key=lambda m: m.timestamp if isinstance(m.timestamp, (int, float)) else 0,
-        )
+        def _match_time(match: PlayerMatch) -> float:
+            value = match.timestamp
+            if isinstance(value, (int, float)):
+                return float(value) / 1000 if value > 10**11 else float(value)
+            try:
+                parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+                if parsed.tzinfo is None:
+                    parsed = parsed.replace(tzinfo=UTC)
+                return parsed.timestamp()
+            except (ValueError, TypeError):
+                return 0.0
+
+        sorted_matches = sorted(matches, key=_match_time)
 
         kd_points = []
         win_points = []
         for match in sorted_matches:
-            kd = round(match.kills / max(1, match.deaths), 2)
+            kd = round(match.kills / match.deaths, 2) if match.deaths else None
             is_win = (
                 100.0
                 if "win" in match.result.lower() or "vic" in match.result.lower()
@@ -741,35 +846,55 @@ class PlayerService:
             kd_points.append({"timestamp": match.timestamp, "value": kd})
             win_points.append({"timestamp": match.timestamp, "value": is_win})
 
-        all_kds = [p["value"] for p in kd_points]
-        recent_count = max(1, len(all_kds) // 2)
-        recent_kds = all_kds[-recent_count:]
-        baseline_kds = all_kds[:recent_count]
+        split = len(sorted_matches) // 2
+        baseline_matches = sorted_matches[:split]
+        recent_matches = sorted_matches[split:]
 
-        avg_kd_all = round(sum(all_kds) / len(all_kds), 2)
-        avg_kd_recent = round(sum(recent_kds) / len(recent_kds), 2)
-        avg_kd_base = round(sum(baseline_kds) / len(baseline_kds), 2)
+        def _aggregate_kd(group: list[PlayerMatch]) -> float | None:
+            deaths = sum(match.deaths for match in group)
+            return (
+                round(sum(match.kills for match in group) / deaths, 2)
+                if deaths
+                else None
+            )
 
-        kd_change = round(
-            ((avg_kd_recent - avg_kd_base) / max(0.01, avg_kd_base)) * 100, 1
+        avg_kd_all = _aggregate_kd(sorted_matches)
+        avg_kd_recent = _aggregate_kd(recent_matches)
+        avg_kd_base = _aggregate_kd(baseline_matches)
+        kd_change = (
+            round(((avg_kd_recent - avg_kd_base) / avg_kd_base) * 100, 1)
+            if avg_kd_recent is not None and avg_kd_base is not None and avg_kd_base > 0
+            else None
         )
-        if kd_change >= 5.0:
+        if len(sorted_matches) < 4:
+            kd_trend = "insufficient_data"
+            kd_change = None
+        elif kd_change is not None and kd_change >= 5.0:
             kd_trend = "improving"
-        elif kd_change <= -5.0:
+        elif kd_change is not None and kd_change <= -5.0:
             kd_trend = "declining"
+        elif kd_change is None:
+            kd_trend = "insufficient_data"
         else:
             kd_trend = "stable"
 
         all_wins = [p["value"] for p in win_points]
-        recent_wins = all_wins[-recent_count:]
-        base_wins = all_wins[:recent_count]
+        recent_wins = all_wins[split:]
+        base_wins = all_wins[:split]
         avg_win_all = round(sum(all_wins) / len(all_wins), 1)
         avg_win_recent = round(sum(recent_wins) / len(recent_wins), 1)
-        avg_win_base = round(sum(base_wins) / len(base_wins), 1)
-        win_change = round(avg_win_recent - avg_win_base, 1)
-        if win_change >= 5.0:
+        avg_win_base = round(sum(base_wins) / len(base_wins), 1) if base_wins else None
+        win_change = (
+            round(avg_win_recent - avg_win_base, 1)
+            if avg_win_base is not None
+            else None
+        )
+        if len(sorted_matches) < 4:
+            win_trend = "insufficient_data"
+            win_change = None
+        elif win_change is not None and win_change >= 5.0:
             win_trend = "improving"
-        elif win_change <= -5.0:
+        elif win_change is not None and win_change <= -5.0:
             win_trend = "declining"
         else:
             win_trend = "stable"
@@ -802,25 +927,28 @@ class PlayerService:
             agent: {
                 "matches_played": s["matches"],
                 "win_pct": round((s["wins"] / s["matches"]) * 100, 1),
-                "avg_kd": round(s["kills"] / max(1, s["deaths"]), 2),
+                "avg_kd": round(s["kills"] / s["deaths"], 2) if s["deaths"] else None,
             }
             for agent, s in agent_stats.items()
         }
 
-        latest_weaknesses, resolved_areas = _extract_focus_areas(reports)
-
-        best_agent = (
-            max(agent_trends.items(), key=lambda x: x[1]["win_pct"])[0]
-            if agent_trends
-            else "Flex"
+        latest_weaknesses, resolved_areas, focus_evaluations = _extract_focus_areas(
+            reports
         )
 
-        narrative = (
-            f"Trajectory for {game_name}#{tag_line} shows a {kd_trend} K/D ratio "
-            f"({avg_kd_recent} recent vs {avg_kd_all} average) and a {win_trend} "
-            f"win rate ({avg_win_recent}%). "
-            f"Strongest performance recorded on {best_agent}."
-        )
+        kd_recent_text = avg_kd_recent if avg_kd_recent is not None else "undefined"
+        kd_all_text = avg_kd_all if avg_kd_all is not None else "undefined"
+        if len(sorted_matches) < 4 or kd_trend == "insufficient_data":
+            narrative = (
+                f"Insufficient match sample for a consolidated trend "
+                f"for {game_name}#{tag_line} ({len(sorted_matches)} matches)."
+            )
+        else:
+            narrative = (
+                f"Trajectory for {game_name}#{tag_line} shows a {kd_trend} K/D ratio "
+                f"({kd_recent_text} recent vs {kd_all_text} average) and a {win_trend} "
+                f"win rate ({avg_win_recent}%)."
+            )
 
         return {
             "game_name": game_name,
@@ -857,6 +985,7 @@ class PlayerService:
             },
             "resolved_focus_areas": resolved_areas,
             "active_focus_areas": latest_weaknesses,
+            "focus_evaluations": focus_evaluations,
             "agent_trends": agent_trends,
             "trajectory_narrative": narrative,
         }
@@ -879,6 +1008,8 @@ class PlayerService:
                 raise
             matches = []
         except Exception:
+            if region:
+                raise
             matches = []
         reports = await self.list_coaching_reports(
             game_name, tag_line, region=region, limit=1, user_id=user_id

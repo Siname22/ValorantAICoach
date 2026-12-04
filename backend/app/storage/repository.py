@@ -249,7 +249,7 @@ class SQLPlayerStore:
                     "id": rep_id,
                     "player_id": player_id,
                     "owner_user_id": owner_user_id,
-                    "schema_version": 1,
+                    "schema_version": payload.get("schema_version", 1),
                     "provider": provider,
                     "payload": payload,
                     "evidence": evidence,

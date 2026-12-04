@@ -5,7 +5,14 @@ from agents.shared.base_agent import BaseAgent
 from agents.shared.context import AgentContext
 from agents.shared.registry import AgentRegistry
 
-from .schema import ReportWriterInput, ReportWriterOutput
+from .schema import (
+    GroundedPriorityItem,
+    PriorityEvidenceItem,
+    ReportSampleMetadata,
+    ReportWriterInput,
+    ReportWriterOutput,
+    V2ReportOutput,
+)
 
 
 class ReportWriterAgent(BaseAgent[ReportWriterInput, ReportWriterOutput]):
@@ -17,6 +24,129 @@ class ReportWriterAgent(BaseAgent[ReportWriterInput, ReportWriterOutput]):
 
     def __init__(self) -> None:
         super().__init__(name="Report Writer")
+
+    async def run_v2(
+        self,
+        data: ReportWriterInput,
+        sample: ReportSampleMetadata,
+        match_observations: list[dict[str, Any]],
+    ) -> V2ReportOutput:
+        """Synthesize only claims supported by the selected player sample."""
+        kills = sum(match.kills for match in sample.matches)
+        deaths = sum(match.deaths for match in sample.matches)
+        assists = sum(match.assists for match in sample.matches)
+        kd = round(kills / deaths, 2) if deaths else None
+        aggregate = {
+            "kills": kills,
+            "deaths": deaths,
+            "assists": assists,
+            "kd_ratio": kd,
+        }
+        evidence = list(match_observations)
+        if sample.matches:
+            evidence.insert(
+                0,
+                PriorityEvidenceItem(
+                    id="sample.aggregate_kd",
+                    kind="calculated_metric",
+                    metric="kd_ratio",
+                    value=kd,
+                    numerator=kills,
+                    denominator=deaths,
+                    provenance=sample.matches,
+                    scope="player_sample",
+                ).model_dump(),
+            )
+        else:
+            evidence.append(
+                {"status": "insufficient_data", "reason": "no_eligible_matches"}
+            )
+        evidence.append(
+            {
+                "status": "insufficient_data",
+                "area": "economy",
+                "reason": "round_data_unavailable",
+            }
+        )
+        priorities: list[GroundedPriorityItem] = []
+        if kd is not None and kd < 0.9:
+            priorities.append(
+                GroundedPriorityItem(
+                    id="combat.low_kd",
+                    area="combat",
+                    conclusion=(
+                        f"K/D agregado {kd} en {sample.analyzed_matches} "
+                        "partidas seleccionadas."
+                    ),
+                    evidence=[
+                        PriorityEvidenceItem(
+                            id="combat.aggregate_kd",
+                            kind="calculated_metric",
+                            metric="kd_ratio",
+                            value=kd,
+                            numerator=kills,
+                            denominator=deaths,
+                            benchmark=0.9,
+                            provenance=sample.matches,
+                            scope="player_sample",
+                        )
+                    ],
+                    recommendation=(
+                        "Orientación general: revisa las partidas seleccionadas para "
+                        "identificar situaciones concretas antes de cambiar tu juego."
+                    ),
+                    exercise=(
+                        "Anota en una revisión de partidas las bajas y muertes y el "
+                        "contexto de cada enfrentamiento."
+                    ),
+                    limitations=[
+                        "El marcador no demuestra puntería, posicionamiento, "
+                        "tradeos ni uso de habilidades.",
+                        "El umbral K/D 0,90 es una heurística, "
+                        "no un diagnóstico universal.",
+                    ],
+                    scope="player_sample",
+                    heuristic="kd_below_0.90",
+                )
+            )
+        if sample.matches and not priorities:
+            sample = sample.model_copy(
+                update={
+                    "abstention_reason": (
+                        "aggregate_kd_undefined"
+                        if kd is None
+                        else "no_priority_threshold_met"
+                    )
+                }
+            )
+        if not sample.matches:
+            summary = (
+                "No hay partidas elegibles para emitir conclusiones personalizadas."
+            )
+        elif kd is None:
+            summary = (
+                f"Se analizaron {sample.analyzed_matches} partidas. "
+                "El K/D agregado es indefinido porque no se registraron muertes."
+            )
+        else:
+            summary = (
+                f"Se analizaron {sample.analyzed_matches} partidas "
+                f"con K/D agregado {kd} "
+                f"({kills} bajas y {deaths} muertes). "
+                "No hay telemetría de rondas para evaluar la economía."
+            )
+        return V2ReportOutput(
+            report_id=str(uuid.uuid4()),
+            title=f"Informe de rendimiento: {data.player_name}#{data.player_tag}",
+            executive_summary=summary,
+            critical_flaws=[item.conclusion for item in priorities],
+            training_plan=[item.exercise for item in priorities if item.exercise],
+            evidence=evidence,
+            grounded_priorities=priorities,
+            sample_matches=sample.analyzed_matches,
+            sample_metadata=sample,
+            aggregate_metrics=aggregate,
+        )
 
     async def run(
         self, data: ReportWriterInput, context: AgentContext
@@ -106,50 +236,6 @@ class ReportWriterAgent(BaseAgent[ReportWriterInput, ReportWriterOutput]):
                 "se recomienda consolidar fundamentos."
             )
 
-        def _is_grounded_flaw(err: str | None) -> bool:
-            if not err:
-                return False
-            e = err.lower().strip()
-            ignored_terms = [
-                "insuficiente",
-                "no disponible",
-                "sin errores",
-                "sin fallos",
-                "sin déficit",
-                "sin compras forzadas",
-                "disciplina de compra adecuada",
-                "sin telemetría",
-                "como sugerencia",
-                "no se detectaron",
-            ]
-            return not any(term in e for term in ignored_terms)
-
-        flaws: list[str] = []
-        match_err = match_an.get("main_mistake")
-        if match_err and _is_grounded_flaw(match_err):
-            flaws.append(f"Combate: {match_err}")
-
-        econ_err = econ_an.get("main_mistake")
-        if econ_err and _is_grounded_flaw(econ_err):
-            flaws.append(f"Economía: {econ_err}")
-
-        role_err = role_an.get("main_mistake")
-        if role_err and _is_grounded_flaw(role_err):
-            flaws.append(f"Rol ({role_name}): {role_err}")
-
-        training_plan: list[str] = []
-        if match_an.get("drill"):
-            training_plan.append(f"Mecánica: {match_an['drill']}")
-        if econ_an.get("drill"):
-            training_plan.append(f"Finanzas: {econ_an['drill']}")
-        if role_an.get("drill"):
-            training_plan.append(f"Rol {role_name}: {role_an['drill']}")
-
-        if not training_plan:
-            training_plan.append(
-                "Dedicar 15 minutos de calentamiento en The Range antes de rankeds."
-            )
-
         # Consolidate evidence
         evidence: list[dict[str, Any]] = []
         if "evidence" in match_an and isinstance(match_an["evidence"], list):
@@ -207,6 +293,13 @@ class ReportWriterAgent(BaseAgent[ReportWriterInput, ReportWriterOutput]):
                     "exercise": econ_an.get("drill"),
                 }
             )
+
+        flaws = [item["conclusion"] for item in grounded_priorities]
+        training_plan = [
+            item["exercise"] for item in grounded_priorities if item.get("exercise")
+        ]
+        if flaws:
+            summary += " Prioridades respaldadas: " + " ".join(flaws)
 
         return ReportWriterOutput(
             report_id=report_id,

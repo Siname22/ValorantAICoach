@@ -139,7 +139,7 @@ async def generate_coaching_report(
     service: Service,
     _user: CurrentUser,
     region: RegionQuery = None,
-    limit: Annotated[int, Query(ge=1, le=20)] = 5,
+    limit: Annotated[int, Query(ge=1, le=5)] = 5,
 ) -> CoachingReportResponse:
     report = await service.generate_coaching_report(
         game_name, tag_line, region=region, limit=limit, user_id=_user["id"]

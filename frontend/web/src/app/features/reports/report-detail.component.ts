@@ -13,6 +13,10 @@ export interface PriorityView {
   conclusion: string;
   evidence: string[];
   exercise: string | null;
+  recommendation: string | null;
+  limitations: string[];
+  scope: string | null;
+  provenance: string[];
 }
 
 function text(value: unknown): string | null {
@@ -23,10 +27,28 @@ function number(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
+function dateLabel(value: unknown): string | null {
+  if (typeof value !== 'string' && typeof value !== 'number') return null;
+  const date = new Date(typeof value === 'number' && value < 10 ** 11 ? value * 1000 : value);
+  if (Number.isNaN(date.getTime())) return null;
+  const [year, month, day] = date.toISOString().slice(0, 10).split('-');
+  return `${day}/${month}/${year}`;
+}
+
 function evidenceView(raw: Record<string, unknown>): EvidenceView | null {
   if (raw['status'] === 'insufficient_data') return null;
   const metric = text(raw['metric'] ?? raw['stat']);
   const value = number(raw['value']);
+  const numerator = number(raw['numerator']);
+  const denominator = number(raw['denominator']);
+  if (metric === 'kd_ratio' && numerator !== null && denominator !== null) {
+    return {
+      focus: 'combat',
+      text: denominator === 0
+        ? `K/D indefinido (${numerator} bajas / 0 muertes)`
+        : `K/D: ${value ?? (numerator / denominator).toFixed(2)} (${numerator} bajas / ${denominator} muertes)`,
+    };
+  }
   if (metric && value !== null) {
     const label: Record<string, string> = {
       kd_ratio: 'K/D',
@@ -83,7 +105,28 @@ export function evidencedPriorities(report: ReportSource): PriorityView[] {
         .filter((item): item is EvidenceView => item !== null && item.focus === focus)
         .map((item) => item.text);
       if (!supporting.length) return [];
-      return [{ focus, conclusion, evidence: supporting, exercise: text(priority['exercise']) }];
+      const provenance = raw.flatMap((item): string[] => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) return [];
+        const sources = (item as Record<string, unknown>)['provenance'];
+        if (!Array.isArray(sources)) return [];
+        return sources.flatMap((source): string[] => {
+          if (!source || typeof source !== 'object' || Array.isArray(source)) return [];
+          const record = source as Record<string, unknown>;
+          const id = text(record['match_id']);
+          const agent = text(record['agent_name']);
+          const details = [agent, text(record['role']), text(record['map_name']),
+            text(record['mode']), text(record['provider']), dateLabel(record['timestamp'])]
+            .filter((part): part is string => part !== null);
+          return id ? [`${id}${details.length ? ` (${details.join(' · ')})` : ''}`] : [];
+        });
+      });
+      const limitations = Array.isArray(priority['limitations'])
+        ? priority['limitations'].filter((item): item is string => !!text(item))
+        : [];
+      return [{ focus, conclusion, evidence: supporting, exercise: text(priority['exercise']),
+        recommendation: text(priority['recommendation']), limitations,
+        scope: text(priority['scope']) === 'player_sample' ? 'Jugador · muestra agregada' : text(priority['scope']),
+        provenance: [...new Set(provenance)] }];
     })
     .slice(0, 2);
 }
@@ -101,16 +144,26 @@ export function evidencedPriorities(report: ReportSource): PriorityView[] {
             @for (priority of priorities; track priority.conclusion) {
               <li class="priority" data-testid="report-priority">
                 <h4>{{ priority.conclusion }}</h4>
+                @if (priority.scope) { <p><strong>Alcance:</strong> {{ priority.scope }}</p> }
                 <p><strong>Evidencia registrada</strong></p>
                 <ul>
                   @for (item of priority.evidence; track item) {
                     <li>{{ item }}</li>
                   }
                 </ul>
+                @if (priority.provenance.length) {
+                  <p><strong>Partidas que contribuyen:</strong> {{ priority.provenance.join(', ') }}</p>
+                }
+                @if (priority.recommendation) {
+                  <p><strong>Orientación:</strong> {{ priority.recommendation }}</p>
+                }
                 @if (priority.exercise) {
                   <p><strong>Ejercicio propuesto:</strong> {{ priority.exercise }}</p>
                 } @else {
                   <p>No hay ejercicio específico registrado para esta prioridad.</p>
+                }
+                @if (priority.limitations.length) {
+                  <p><strong>Limitaciones:</strong> {{ priority.limitations.join(' ') }}</p>
                 }
               </li>
             }
@@ -120,12 +173,14 @@ export function evidencedPriorities(report: ReportSource): PriorityView[] {
             No hay conclusiones vinculadas explícitamente a evidencias suficientes.
           </p>
         }
-        <h3>Observaciones registradas</h3>
-        <ul data-testid="report-observations">
-          @for (item of evidence; track item.text) {
-            <li>{{ item.text }}</li>
-          }
-        </ul>
+        @if (evidence.length) {
+          <h3>Observaciones registradas</h3>
+          <ul data-testid="report-observations">
+            @for (item of evidence; track item.text) {
+              <li>{{ item.text }}</li>
+            }
+          </ul>
+        }
       } @else {
         <p data-testid="insufficient-report">
           Información insuficiente: este informe no contiene evidencias cuantificables para
@@ -140,6 +195,15 @@ export function evidencedPriorities(report: ReportSource): PriorityView[] {
           El informe no indica cuántas partidas componen la muestra.
         </p>
       }
+      @if (modes.length) { <p>Modos analizados: {{ modes.join(', ') }}</p> }
+      @if (window) { <p>Ventana temporal: {{ window }}</p> }
+      @if (economyInsufficient) {
+        <p>Sin telemetría económica suficiente para emitir prioridades de compras.</p>
+      }
+      @if (roleNotEvaluable) {
+        <p>El marcador no permite evaluar el desempeño de rol.</p>
+      }
+      @if (abstentionReason) { <p>Motivo de abstención: {{ abstentionReason }}</p> }
     </section>
   `,
   styles: [
@@ -199,7 +263,7 @@ export class ReportDetailComponent {
   }
 
   get hasEvidence(): boolean {
-    return this.evidence.length > 0;
+    return this.evidence.length > 0 || this.priorities.length > 0;
   }
 
   get sample(): number | null {
@@ -209,5 +273,39 @@ export class ReportDetailComponent {
 
   get priorities(): PriorityView[] {
     return evidencedPriorities(this.report);
+  }
+
+  get modes(): string[] {
+    const sample = this.report.payload?.['sample_metadata'];
+    if (!sample || typeof sample !== 'object' || Array.isArray(sample)) return [];
+    const modes = (sample as Record<string, unknown>)['modes_included'];
+    return Array.isArray(modes) ? modes.filter((item): item is string => !!text(item)) : [];
+  }
+
+  get economyInsufficient(): boolean {
+    return this.report.payload?.['economy_status'] === 'insufficient_data';
+  }
+
+  get roleNotEvaluable(): boolean {
+    return this.report.payload?.['role_status'] === 'not_evaluable';
+  }
+
+  get window(): string | null {
+    const sample = this.report.payload?.['sample_metadata'];
+    if (!sample || typeof sample !== 'object' || Array.isArray(sample)) return null;
+    const record = sample as Record<string, unknown>;
+    const start = dateLabel(record['window_start']);
+    const end = dateLabel(record['window_end']);
+    return start && end ? `${start} – ${end}` : null;
+  }
+
+  get abstentionReason(): string | null {
+    const sample = this.report.payload?.['sample_metadata'];
+    if (!sample || typeof sample !== 'object' || Array.isArray(sample)) return null;
+    const reason = text((sample as Record<string, unknown>)['abstention_reason']);
+    if (reason === 'no_eligible_matches') return 'No hay partidas elegibles en la muestra recuperada.';
+    if (reason === 'aggregate_kd_undefined') return 'K/D indefinido: ninguna partida seleccionada registra muertes.';
+    if (reason === 'no_priority_threshold_met') return 'La muestra no activa la heurística de prioridad disponible.';
+    return reason;
   }
 }

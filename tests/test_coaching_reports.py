@@ -227,7 +227,8 @@ async def test_persistent_player_service_generate_and_list_reports(storage_datab
         report = await mock_service.generate_coaching_report("Derke", "FNC")
         assert report["id"] != ""
         assert "payload" in report
-        assert report["payload"]["sample_matches"] == 1
+        assert report["payload"]["sample_matches"] == 2
+        assert report["schema_version"] == 2
         assert "Derke#FNC" in report["payload"]["title"]
 
         # List reports
@@ -310,7 +311,8 @@ def test_api_report_endpoints(request):
         assert "id" in data
         assert "payload" in data
         assert "Boaster#FNC" in data["payload"]["title"]
-        assert len(data["payload"]["training_plan"]) >= 1
+        assert data["payload"]["training_plan"] == []
+        assert data["payload"]["grounded_priorities"] == []
     finally:
         app.dependency_overrides.pop(get_current_user, None)
 
@@ -641,6 +643,98 @@ def test_report_reads_require_owner_and_selected_region(storage_database):
             )
     finally:
         app.dependency_overrides.pop(get_current_user, None)
+        store.close()
+
+
+@pytest.mark.asyncio
+async def test_v2_low_kd_priority_persists_and_drives_progression(storage_database):
+    """The quantitative priority survives persistence and becomes the active focus."""
+    url, _ = storage_database
+    store = SQLPlayerStore(url, ttl_seconds=300, test_mode=True)
+    service = PersistentPlayerService(store=store)
+    service.get_recent_matches = AsyncMock(
+        return_value=[
+            PlayerMatch(
+                match_id="fixture-low-kd",
+                map_name="Ascent",
+                mode="Competitive",
+                timestamp="2026-12-01T10:00:00Z",
+                result="Defeat",
+                kills=8,
+                deaths=10,
+                assists=2,
+                agent_name="Jett",
+                provider="henrik",
+            )
+        ]
+    )
+    try:
+        generated = await service.generate_coaching_report(
+            "Fixture", "T04", region="eu", user_id="owner-t04"
+        )
+        saved = await service.get_coaching_report(
+            generated["id"],
+            game_name="Fixture",
+            tag_line="T04",
+            region="eu",
+            user_id="owner-t04",
+        )
+        assert saved is not None
+        assert saved["schema_version"] == 2
+        priority = saved["payload"]["grounded_priorities"][0]
+        assert priority["id"] == "combat.low_kd"
+        assert priority["evidence"][0]["provenance"][0]["match_id"] == "fixture-low-kd"
+        assert saved["payload"]["critical_flaws"] == [priority["conclusion"]]
+        assert "trade" not in priority["conclusion"].lower()
+        progression = await service.get_player_progression(
+            "Fixture", "T04", region="eu", user_id="owner-t04"
+        )
+        assert progression["active_focus_areas"] == [priority["conclusion"]]
+        assert progression["resolved_focus_areas"] == []
+    finally:
+        store.close()
+
+
+@pytest.mark.asyncio
+async def test_historical_v1_report_is_read_without_invented_priority(storage_database):
+    url, _ = storage_database
+    store = SQLPlayerStore(url, ttl_seconds=300, test_mode=True)
+    service = PersistentPlayerService(store=store)
+    player_id = request_key("identity", {"game_name": "Fixture", "tag_line": "T04"})
+    historical = {
+        "region": "eu",
+        "title": "Historical fixture",
+        "critical_flaws": ["Combate: texto libre histórico"],
+    }
+    try:
+        report_id = store.save_coaching_report(
+            player_id,
+            historical,
+            [{"metric": "kd_ratio", "value": 0.8}],
+            identity={"game_name": "Fixture", "tag_line": "T04"},
+            owner_user_id="owner-t04",
+        )
+        saved = await service.get_coaching_report(
+            report_id,
+            game_name="Fixture",
+            tag_line="T04",
+            region="eu",
+            user_id="owner-t04",
+        )
+        assert saved is not None
+        assert saved["schema_version"] == 1
+        assert "grounded_priorities" not in saved["payload"]
+        assert saved["evidence"] == [{"metric": "kd_ratio", "value": 0.8}]
+        service.get_recent_matches = AsyncMock(return_value=[])
+        progression = await service.get_player_progression(
+            "Fixture", "T04", region="eu", user_id="owner-t04"
+        )
+        assert progression["active_focus_areas"] == []
+        assert progression["resolved_focus_areas"] == []
+        assert (
+            progression["focus_evaluations"][0]["status"] == "historical_unverifiable"
+        )
+    finally:
         store.close()
 
 

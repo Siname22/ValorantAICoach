@@ -210,7 +210,11 @@ class PersistentPlayerService(PlayerService):
         saved_record = None
         try:
             saved_record = await self.get_coaching_report(
-                saved_id, game_name=game_name, tag_line=tag_line, user_id=user_id
+                saved_id,
+                game_name=game_name,
+                tag_line=tag_line,
+                region=region,
+                user_id=user_id,
             )
         except PlayerServiceUnavailableError:
             logger.warning(
@@ -222,7 +226,7 @@ class PersistentPlayerService(PlayerService):
         return {
             "id": saved_id,
             "player_id": player_id,
-            "schema_version": 1,
+            "schema_version": report.get("schema_version", 1),
             "provider": "orchestrator",
             "payload": report,
             "evidence": evidence,

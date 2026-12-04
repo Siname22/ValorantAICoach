@@ -155,11 +155,294 @@ async def test_get_player_progression_empty_matches(mock_isolated_service):
     assert res["tag_line"] == "SEN"
     assert res["total_matches_analyzed"] == 0
     assert res["total_reports_generated"] == 0
-    assert res["kd_metric"]["trend"] == "stable"
-    assert res["win_rate_metric"]["trend"] == "stable"
+    assert res["kd_metric"]["trend"] == "insufficient_data"
+    assert res["win_rate_metric"]["trend"] == "insufficient_data"
     assert "No recent matches recorded" in res["trajectory_narrative"]
     assert res["active_focus_areas"] == []
     assert res["resolved_focus_areas"] == []
+    assert res["kd_metric"]["current"] is None
+    assert res["win_rate_metric"]["current"] is None
+
+
+@pytest.mark.asyncio
+async def test_progression_uses_v2_priority_and_does_not_resolve_on_absence(
+    mock_isolated_service,
+):
+    """Catches textual flaw filtering and treating omission as proven improvement."""
+    mock_isolated_service.get_recent_matches = AsyncMock(return_value=[])
+    mock_isolated_service.list_coaching_reports = AsyncMock(
+        return_value=[
+            {
+                "payload": {
+                    "schema_version": 2,
+                    "grounded_priorities": [
+                        {
+                            "id": "combat.low_kd",
+                            "area": "combat",
+                            "conclusion": "K/D agregado 0.8",
+                            "evidence": [
+                                {
+                                    "metric": "kd_ratio",
+                                    "value": 0.8,
+                                    "numerator": 8,
+                                    "denominator": 10,
+                                }
+                            ],
+                        }
+                    ],
+                    "critical_flaws": [],
+                }
+            },
+            {
+                "payload": {
+                    "schema_version": 2,
+                    "grounded_priorities": [
+                        {
+                            "id": "economy.force_buy",
+                            "area": "economy",
+                            "conclusion": "Compra forzada",
+                            "evidence": [{"metric": "force_buy_risk", "value": 1}],
+                        }
+                    ],
+                }
+            },
+        ]
+    )
+
+    result = await mock_isolated_service.get_player_progression("Fixture", "T04")
+    assert result["active_focus_areas"] == ["K/D agregado 0.8"]
+    assert result["resolved_focus_areas"] == []
+    assert any(
+        item["status"] == "not_evaluable" for item in result["focus_evaluations"]
+    )
+
+
+@pytest.mark.asyncio
+async def test_progression_aggregates_kills_and_deaths_instead_of_ratios(
+    mock_isolated_service,
+):
+    """Catches a simple average of per-match K/D ratios."""
+    mock_isolated_service.get_recent_matches = AsyncMock(
+        return_value=[
+            PlayerMatch(
+                match_id="a",
+                map_name="Ascent",
+                mode="Competitive",
+                timestamp=1,
+                result="Victory",
+                kills=2,
+                deaths=1,
+                assists=0,
+                agent_name="Jett",
+            ),
+            PlayerMatch(
+                match_id="b",
+                map_name="Bind",
+                mode="Competitive",
+                timestamp=2,
+                result="Defeat",
+                kills=20,
+                deaths=20,
+                assists=0,
+                agent_name="Jett",
+            ),
+        ]
+    )
+    mock_isolated_service.list_coaching_reports = AsyncMock(return_value=[])
+    result = await mock_isolated_service.get_player_progression(
+        "Fixture", "T04", region="eu"
+    )
+    assert result["kd_metric"]["historical_avg"] == 1.05
+    assert result["agent_trends"]["Jett"]["avg_kd"] == 1.05
+
+
+@pytest.mark.asyncio
+async def test_progression_zero_deaths_has_undefined_kd(mock_isolated_service):
+    """Catches substituting one death when the actual denominator is zero."""
+    mock_isolated_service.get_recent_matches = AsyncMock(
+        return_value=[
+            PlayerMatch(
+                match_id="a",
+                map_name="Ascent",
+                mode="Competitive",
+                timestamp=1,
+                result="Victory",
+                kills=5,
+                deaths=0,
+                assists=1,
+                agent_name="Jett",
+            ),
+        ]
+    )
+    mock_isolated_service.list_coaching_reports = AsyncMock(return_value=[])
+    result = await mock_isolated_service.get_player_progression(
+        "Fixture", "T04", region="eu"
+    )
+    assert result["kd_metric"]["current"] is None
+    assert result["kd_metric"]["data_points"][0]["value"] is None
+    assert result["agent_trends"]["Jett"]["avg_kd"] is None
+
+
+@pytest.mark.asyncio
+async def test_two_matches_do_not_claim_a_consolidated_trend(mock_isolated_service):
+    mock_isolated_service.get_recent_matches = AsyncMock(
+        return_value=[
+            PlayerMatch(
+                match_id="a",
+                map_name="Ascent",
+                mode="Competitive",
+                timestamp=1,
+                result="Defeat",
+                kills=5,
+                deaths=10,
+                assists=0,
+                agent_name="Jett",
+            ),
+            PlayerMatch(
+                match_id="b",
+                map_name="Bind",
+                mode="Competitive",
+                timestamp=2,
+                result="Victory",
+                kills=15,
+                deaths=10,
+                assists=0,
+                agent_name="Jett",
+            ),
+        ]
+    )
+    mock_isolated_service.list_coaching_reports = AsyncMock(return_value=[])
+    result = await mock_isolated_service.get_player_progression(
+        "Fixture", "T04", region="eu"
+    )
+    assert result["kd_metric"]["trend"] == "insufficient_data"
+    assert result["win_rate_metric"]["trend"] == "insufficient_data"
+    assert "insufficient" in result["trajectory_narrative"].lower()
+
+
+@pytest.mark.asyncio
+async def test_four_matches_with_zero_death_baseline_do_not_claim_stable_kd(
+    mock_isolated_service,
+):
+    matches = _sample_matches("improving")
+    matches[0].deaths = 0
+    matches[1].deaths = 0
+    mock_isolated_service.get_recent_matches = AsyncMock(return_value=matches)
+    mock_isolated_service.list_coaching_reports = AsyncMock(return_value=[])
+    result = await mock_isolated_service.get_player_progression(
+        "Fixture", "T04", region="eu"
+    )
+    assert result["kd_metric"]["trend"] == "insufficient_data"
+    assert result["kd_metric"]["change_pct"] is None
+    assert "Strongest performance" not in result["trajectory_narrative"]
+
+
+@pytest.mark.asyncio
+async def test_progression_resolves_only_with_a_comparable_later_metric(
+    mock_isolated_service,
+):
+    mock_isolated_service.get_recent_matches = AsyncMock(return_value=[])
+    mock_isolated_service.list_coaching_reports = AsyncMock(
+        return_value=[
+            {
+                "payload": {
+                    "schema_version": 2,
+                    "sample_matches": 1,
+                    "aggregate_metrics": {"kd_ratio": 1.1},
+                    "evidence": [
+                        {
+                            "metric": "kd_ratio",
+                            "kind": "calculated_metric",
+                            "scope": "player_sample",
+                            "value": 1.1,
+                            "numerator": 11,
+                            "denominator": 10,
+                            "provenance": [
+                                {"match_id": "new", "kills": 11, "deaths": 10}
+                            ],
+                        }
+                    ],
+                    "grounded_priorities": [],
+                }
+            },
+            {
+                "payload": {
+                    "schema_version": 2,
+                    "sample_matches": 1,
+                    "grounded_priorities": [
+                        {
+                            "id": "combat.low_kd",
+                            "area": "combat",
+                            "conclusion": "K/D agregado 0.8",
+                            "evidence": [
+                                {
+                                    "metric": "kd_ratio",
+                                    "kind": "calculated_metric",
+                                    "scope": "player_sample",
+                                    "value": 0.8,
+                                    "numerator": 8,
+                                    "denominator": 10,
+                                    "provenance": [
+                                        {"match_id": "old", "kills": 8, "deaths": 10}
+                                    ],
+                                }
+                            ],
+                        }
+                    ],
+                }
+            },
+        ]
+    )
+    result = await mock_isolated_service.get_player_progression("Fixture", "T04")
+    assert result["resolved_focus_areas"] == ["K/D agregado 0.8"]
+    assert any(item["status"] == "resolved" for item in result["focus_evaluations"])
+    mock_isolated_service.list_coaching_reports.return_value[0]["payload"][
+        "evidence"
+    ] = []
+    result_without_source = await mock_isolated_service.get_player_progression(
+        "Fixture", "T04"
+    )
+    assert result_without_source["resolved_focus_areas"] == []
+    mock_isolated_service.list_coaching_reports.return_value[0]["payload"][
+        "evidence"
+    ] = [
+        {
+            "metric": "kd_ratio",
+            "kind": "calculated_metric",
+            "scope": "player_sample",
+            "value": 1.1,
+            "numerator": 11,
+            "denominator": 10,
+            "provenance": [{"match_id": "new", "kills": 10, "deaths": 10}],
+        }
+    ]
+    result_with_mismatched_counts = await mock_isolated_service.get_player_progression(
+        "Fixture", "T04"
+    )
+    assert result_with_mismatched_counts["resolved_focus_areas"] == []
+
+
+@pytest.mark.asyncio
+async def test_progression_does_not_call_missing_metric_evaluated(
+    mock_isolated_service,
+):
+    mock_isolated_service.get_recent_matches = AsyncMock(return_value=[])
+    mock_isolated_service.list_coaching_reports = AsyncMock(
+        return_value=[
+            {
+                "payload": {
+                    "schema_version": 2,
+                    "sample_matches": 5,
+                    "aggregate_metrics": {"kd_ratio": None},
+                    "grounded_priorities": [],
+                }
+            },
+        ]
+    )
+    result = await mock_isolated_service.get_player_progression("Fixture", "T04")
+    assert not any(
+        item["status"] == "evaluated" for item in result["focus_evaluations"]
+    )
 
 
 @pytest.mark.asyncio
@@ -194,6 +477,30 @@ async def test_regional_progression_and_sync_propagate_wrong_region(
         await mock_isolated_service.get_player_progression("Alpha", "TEST", region="na")
     with pytest.raises(PlayerNotFoundError):
         await mock_isolated_service.sync_player_coaching("Alpha", "TEST", region="na")
+
+
+@pytest.mark.asyncio
+async def test_regional_progression_does_not_hide_unexpected_history_failure(
+    mock_isolated_service,
+):
+    mock_isolated_service.get_recent_matches = AsyncMock(
+        side_effect=RuntimeError("history failure")
+    )
+    with pytest.raises(RuntimeError, match="history failure"):
+        await mock_isolated_service.get_player_progression(
+            "Fixture", "T04", region="eu"
+        )
+
+
+@pytest.mark.asyncio
+async def test_regional_sync_does_not_hide_unexpected_history_failure(
+    mock_isolated_service,
+):
+    mock_isolated_service.get_recent_matches = AsyncMock(
+        side_effect=RuntimeError("history failure")
+    )
+    with pytest.raises(RuntimeError, match="history failure"):
+        await mock_isolated_service.sync_player_coaching("Fixture", "T04", region="eu")
 
 
 @pytest.mark.asyncio
@@ -245,7 +552,7 @@ async def test_get_player_progression_declining_trend(mock_isolated_service):
 
 
 @pytest.mark.asyncio
-async def test_get_player_progression_resolves_historical_weaknesses(
+async def test_get_player_progression_does_not_promote_legacy_weaknesses(
     mock_isolated_service,
 ):
     matches = _sample_matches("improving")
@@ -281,12 +588,15 @@ async def test_get_player_progression_resolves_historical_weaknesses(
     )
 
     res = await mock_isolated_service.get_player_progression("Boaster", "FNC")
-    assert "Crosshair Placement" in res["active_focus_areas"]
-    assert "Ultimate Economy" in res["resolved_focus_areas"]
+    assert res["active_focus_areas"] == []
+    assert res["resolved_focus_areas"] == []
+    assert any(
+        item["status"] == "historical_unverifiable" for item in res["focus_evaluations"]
+    )
 
 
 @pytest.mark.asyncio
-async def test_progression_extracts_critical_flaws_from_real_reports(
+async def test_progression_does_not_promote_legacy_critical_flaws(
     mock_isolated_service,
 ):
     """Verify that progression correctly extracts critical_flaws as
@@ -315,13 +625,13 @@ async def test_progression_extracts_critical_flaws_from_real_reports(
     )
 
     res = await mock_isolated_service.get_player_progression("Boaster", "FNC")
-    assert "Combate: Tomar duelos aislados" in res["active_focus_areas"]
-    assert "Economía: Forzar compra en ronda 3" in res["resolved_focus_areas"]
+    assert res["active_focus_areas"] == []
+    assert res["resolved_focus_areas"] == []
     assert "First Duel Conversion" not in res["active_focus_areas"]
 
 
 @pytest.mark.asyncio
-async def test_progression_extracts_critical_flaws_without_recent_matches(
+async def test_progression_keeps_legacy_flaws_unverified_without_recent_matches(
     mock_isolated_service,
 ):
     """Verify that progression extracts flaws from reports even when
@@ -351,8 +661,8 @@ async def test_progression_extracts_critical_flaws_without_recent_matches(
     res = await mock_isolated_service.get_player_progression("Boaster", "FNC")
     assert res["total_matches_analyzed"] == 0
     assert res["total_reports_generated"] == 2
-    assert "Combate: Tomar duelos aislados" in res["active_focus_areas"]
-    assert "Economía: Forzar compra en ronda 3" in res["resolved_focus_areas"]
+    assert res["active_focus_areas"] == []
+    assert res["resolved_focus_areas"] == []
 
 
 @pytest.mark.asyncio
