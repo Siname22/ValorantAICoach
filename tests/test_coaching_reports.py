@@ -739,6 +739,113 @@ async def test_historical_v1_report_is_read_without_invented_priority(storage_da
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "stored_region,visible",
+    [
+        ("EU", True),
+        ("na", False),
+        (None, False),
+        (42, False),
+        ({"x": 1}, False),
+    ],
+)
+async def test_report_region_read_fails_closed_for_malformed_payload(
+    stored_region, visible
+):
+    from unittest.mock import MagicMock
+
+    store = MagicMock()
+    store.get_coaching_report.return_value = {
+        "id": "fixture",
+        "owner_user_id": "owner-a",
+        "player_name": "Fixture",
+        "player_tag": "T04",
+        "payload": {"region": stored_region},
+        "evidence": [],
+    }
+    service = PersistentPlayerService(store=store)
+    report = await service.get_coaching_report(
+        "fixture", game_name="Fixture", tag_line="T04", region="eu", user_id="owner-a"
+    )
+    assert (report is not None) is visible
+    assert (
+        await service.get_coaching_report(
+            "fixture", game_name="Other", tag_line="T04", region="eu", user_id="owner-a"
+        )
+        is None
+    )
+    assert (
+        await service.get_coaching_report(
+            "fixture",
+            game_name="Fixture",
+            tag_line="T04",
+            region="eu",
+            user_id="owner-b",
+        )
+        is None
+    )
+
+
+@pytest.mark.asyncio
+async def test_multiple_historical_priorities_remain_stored_without_modern_focus(
+    storage_database,
+):
+    url, _ = storage_database
+    store = SQLPlayerStore(url, ttl_seconds=300, test_mode=True)
+    service = PersistentPlayerService(store=store)
+    service.get_recent_matches = AsyncMock(return_value=[])
+    player_id = request_key("identity", {"game_name": "Fixture", "tag_line": "T04"})
+    try:
+        ids = []
+        for index in range(2):
+            payload = {
+                "schema_version": 1,
+                "region": "eu",
+                "title": f"Historical {index}",
+                "grounded_priorities": [
+                    {
+                        "area": "combat",
+                        "conclusion": "Balance histórico",
+                        "evidence": [{"metric": "kd_ratio", "value": 0.7}],
+                    }
+                ],
+            }
+            ids.append(
+                store.save_coaching_report(
+                    player_id,
+                    payload,
+                    [],
+                    identity={"game_name": "Fixture", "tag_line": "T04"},
+                    owner_user_id="owner-t04",
+                )
+            )
+        for report_id in ids:
+            saved = await service.get_coaching_report(
+                report_id,
+                game_name="Fixture",
+                tag_line="T04",
+                region="eu",
+                user_id="owner-t04",
+            )
+            assert saved is not None
+            assert saved["schema_version"] == 1
+            assert (
+                saved["payload"]["grounded_priorities"][0]["conclusion"]
+                == "Balance histórico"
+            )
+        progression = await service.get_player_progression(
+            "Fixture", "T04", region="eu", user_id="owner-t04"
+        )
+        assert progression["active_focus_areas"] == []
+        assert progression["resolved_focus_areas"] == []
+        assert [item["status"] for item in progression["focus_evaluations"]] == [
+            "historical_unverifiable"
+        ]
+    finally:
+        store.close()
+
+
+@pytest.mark.asyncio
 async def test_legacy_wrong_region_profile_snapshot_is_not_trusted(storage_database):
     url, _ = storage_database
     store = SQLPlayerStore(url, ttl_seconds=300, test_mode=True)

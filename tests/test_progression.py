@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock, call
 
 import pytest
 from alembic import command
@@ -175,6 +175,7 @@ async def test_progression_uses_v2_priority_and_does_not_resolve_on_absence(
             {
                 "payload": {
                     "schema_version": 2,
+                    "sample_matches": 1,
                     "grounded_priorities": [
                         {
                             "id": "combat.low_kd",
@@ -186,6 +187,17 @@ async def test_progression_uses_v2_priority_and_does_not_resolve_on_absence(
                                     "value": 0.8,
                                     "numerator": 8,
                                     "denominator": 10,
+                                    "kind": "calculated_metric",
+                                    "scope": "player_sample",
+                                    "provenance": [
+                                        {
+                                            "match_id": "active",
+                                            "kills": 8,
+                                            "deaths": 10,
+                                            "timestamp": "2026-01-03T10:00:00Z",
+                                            "mode": "Competitive",
+                                        }
+                                    ],
                                 }
                             ],
                         }
@@ -358,7 +370,13 @@ async def test_progression_resolves_only_with_a_comparable_later_metric(
                             "numerator": 11,
                             "denominator": 10,
                             "provenance": [
-                                {"match_id": "new", "kills": 11, "deaths": 10}
+                                {
+                                    "match_id": "new",
+                                    "kills": 11,
+                                    "deaths": 10,
+                                    "timestamp": "2026-01-02T10:00:00Z",
+                                    "mode": "Competitive",
+                                }
                             ],
                         }
                     ],
@@ -383,7 +401,13 @@ async def test_progression_resolves_only_with_a_comparable_later_metric(
                                     "numerator": 8,
                                     "denominator": 10,
                                     "provenance": [
-                                        {"match_id": "old", "kills": 8, "deaths": 10}
+                                        {
+                                            "match_id": "old",
+                                            "kills": 8,
+                                            "deaths": 10,
+                                            "timestamp": "2026-01-01T10:00:00Z",
+                                            "mode": "Competitive",
+                                        }
                                     ],
                                 }
                             ],
@@ -438,7 +462,19 @@ async def test_focus_resolution_uses_exact_kd_threshold(
             "value": round(kills / deaths, 2),
             "numerator": kills,
             "denominator": deaths,
-            "provenance": [{"match_id": match_id, "kills": kills, "deaths": deaths}],
+            "provenance": [
+                {
+                    "match_id": match_id,
+                    "kills": kills,
+                    "deaths": deaths,
+                    "timestamp": (
+                        "2026-01-02T10:00:00Z"
+                        if match_id == "new"
+                        else "2026-01-01T10:00:00Z"
+                    ),
+                    "mode": "Competitive",
+                }
+            ],
         }
 
     mock_isolated_service.get_recent_matches = AsyncMock(return_value=[])
@@ -469,6 +505,222 @@ async def test_focus_resolution_uses_exact_kd_threshold(
     )
     result = await mock_isolated_service.get_player_progression("Fixture", "T04")
     assert bool(result["resolved_focus_areas"]) is resolved
+    assert (
+        len(
+            [
+                item
+                for item in result["focus_evaluations"]
+                if item["id"] == "combat.low_kd"
+            ]
+        )
+        == 1
+    )
+    if not resolved:
+        assert result["focus_evaluations"][0]["status"] == "not_evaluable"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "new_timestamp,new_id,new_mode,expected",
+    [
+        ("2026-01-02T10:00:00Z", "new", "Competitive", "resolved"),
+        ("2026-01-01T10:00:00Z", "new", "Competitive", "not_evaluable"),
+        ("2025-12-31T10:00:00Z", "new", "Competitive", "not_evaluable"),
+        ("2026-01-02T10:00:00Z", "old", "Competitive", "not_evaluable"),
+        (None, "new", "Competitive", "not_evaluable"),
+        ("not-a-date", "new", "Competitive", "not_evaluable"),
+        ("2026-01-02T10:00:00Z", "new", "Unrated", "not_evaluable"),
+    ],
+)
+async def test_focus_resolution_requires_later_disjoint_compatible_sample(
+    mock_isolated_service, new_timestamp, new_id, new_mode, expected
+):
+    def metric(match_id, timestamp, mode, kills, deaths):
+        return {
+            "kind": "calculated_metric",
+            "metric": "kd_ratio",
+            "scope": "player_sample",
+            "value": round(kills / deaths, 2),
+            "numerator": kills,
+            "denominator": deaths,
+            "provenance": [
+                {
+                    "match_id": match_id,
+                    "timestamp": timestamp,
+                    "mode": mode,
+                    "kills": kills,
+                    "deaths": deaths,
+                }
+            ],
+        }
+
+    mock_isolated_service.get_recent_matches = AsyncMock(return_value=[])
+    mock_isolated_service.list_coaching_reports = AsyncMock(
+        return_value=[
+            {
+                "payload": {
+                    "schema_version": 2,
+                    "sample_matches": 1,
+                    "evidence": [metric(new_id, new_timestamp, new_mode, 9, 10)],
+                    "grounded_priorities": [],
+                }
+            },
+            {
+                "payload": {
+                    "schema_version": 2,
+                    "sample_matches": 1,
+                    "grounded_priorities": [
+                        {
+                            "id": "combat.low_kd",
+                            "conclusion": "Prioridad",
+                            "evidence": [
+                                metric(
+                                    "old", "2026-01-01T10:00:00Z", "Competitive", 8, 10
+                                )
+                            ],
+                        }
+                    ],
+                }
+            },
+        ]
+    )
+    result = await mock_isolated_service.get_player_progression("Fixture", "T04")
+    assert result["focus_evaluations"][0]["status"] == expected
+    assert (
+        len(
+            [
+                item
+                for item in result["focus_evaluations"]
+                if item["id"] == "combat.low_kd"
+            ]
+        )
+        == 1
+    )
+
+
+@pytest.mark.asyncio
+async def test_partially_overlapping_windows_do_not_resolve(mock_isolated_service):
+    def metric(ids, timestamps, kills):
+        return {
+            "kind": "calculated_metric",
+            "metric": "kd_ratio",
+            "scope": "player_sample",
+            "value": round(sum(kills) / 20, 2),
+            "numerator": sum(kills),
+            "denominator": 20,
+            "provenance": [
+                {
+                    "match_id": match_id,
+                    "timestamp": timestamp,
+                    "mode": "Competitive",
+                    "kills": count,
+                    "deaths": 10,
+                }
+                for match_id, timestamp, count in zip(
+                    ids, timestamps, kills, strict=True
+                )
+            ],
+        }
+
+    old = metric(["a", "b"], ["2026-01-01T10:00:00Z", "2026-01-02T10:00:00Z"], [8, 8])
+    new = metric(["b", "c"], ["2026-01-02T10:00:00Z", "2026-01-03T10:00:00Z"], [8, 12])
+    mock_isolated_service.get_recent_matches = AsyncMock(return_value=[])
+    mock_isolated_service.list_coaching_reports = AsyncMock(
+        return_value=[
+            {
+                "payload": {
+                    "schema_version": 2,
+                    "sample_matches": 2,
+                    "evidence": [new],
+                    "grounded_priorities": [],
+                }
+            },
+            {
+                "payload": {
+                    "schema_version": 2,
+                    "sample_matches": 2,
+                    "grounded_priorities": [
+                        {
+                            "id": "combat.low_kd",
+                            "conclusion": "Prioridad",
+                            "evidence": [old],
+                        }
+                    ],
+                }
+            },
+        ]
+    )
+    result = await mock_isolated_service.get_player_progression("Fixture", "T04")
+    assert result["resolved_focus_areas"] == []
+    assert result["focus_evaluations"][0]["status"] == "not_evaluable"
+
+
+@pytest.mark.asyncio
+async def test_historical_priorities_without_modern_evidence_are_unverifiable(
+    mock_isolated_service,
+):
+    mock_isolated_service.get_recent_matches = AsyncMock(return_value=[])
+    mock_isolated_service.list_coaching_reports = AsyncMock(
+        return_value=[
+            {
+                "payload": {
+                    "schema_version": 1,
+                    "critical_flaws": ["Texto histórico"],
+                    "grounded_priorities": [
+                        {
+                            "area": "combat",
+                            "conclusion": "Texto histórico",
+                            "evidence": [{"metric": "kd_ratio", "value": 0.8}],
+                        }
+                    ],
+                }
+            }
+        ]
+    )
+    result = await mock_isolated_service.get_player_progression("Fixture", "T04")
+    assert result["active_focus_areas"] == []
+    assert result["resolved_focus_areas"] == []
+    assert [item["status"] for item in result["focus_evaluations"]] == [
+        "historical_unverifiable"
+    ]
+
+
+@pytest.mark.asyncio
+async def test_incomplete_v2_priority_is_not_a_modern_active_focus(
+    mock_isolated_service,
+):
+    mock_isolated_service.get_recent_matches = AsyncMock(return_value=[])
+    mock_isolated_service.list_coaching_reports = AsyncMock(
+        return_value=[
+            {
+                "payload": {
+                    "schema_version": 2,
+                    "sample_matches": 1,
+                    "grounded_priorities": [
+                        {
+                            "id": "combat.low_kd",
+                            "area": "combat",
+                            "conclusion": "Unverified",
+                            "evidence": [
+                                {
+                                    "metric": "kd_ratio",
+                                    "value": 0.8,
+                                    "numerator": 8,
+                                    "denominator": 10,
+                                }
+                            ],
+                        }
+                    ],
+                }
+            }
+        ]
+    )
+    result = await mock_isolated_service.get_player_progression("Fixture", "T04")
+    assert result["active_focus_areas"] == []
+    assert result["resolved_focus_areas"] == []
+    assert [item["status"] for item in result["focus_evaluations"]] == [
+        "historical_unverifiable"
+    ]
 
 
 @pytest.mark.asyncio
@@ -996,5 +1248,132 @@ async def test_persistent_sync_tracked_accounts_flow(storage_database):
         sync_summary = await service.sync_all_tracked_accounts()
         assert sync_summary["synced_accounts_count"] == 2
         assert len(sync_summary["details"]) == 2
+    finally:
+        store.close()
+
+
+@pytest.mark.asyncio
+async def test_batch_sync_preserves_each_owner_and_region():
+    store = MagicMock()
+    store.get_tracked_accounts.return_value = [
+        {
+            "user_id": "owner-a",
+            "game_name": "Fixture",
+            "tag_line": "T04",
+            "region": "eu",
+        },
+        {
+            "user_id": "owner-b",
+            "game_name": "Fixture",
+            "tag_line": "T04",
+            "region": "na",
+        },
+    ]
+    service = PersistentPlayerService(store=store)
+    service.sync_player_coaching = AsyncMock(return_value={"synced": True})
+    result = await service.sync_all_tracked_accounts()
+    assert result["synced_accounts_count"] == 2
+    assert service.sync_player_coaching.await_args_list == [
+        call("Fixture", "T04", region="eu", user_id="owner-a"),
+        call("Fixture", "T04", region="na", user_id="owner-b"),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_batch_sync_rejects_missing_owner():
+    store = MagicMock()
+    store.get_tracked_accounts.return_value = [
+        {"game_name": "Fixture", "tag_line": "T04", "region": "eu"}
+    ]
+    service = PersistentPlayerService(store=store)
+    service.sync_player_coaching = AsyncMock()
+    result = await service.sync_all_tracked_accounts()
+    assert result["details"][0]["synced"] is False
+    service.sync_player_coaching.assert_not_awaited()
+
+
+def test_sync_timestamp_is_scoped_to_owner_and_region(storage_database):
+    config, _, url = storage_database
+    command.upgrade(config, "head")
+    store = SQLPlayerStore(url, ttl_seconds=300, test_mode=True)
+    try:
+        owner_a = store.create_user("owner-a@example.invalid", "hash-a")
+        owner_b = store.create_user("owner-b@example.invalid", "hash-b")
+        store.link_player_account(
+            owner_a["id"], "Fixture", "T04", region="eu", is_primary=True
+        )
+        store.link_player_account(
+            owner_b["id"], "Fixture", "T04", region="na", is_primary=True
+        )
+        assert store.update_account_sync_time("Fixture", "T04", owner_a["id"], "eu")
+        accounts = {item["user_id"]: item for item in store.get_tracked_accounts()}
+        assert accounts[owner_a["id"]]["last_synced_at"] is not None
+        assert accounts[owner_b["id"]]["last_synced_at"] is None
+    finally:
+        store.close()
+
+
+@pytest.mark.asyncio
+async def test_batch_sync_persists_reports_for_each_owner_without_cross_read(
+    storage_database,
+):
+    config, _, url = storage_database
+    command.upgrade(config, "head")
+    store = SQLPlayerStore(url, ttl_seconds=300, test_mode=True)
+    try:
+        owner_a = store.create_user("sync-a@example.invalid", "hash-a")
+        owner_b = store.create_user("sync-b@example.invalid", "hash-b")
+        for owner, region in ((owner_a, "eu"), (owner_b, "na")):
+            store.link_player_account(
+                owner["id"], "Fixture", "T04", region=region, is_primary=True
+            )
+        service = PersistentPlayerService(store=store)
+        service.get_recent_matches = AsyncMock(
+            return_value=[
+                PlayerMatch(
+                    match_id="synthetic",
+                    map_name="Ascent",
+                    mode="Competitive",
+                    timestamp="2026-12-01T10:00:00Z",
+                    result="Defeat",
+                    kills=8,
+                    deaths=10,
+                    assists=2,
+                    agent_name="Jett",
+                    provider="henrik",
+                )
+            ]
+        )
+        result = await service.sync_all_tracked_accounts()
+        assert result["synced_accounts_count"] == 2
+        assert all(item["new_report_generated"] for item in result["details"])
+        reports_a = await service.list_coaching_reports(
+            "Fixture", "T04", region="eu", user_id=owner_a["id"]
+        )
+        reports_b = await service.list_coaching_reports(
+            "Fixture", "T04", region="na", user_id=owner_b["id"]
+        )
+        assert len(reports_a) == len(reports_b) == 1
+        assert reports_a[0]["id"] != reports_b[0]["id"]
+        assert (
+            await service.get_coaching_report(
+                reports_a[0]["id"],
+                game_name="Fixture",
+                tag_line="T04",
+                region="eu",
+                user_id=owner_b["id"],
+            )
+            is None
+        )
+        assert (
+            await service.get_coaching_report(
+                reports_b[0]["id"],
+                game_name="Fixture",
+                tag_line="T04",
+                region="eu",
+                user_id=owner_a["id"],
+            )
+            is None
+        )
     finally:
         store.close()

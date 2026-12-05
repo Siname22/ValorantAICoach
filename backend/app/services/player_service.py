@@ -633,7 +633,25 @@ class PlayerService:
         def _extract_focus_areas(
             reps: list[dict[str, Any]],
         ) -> tuple[list[str], list[str], list[dict[str, str]]]:
-            def _comparable_kd(payload: dict[str, Any]) -> tuple[int, int] | None:
+            def _provenance_date(value: object) -> datetime | None:
+                try:
+                    if isinstance(value, bool):
+                        return None
+                    if isinstance(value, (int, float)):
+                        seconds = value / 1000 if value > 10**11 else value
+                        return datetime.fromtimestamp(seconds, tz=UTC)
+                    if isinstance(value, str):
+                        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+                        return (
+                            parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+                        ).astimezone(UTC)
+                except (ValueError, OverflowError, TypeError, OSError):
+                    pass
+                return None
+
+            def _comparable_kd(
+                payload: dict[str, Any],
+            ) -> tuple[int, int, set[str], datetime, datetime] | None:
                 count = payload.get("sample_matches")
                 if (
                     payload.get("schema_version") != 2
@@ -692,10 +710,42 @@ class PlayerService:
                         or sum(item["deaths"] for item in provenance) != denominator
                     ):
                         continue
+                    dates = [
+                        _provenance_date(item.get("timestamp")) for item in provenance
+                    ]
+                    modes = [item.get("mode") for item in provenance]
+                    if any(date is None for date in dates) or any(
+                        not isinstance(mode, str)
+                        or mode.casefold() not in {"competitive", "ranked"}
+                        for mode in modes
+                    ):
+                        continue
                     value = round(numerator / denominator, 2)
                     if math.isfinite(value) and abs(recorded_value - value) < 0.005:
-                        return numerator, denominator
+                        return numerator, denominator, set(ids), min(dates), max(dates)
                 return None
+
+            def _valid_priority(payload: dict[str, Any], item: object) -> bool:
+                if payload.get("schema_version") != 2 or not isinstance(item, dict):
+                    return False
+                if (
+                    not isinstance(item.get("id"), str)
+                    or not isinstance(item.get("conclusion"), str)
+                    or not item.get("evidence")
+                ):
+                    return False
+                if item["id"] != "combat.low_kd":
+                    return True
+                return (
+                    _comparable_kd(
+                        {
+                            "schema_version": 2,
+                            "sample_matches": payload.get("sample_matches"),
+                            "evidence": item["evidence"],
+                        }
+                    )
+                    is not None
+                )
 
             if not reps:
                 return [], [], []
@@ -705,11 +755,13 @@ class PlayerService:
             evaluations: list[dict[str, str]] = []
             active_ids: set[str] = set()
             for item in latest_priorities:
-                if not isinstance(item, dict) or not item.get("evidence"):
+                if not _valid_priority(latest, item):
                     continue
                 priority_id = item.get("id")
                 conclusion = item.get("conclusion")
                 if not isinstance(priority_id, str) or not isinstance(conclusion, str):
+                    continue
+                if priority_id in active_ids:
                     continue
                 active_ids.add(priority_id)
                 active.append(conclusion)
@@ -721,7 +773,7 @@ class PlayerService:
             for rep in reps[1:]:
                 payload = rep.get("payload") or {}
                 for item in payload.get("grounded_priorities") or []:
-                    if not isinstance(item, dict) or not item.get("evidence"):
+                    if not _valid_priority(payload, item):
                         continue
                     priority_id = item.get("id")
                     conclusion = item.get("conclusion")
@@ -744,11 +796,13 @@ class PlayerService:
                         priority_id == "combat.low_kd"
                         and current_kd is not None
                         and previous_kd is not None
-                        and is_low_kd(*previous_kd)
+                        and is_low_kd(*previous_kd[:2])
+                        and previous_kd[2].isdisjoint(current_kd[2])
+                        and previous_kd[4] < current_kd[3]
                     )
                     status = (
                         "resolved"
-                        if comparable and not is_low_kd(*current_kd)
+                        if comparable and not is_low_kd(*current_kd[:2])
                         else (
                             "outside_ranking"
                             if len(latest_priorities) >= 2
@@ -762,8 +816,24 @@ class PlayerService:
                         resolved.append(conclusion)
             for rep in reps:
                 payload = rep.get("payload") or {}
-                if "grounded_priorities" not in payload and (
-                    payload.get("critical_flaws") or payload.get("critical_weaknesses")
+                invalid_priorities = any(
+                    not _valid_priority(payload, item)
+                    for item in payload.get("grounded_priorities") or []
+                )
+                if (
+                    (
+                        payload.get("schema_version") != 2
+                        or "grounded_priorities" not in payload
+                        or invalid_priorities
+                    )
+                    and (
+                        payload.get("critical_flaws")
+                        or payload.get("critical_weaknesses")
+                        or payload.get("grounded_priorities")
+                    )
+                    and not any(
+                        item["id"] == "legacy.unverified" for item in evaluations
+                    )
                 ):
                     evaluations.append(
                         {
@@ -774,7 +844,13 @@ class PlayerService:
                             ),
                         }
                     )
-            if not active and _comparable_kd(latest) is not None:
+            current_kd = _comparable_kd(latest)
+            if (
+                not active
+                and current_kd is not None
+                and not is_low_kd(*current_kd[:2])
+                and "combat.low_kd" not in seen
+            ):
                 evaluations.append(
                     {
                         "id": "combat.low_kd",

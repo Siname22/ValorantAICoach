@@ -610,17 +610,24 @@ class SQLPlayerStore:
                 for acc in accounts
             ]
 
-    def update_account_sync_time(self, game_name: str, tag_line: str) -> bool:
+    def update_account_sync_time(
+        self,
+        game_name: str,
+        tag_line: str,
+        user_id: str | None = None,
+        region: str | None = None,
+    ) -> bool:
         now = datetime.now(UTC)
         with Session(self.engine) as session, session.begin():
-            result = session.execute(
-                update(LinkedAccountRecord)
-                .where(
-                    LinkedAccountRecord.game_name == game_name,
-                    LinkedAccountRecord.tag_line == tag_line,
-                )
-                .values(last_synced_at=now)
+            query = update(LinkedAccountRecord).where(
+                LinkedAccountRecord.game_name == game_name,
+                LinkedAccountRecord.tag_line == tag_line,
             )
+            if user_id is not None:
+                query = query.where(LinkedAccountRecord.user_id == user_id)
+            if region is not None:
+                query = query.where(LinkedAccountRecord.region == region)
+            result = session.execute(query.values(last_synced_at=now))
             return bool(result.rowcount and result.rowcount > 0)
 
     def close(self) -> None:

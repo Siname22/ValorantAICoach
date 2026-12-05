@@ -1,10 +1,11 @@
 """T04 v2 contract checks through the production orchestration boundary."""
 
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from agents.orchestrator.agent import OrchestratorAgent
 from agents.orchestrator.schema import OrchestratorInput
+from agents.orchestrator.selection import _date, select_matches
 from agents.report_writer.schema import V2ReportOutput
 from agents.shared.context import AgentContext
 from backend.app.services.player_service import PlayerService
@@ -24,6 +25,25 @@ def match(match_id, timestamp, agent, kills, deaths, *, mode="Competitive"):
         "deaths": deaths,
         "assists": 1,
     }
+
+
+def test_extreme_or_platform_rejected_timestamps_are_unknown_dates():
+    with patch("agents.orchestrator.selection.datetime") as mocked_datetime:
+        mocked_datetime.fromtimestamp.side_effect = OSError("out of range")
+        assert _date(10**12) is None
+    assert _date(-(10**12)) is None
+    assert _date(1e20) is None
+    assert _date(float("inf")) is None
+    assert _date("2026-12-01T10:00:00Z") is not None
+    assert _date(1764583200) is not None
+    selected, metadata = select_matches(
+        [
+            match("valid", "2026-12-01T10:00:00Z", "Jett", 4, 5),
+            match("bad", -(10**12), "Jett", 4, 5),
+        ]
+    )
+    assert [item["match_id"] for item in selected] == ["valid"]
+    assert metadata.excluded_matches[0].reason == "unknown_date"
 
 
 @pytest.mark.asyncio
