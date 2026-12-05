@@ -28,7 +28,7 @@ En la versión validada en noviembre, el orquestador utilizaba únicamente la
 primera partida recuperada. Ese comportamiento y sus informes guardados se
 conservan como antecedentes; el contrato v2 descrito abajo amplía la muestra.
 
-## Validación local del 28 y 29 de noviembre de 2026
+## Validación histórica del contrato v1 (28 y 29 de noviembre de 2026)
 
 Entorno: Angular y FastAPI con Compose, PostgreSQL 16 y proveedor de datos real.
 Alembic se aplicó hasta `20261126_01` en una base de pruebas aislada.
@@ -61,7 +61,7 @@ un caso que las produzca. No se registraron identificadores de jugadores,
 credenciales, respuestas personales ni capturas. El consumo y coste del
 proveedor no son observables desde la aplicación.
 
-## Revisión del 30 de noviembre de 2026
+## Revisión histórica del 30 de noviembre de 2026
 
 La PR #15 estaba abierta contra `main`, sin conflictos ni conversaciones de
 revisión pendientes. Pasaban sus seis controles: Python 3.12, Python 3.13,
@@ -90,6 +90,11 @@ explícita. Entonces se generará un solo informe nuevo y se contrastarán en la
 interfaz su ID, propietario, región, conclusión, evidencia y recomendación.
 Hasta disponer de ese caso no se declara T04 aceptada por completo.
 
+El criterio de la primera partida y la posible prioridad económica describen
+el flujo de noviembre. En v2 se seleccionan hasta cinco resúmenes elegibles;
+la economía no puede generar prioridades sin telemetría de rondas. Los dos
+casos manuales y el caso sin datos del Plan Maestro siguen vigentes.
+
 ## Contrato v2 y ventana de análisis (diciembre de 2026)
 
 La generación solicita una sola vez hasta cinco resúmenes recientes con la
@@ -112,8 +117,13 @@ modo, fecha, proveedor y marcador original. El K/D del jugador es
 ratios por partida ni se atribuye el agregado a un agente o rol. Las métricas
 por agente en progresión agrupan solo sus propias partidas.
 
-La única prioridad automática de este flujo es `combat.low_kd`, activada por
-un K/D agregado mostrado inferior a 0,90. El umbral es una heurística y el
+La única prioridad automática de este flujo es `combat.low_kd`, activada cuando
+`sum(kills) * 10 < sum(deaths) * 9` y hay muertes registradas. La decisión usa
+los enteros originales antes de redondear para mostrar dos decimales. Por
+ejemplo, 43/48 = 0,8958 activa la prioridad aunque se muestre 0,90; el
+informe y la vista indican el valor sin redondear en ese límite. Progresión
+utiliza la misma comparación exacta para resolver focos. El umbral es una
+heurística y el
 marcador no demuestra causas como puntería, posicionamiento o coordinación.
 La recomendación y el ejercicio son orientaciones generales para revisar
 partidas. `critical_flaws` y `training_plan` se derivan de las prioridades,
@@ -155,3 +165,6 @@ La autorización de Riot ID para T06 sigue pendiente. La región verificada,
 propietario y jugador activo deben conservarse en toda lectura; los fallos
 regionales no se convierten en estados vacíos. La interfaz debe descartar
 respuestas tardías al cambiar de sesión o jugador.
+
+La validación de aceptación del contrato v2 del 5 de diciembre, separada de
+las pruebas históricas de v1, se registra en [T04_ACCEPTANCE_001.md](T04_ACCEPTANCE_001.md).

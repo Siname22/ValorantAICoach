@@ -157,4 +157,17 @@ describe('ReportDetailComponent', () => {
     expect(view.querySelectorAll('[data-testid="report-priority"]').length).toBe(1);
     expect(view.querySelector('[data-testid="insufficient-report"]')).toBeNull();
   });
+
+  it('explains a rounded 0.90 priority using the underlying counts', () => {
+    const view = render({
+      id: 'report-boundary', schema_version: 2,
+      payload: { sample_matches: 1, grounded_priorities: [{
+        id: 'combat.low_kd', area: 'combat', conclusion: 'K/D agregado 0.90',
+        evidence: [{ metric: 'kd_ratio', value: 0.9, numerator: 43, denominator: 48 }],
+      }] },
+      evidence: [],
+    });
+    expect(view.textContent).toContain('43 bajas / 48 muertes');
+    expect(view.textContent).toContain('sin redondear 0.8958');
+  });
 });

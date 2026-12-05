@@ -27,6 +27,35 @@ def match(match_id, timestamp, agent, kills, deaths, *, mode="Competitive"):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("kills", "deaths", "expected_priority"),
+    [(43, 48, True), (9, 10, False), (89, 100, True), (90, 100, False), (4, 0, False)],
+)
+async def test_kd_priority_uses_exact_counts_before_display_rounding(
+    kills, deaths, expected_priority
+):
+    report = (
+        await OrchestratorAgent().run(
+            OrchestratorInput(
+                game_name="Fixture",
+                tag_line="T04",
+                matches=[
+                    match("boundary", "2026-12-01T10:00:00Z", "Jett", kills, deaths)
+                ],
+            ),
+            AgentContext(),
+        )
+    ).report
+    assert report is not None
+    assert bool(report["grounded_priorities"]) is expected_priority
+    assert report["aggregate_metrics"]["kd_ratio"] == (
+        round(kills / deaths, 2) if deaths else None
+    )
+    if kills == 43:
+        assert "0.8958" in report["grounded_priorities"][0]["conclusion"]
+
+
+@pytest.mark.asyncio
 async def test_five_mixed_agent_matches_keep_aggregate_and_provenance():
     """Catches analyzing only the first match or assigning its agent to all five."""
     matches = [

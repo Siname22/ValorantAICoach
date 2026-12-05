@@ -1,6 +1,8 @@
 import uuid
 from typing import Any
 
+from backend.app.domain.coaching_metrics import is_low_kd
+
 from agents.shared.base_agent import BaseAgent
 from agents.shared.context import AgentContext
 from agents.shared.registry import AgentRegistry
@@ -69,14 +71,20 @@ class ReportWriterAgent(BaseAgent[ReportWriterInput, ReportWriterOutput]):
             }
         )
         priorities: list[GroundedPriorityItem] = []
-        if kd is not None and kd < 0.9:
+        below_threshold = is_low_kd(kills, deaths)
+        precise_note = (
+            f" ({kills}/{deaths} = {kills / deaths:.4f} sin redondear)"
+            if below_threshold and kd is not None and kd >= 0.9
+            else ""
+        )
+        if below_threshold:
             priorities.append(
                 GroundedPriorityItem(
                     id="combat.low_kd",
                     area="combat",
                     conclusion=(
-                        f"K/D agregado {kd} en {sample.analyzed_matches} "
-                        "partidas seleccionadas."
+                        f"K/D agregado {kd:.2f}{precise_note} "
+                        f"en {sample.analyzed_matches} partidas seleccionadas."
                     ),
                     evidence=[
                         PriorityEvidenceItem(
@@ -131,7 +139,7 @@ class ReportWriterAgent(BaseAgent[ReportWriterInput, ReportWriterOutput]):
         else:
             summary = (
                 f"Se analizaron {sample.analyzed_matches} partidas "
-                f"con K/D agregado {kd} "
+                f"con K/D agregado {kd}{precise_note} "
                 f"({kills} bajas y {deaths} muertes). "
                 "No hay telemetría de rondas para evaluar la economía."
             )

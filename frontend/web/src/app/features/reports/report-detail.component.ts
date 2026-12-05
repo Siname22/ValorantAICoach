@@ -42,11 +42,14 @@ function evidenceView(raw: Record<string, unknown>): EvidenceView | null {
   const numerator = number(raw['numerator']);
   const denominator = number(raw['denominator']);
   if (metric === 'kd_ratio' && numerator !== null && denominator !== null) {
+    const exact = denominator > 0 ? numerator / denominator : null;
+    const roundingNote = exact !== null && value !== null && value >= 0.9 && exact < 0.9
+      ? `; sin redondear ${exact.toFixed(4)}` : '';
     return {
       focus: 'combat',
       text: denominator === 0
         ? `K/D indefinido (${numerator} bajas / 0 muertes)`
-        : `K/D: ${value ?? (numerator / denominator).toFixed(2)} (${numerator} bajas / ${denominator} muertes)`,
+        : `K/D: ${value ?? exact?.toFixed(2)} (${numerator} bajas / ${denominator} muertes${roundingNote})`,
     };
   }
   if (metric && value !== null) {

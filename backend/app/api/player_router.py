@@ -126,10 +126,10 @@ async def get_player_overview(
 @router.post(
     "/{game_name}/{tag_line}/reports",
     response_model=CoachingReportResponse,
-    summary="Generate grounded AI coaching report",
+    summary="Generate grounded coaching report",
     description=(
-        "Analyzes recent matches across combat, economy, and role execution "
-        "using the specialized multi-agent orchestrator."
+        "Analyzes up to five eligible recent match summaries with player-level "
+        "provenance. Economy and role coaching require additional telemetry."
     ),
     responses=ERROR_RESPONSES,
 )

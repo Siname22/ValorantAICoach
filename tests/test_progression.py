@@ -423,6 +423,55 @@ async def test_progression_resolves_only_with_a_comparable_later_metric(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("old_kills", "old_deaths", "new_kills", "new_deaths", "resolved"),
+    [(43, 48, 9, 10, True), (89, 100, 90, 100, True), (89, 100, 43, 48, False)],
+)
+async def test_focus_resolution_uses_exact_kd_threshold(
+    mock_isolated_service, old_kills, old_deaths, new_kills, new_deaths, resolved
+):
+    def evidence(match_id, kills, deaths):
+        return {
+            "metric": "kd_ratio",
+            "kind": "calculated_metric",
+            "scope": "player_sample",
+            "value": round(kills / deaths, 2),
+            "numerator": kills,
+            "denominator": deaths,
+            "provenance": [{"match_id": match_id, "kills": kills, "deaths": deaths}],
+        }
+
+    mock_isolated_service.get_recent_matches = AsyncMock(return_value=[])
+    mock_isolated_service.list_coaching_reports = AsyncMock(
+        return_value=[
+            {
+                "payload": {
+                    "schema_version": 2,
+                    "sample_matches": 1,
+                    "evidence": [evidence("new", new_kills, new_deaths)],
+                    "grounded_priorities": [],
+                }
+            },
+            {
+                "payload": {
+                    "schema_version": 2,
+                    "sample_matches": 1,
+                    "grounded_priorities": [
+                        {
+                            "id": "combat.low_kd",
+                            "conclusion": "Prioridad anterior",
+                            "evidence": [evidence("old", old_kills, old_deaths)],
+                        }
+                    ],
+                }
+            },
+        ]
+    )
+    result = await mock_isolated_service.get_player_progression("Fixture", "T04")
+    assert bool(result["resolved_focus_areas"]) is resolved
+
+
+@pytest.mark.asyncio
 async def test_progression_does_not_call_missing_metric_evaluated(
     mock_isolated_service,
 ):

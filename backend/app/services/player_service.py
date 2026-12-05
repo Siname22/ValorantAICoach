@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from typing import Any, NoReturn
 
 from backend.app.content.catalog import resolve_agent_name, resolve_map_name
+from backend.app.domain.coaching_metrics import is_low_kd
 from backend.app.domain.models import (
     CompletePlayerProfile,
     PlayerIdentity,
@@ -632,7 +633,7 @@ class PlayerService:
         def _extract_focus_areas(
             reps: list[dict[str, Any]],
         ) -> tuple[list[str], list[str], list[dict[str, str]]]:
-            def _comparable_kd(payload: dict[str, Any]) -> float | None:
+            def _comparable_kd(payload: dict[str, Any]) -> tuple[int, int] | None:
                 count = payload.get("sample_matches")
                 if (
                     payload.get("schema_version") != 2
@@ -693,7 +694,7 @@ class PlayerService:
                         continue
                     value = round(numerator / denominator, 2)
                     if math.isfinite(value) and abs(recorded_value - value) < 0.005:
-                        return value
+                        return numerator, denominator
                 return None
 
             if not reps:
@@ -743,11 +744,11 @@ class PlayerService:
                         priority_id == "combat.low_kd"
                         and current_kd is not None
                         and previous_kd is not None
-                        and previous_kd < 0.9
+                        and is_low_kd(*previous_kd)
                     )
                     status = (
                         "resolved"
-                        if comparable and current_kd >= 0.9
+                        if comparable and not is_low_kd(*current_kd)
                         else (
                             "outside_ranking"
                             if len(latest_priorities) >= 2

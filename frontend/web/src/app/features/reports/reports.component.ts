@@ -42,7 +42,7 @@ export function toReportSummary(rep: ReportLike): CoachingReportSummary {
           <div>
             <h1 id="reports-heading" class="page-title">{{ i18n.nav.reports }}</h1>
             <p class="page-subtitle">
-              Evaluación táctica multi-agente basada en Match Analyst, Economy Coach, Role Coach y Report Writer.
+              Informe de partidas competitivas con métricas verificables y límites explícitos.
             </p>
             @if (player(); as p) {
               <p class="active-player" data-testid="active-player">
@@ -58,7 +58,7 @@ export function toReportSummary(rep: ReportLike): CoachingReportSummary {
               (click)="onGenerateReport()"
               [disabled]="generating() || !player()"
             >
-              {{ generating() ? 'Generando análisis IA...' : '⚡ Generar Nuevo Informe' }}
+              {{ generating() ? 'Generando informe...' : '⚡ Generar Nuevo Informe' }}
             </button>
           </div>
         </div>
