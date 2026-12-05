@@ -121,7 +121,7 @@ La única prioridad automática de este flujo es `combat.low_kd`, activada cuand
 `sum(kills) * 10 < sum(deaths) * 9` y hay muertes registradas. La decisión usa
 los enteros originales antes de redondear para mostrar dos decimales. Por
 ejemplo, 43/48 = 0,8958 activa la prioridad aunque se muestre 0,90; el
-informe y la vista indican el valor sin redondear en ese límite. Progresión
+informe y la vista indican la fracción exacta y una aproximación decimal en ese límite. Progresión
 utiliza la misma comparación exacta para resolver focos. El umbral es una
 heurística y el
 marcador no demuestra causas como puntería, posicionamiento o coordinación.
@@ -142,7 +142,16 @@ observaciones originales, pero no reciben prioridades ni procedencia
 inferidas. La progresión toma focos activos de `grounded_priorities`; solo
 declara resuelto un foco K/D si los informes anterior y posterior contienen
 métricas v2 comparables con procedencia completa. La mera ausencia de una
-prioridad deja el foco no evaluable. Las métricas sin muestra son nulas y una
+prioridad deja el foco no evaluable. Para resolver `combat.low_kd`, ambos
+informes deben conservar K/D agregado del jugador con numeradores y
+denominadores coherentes con toda su procedencia. Cada partida necesita ID,
+fecha válida y modo competitivo; las ventanas no pueden compartir IDs y la
+primera fecha de la nueva ventana debe ser posterior a la última de la
+anterior. Las ventanas idénticas, invertidas, solapadas o sin cronología
+verificable permanecen `not_evaluable`. La fecha de creación del informe no
+sustituye a las fechas de las partidas. Los informes v1 con prioridades de
+formato antiguo se clasifican una sola vez como `historical_unverifiable`, sin
+añadir focos modernos ni alterar su carga guardada. Las métricas sin muestra son nulas y una
 ventana menor de cuatro partidas no declara tendencia consolidada.
 
 ## Verificación y aceptación pendiente

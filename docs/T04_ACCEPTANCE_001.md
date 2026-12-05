@@ -59,6 +59,29 @@ ambas direcciones del error causado por redondear antes de comparar.
 Herdr Core pudo iniciar un revisor Codex de solo lectura, pero las herramientas
 de lectura de ese proceso fallaron antes de abrir archivos. No produjo una
 revisión independiente ni hallazgos verificables. En PR #15, las nueve
-conversaciones de revisión anteriores están resueltas; Sourcery `skipped`
-no constituye aprobación. La CI del nuevo commit debe comprobarse después
-de publicarlo.
+conversaciones de revisión anteriores están resueltas. La CI de `9798b0c`
+terminó en `success` en la ejecución
+[#155](https://github.com/Siname22/ValorantAICoach/actions/runs/47554655580).
+Sourcery `skipped` no constituye aprobación. Las correcciones FIX-005
+requieren una comprobación separada de CI después de publicarse; el resultado
+de `9798b0c` no se atribuye al commit siguiente.
+
+## Verificación de las correcciones FIX-005
+
+Las pruebas locales de la rama corregida pasaron: 565 backend, 100 frontend,
+22 de integración PostgreSQL 16, compilación Angular, ESLint, Ruff, Black y
+`git diff --check`. En la copia aislada de PostgreSQL, Alembic mantuvo
+`20261126_01`; después de repetir `upgrade head` y reiniciar el backend, los
+tres servicios recuperaron la salud. El número de informes guardados permaneció
+en ocho, todos con propietario. Los servicios de esta misión se detuvieron sin
+eliminar volúmenes.
+
+La generación del cliente en un destino aislado produjo las cinco firmas con
+región. Su compilación completa falló por divergencias previas del generador
+respecto al cliente y los tipos existentes; los archivos generados no se
+incorporaron. La compilación del cliente actual sí pasó. Este límite queda
+pendiente y no se presenta como verificación completa de FIX-004.
+
+El intento de revisión con Herdr volvió a fallar antes de leer el diff por
+indisponibilidad del proceso de ejecución del agente. No produjo hallazgos
+verificables. No se repitieron los casos manuales con cuenta y proveedor reales.
