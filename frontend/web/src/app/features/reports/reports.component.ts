@@ -15,7 +15,8 @@ import {
 } from '../../core/api/api-models';
 
 /** Normalizes a stored report (flat fields or orchestrator payload) into a list item. */
-type ReportLike = Pick<CoachingReportSummary, 'id' | 'created_at' | 'summary' | 'strengths' | 'weaknesses' | 'payload'>;
+type ReportLike = Pick<CoachingReportSummary, 'id' | 'summary' | 'strengths' | 'weaknesses' | 'payload'>
+  & { created_at?: string | null };
 
 export function toReportSummary(rep: ReportLike): CoachingReportSummary {
   const payload = rep.payload || {};
@@ -24,7 +25,7 @@ export function toReportSummary(rep: ReportLike): CoachingReportSummary {
     .find((value): value is string => typeof value === 'string' && !!value.trim());
   return {
     id: rep.id,
-    created_at: rep.created_at,
+    created_at: rep.created_at ?? undefined,
     summary: summary || 'Informe sin resumen disponible',
     strengths: rep.strengths || join(payload['key_strengths'] ?? payload['strengths']),
     weaknesses: rep.weaknesses || join(payload['critical_flaws'] ?? payload['weaknesses']),

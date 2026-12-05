@@ -1,13 +1,17 @@
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
-import { ReportsComponent } from './reports.component';
+import { ReportsComponent, toReportSummary } from './reports.component';
 import { ApiClientService } from '../../core/api/api-client.service';
 import { ActivePlayerService } from '../../core/player/active-player.service';
 import { TokenService } from '../../core/auth/token.service';
 import { CoachingReportDetailResponse, CoachingReportSummary } from '../../core/api/api-models';
 
 describe('ReportsComponent', () => {
+  it('accepts a nullable date from the regenerated report contract', () => {
+    expect(toReportSummary({ id: 'legacy', created_at: null, payload: {} }).created_at)
+      .toBeUndefined();
+  });
   let apiSpy: jasmine.SpyObj<ApiClientService>;
   let active: ActivePlayerService;
 

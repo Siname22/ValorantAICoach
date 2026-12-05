@@ -65,6 +65,9 @@ function resolveType(prop) {
   if (prop.type === 'boolean') {
     return 'boolean';
   }
+  if (prop.type === 'null') {
+    return 'null';
+  }
   if (prop.type === 'array') {
     return `${resolveType(prop.items)}[]`;
   }
@@ -95,10 +98,15 @@ for (const [name, schema] of Object.entries(schemas)) {
     for (const [propName, propDef] of Object.entries(props)) {
       const isReq = required.has(propName);
       const optional = isReq ? '' : '?';
-      modelsContent += `  ${propName}${optional}: ${resolveType(propDef)};\n`;
+      const propertyType = name === 'ChatRequest' && propName === 'player'
+        ? '{ game_name: string; tag_line: string; region: string } | null'
+        : resolveType(propDef);
+      modelsContent += `  ${propName}${optional}: ${propertyType};\n`;
     }
     if (name === 'PlayerMatch') {
       modelsContent += `  headshots?: number;\n  created_at?: string;\n`;
+    } else if (name === 'PlayerProgressionResponse') {
+      modelsContent += `  overall_trend?: string;\n`;
     } else if (name === 'RoundTimeline') {
       modelsContent += `  round_number?: number;\n  result?: 'Won' | 'Lost' | string;\n  loadout_value?: number;\n  spent_credits?: number;\n`;
     } else if (name === 'UserResponse') {
@@ -112,14 +120,27 @@ for (const [name, schema] of Object.entries(schemas)) {
 
 modelsContent += `
 // --- Compatibility aliases / extensions for UI code ---
-export type CoachingReportSummary = CoachingReportResponse & {
+export interface CoachingReportSummary {
+  id: string;
+  created_at?: string;
   summary?: string;
   strengths?: string;
   weaknesses?: string;
-};
+  payload?: Record<string, unknown>;
+  evidence?: Record<string, unknown>[];
+  player_id?: string;
+}
 
 export type PlayerProfile = PlayerProfileResponse;
 export type VisionAnalysisResponse = ScoreboardAnalysisResponse;
+export type RegisterRequest = UserRegisterRequest;
+export type LoginRequest = UserLoginRequest;
+export type LinkedAccountResponse = LinkedPlayerAccountResponse;
+export type LinkAccountRequest = LinkPlayerAccountRequest;
+export type CoachingReportDetailResponse = CoachingReportResponse & {
+  status?: string;
+  report?: CoachingReportResponse;
+};
 `;
 
 fs.writeFileSync(path.join(outputDir, 'api-models.ts'), modelsContent, 'utf-8');
@@ -144,6 +165,10 @@ export class ApiClientService {
   private readonly baseUrl = '/v1';
 
   // 1. Auth endpoints
+  chat(body: Models.ChatRequest): Observable<Models.ChatResponse> {
+    return this.http.post<Models.ChatResponse>(\`\${this.baseUrl}/coach/chat\`, body);
+  }
+
   register(body: Models.RegisterRequest): Observable<Models.UserResponse> {
     return this.http.post<Models.UserResponse>(\`\${this.baseUrl}/auth/register\`, body);
   }
@@ -169,16 +194,21 @@ export class ApiClientService {
   }
 
   // 2. Player Profile and Match telemetry
-  getPlayer(gameName: string, tagLine: string): Observable<Models.PlayerProfile> {
-    return this.http.get<Models.PlayerProfile>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}\`);
+  getPlayer(gameName: string, tagLine: string, region?: string): Observable<Models.PlayerProfile> {
+    let params = new HttpParams();
+    if (region) params = params.set('region', region);
+    return this.http.get<Models.PlayerProfile>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}\`, { params });
   }
 
-  getPlayerRank(gameName: string, tagLine: string): Observable<Models.PlayerRank> {
-    return this.http.get<Models.PlayerRank>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/rank\`);
+  getPlayerRank(gameName: string, tagLine: string, region?: string): Observable<Models.PlayerRank> {
+    let params = new HttpParams();
+    if (region) params = params.set('region', region);
+    return this.http.get<Models.PlayerRank>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/rank\`, { params });
   }
 
-  getPlayerMatches(gameName: string, tagLine: string, limit: number = 5): Observable<{ matches: Models.PlayerMatch[], count: number }> {
-    const params = new HttpParams().set('limit', limit.toString());
+  getPlayerMatches(gameName: string, tagLine: string, limit: number = 5, region?: string): Observable<{ matches: Models.PlayerMatch[], count: number }> {
+    let params = new HttpParams().set('limit', limit.toString());
+    if (region) params = params.set('region', region);
     return this.http.get<{ matches: Models.PlayerMatch[], count: number }>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/matches\`, { params });
   }
 
@@ -186,8 +216,10 @@ export class ApiClientService {
     return this.http.get<Models.PlayerStatsOverview>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/stats\`);
   }
 
-  getPlayerOverview(gameName: string, tagLine: string): Observable<Models.CompletePlayerProfile> {
-    return this.http.get<Models.CompletePlayerProfile>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/overview\`);
+  getPlayerOverview(gameName: string, tagLine: string, region?: string, limit: number = 10): Observable<Models.CompletePlayerProfile> {
+    let params = new HttpParams().set('limit', limit.toString());
+    if (region) params = params.set('region', region);
+    return this.http.get<Models.CompletePlayerProfile>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/overview\`, { params });
   }
 
   // 3. Coaching Reports & Progression
@@ -247,6 +279,7 @@ export class ApiClientService {
 
   getCounterPicks(body: Models.CounterPickRequest): Observable<Models.CounterPickResponse> {
     return this.http.post<Models.CounterPickResponse>(\`\${this.baseUrl}/recommendations/counter-picks\`, body);
+  }
 
   // --- Compatibility wrappers for UI code ---
 

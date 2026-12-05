@@ -68,7 +68,7 @@ de `9798b0c` no se atribuye al commit siguiente.
 
 ## Verificación de las correcciones FIX-005
 
-Las pruebas locales de la rama corregida pasaron: 565 backend, 100 frontend,
+Las pruebas locales de la rama corregida pasaron: 565 backend, 101 frontend,
 22 de integración PostgreSQL 16, compilación Angular, ESLint, Ruff, Black y
 `git diff --check`. En la copia aislada de PostgreSQL, Alembic mantuvo
 `20261126_01`; después de repetir `upgrade head` y reiniciar el backend, los
@@ -76,11 +76,12 @@ tres servicios recuperaron la salud. El número de informes guardados permaneci�
 en ocho, todos con propietario. Los servicios de esta misión se detuvieron sin
 eliminar volúmenes.
 
-La generación del cliente en un destino aislado produjo las cinco firmas con
-región. Su compilación completa falló por divergencias previas del generador
-respecto al cliente y los tipos existentes; los archivos generados no se
-incorporaron. La compilación del cliente actual sí pasó. Este límite queda
-pendiente y no se presenta como verificación completa de FIX-004.
+La generación del cliente desde el OpenAPI vigente en un destino aislado
+produjo las cinco firmas con región. Se reconciliaron los alias de modelos,
+las firmas que usa la interfaz y la fecha opcional del informe; la compilación
+Angular completa del cliente regenerado pasó. Los archivos generados no se
+incorporaron indiscriminadamente: el generador y su prueba reproducible quedan
+versionados, y el cliente actual también compila.
 
 El intento de revisión con Herdr volvió a fallar antes de leer el diff por
 indisponibilidad del proceso de ejecución del agente. No produjo hallazgos
