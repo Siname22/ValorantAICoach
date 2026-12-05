@@ -27,6 +27,11 @@ function number(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
+function count(value: unknown): number | null {
+  const parsed = number(value);
+  return parsed !== null && Number.isInteger(parsed) && parsed >= 0 ? parsed : null;
+}
+
 function dateLabel(value: unknown): string | null {
   if (typeof value !== 'string' && typeof value !== 'number') return null;
   const date = new Date(typeof value === 'number' && value < 10 ** 11 ? value * 1000 : value);
@@ -39,17 +44,27 @@ function evidenceView(raw: Record<string, unknown>): EvidenceView | null {
   if (raw['status'] === 'insufficient_data') return null;
   const metric = text(raw['metric'] ?? raw['stat']);
   const value = number(raw['value']);
-  const numerator = number(raw['numerator']);
-  const denominator = number(raw['denominator']);
+  const numerator = count(raw['numerator']);
+  const denominator = count(raw['denominator']);
+  if (metric === 'kd_ratio' && (raw['numerator'] != null || raw['denominator'] != null)
+    && (numerator === null || denominator === null)) return null;
   if (metric === 'kd_ratio' && numerator !== null && denominator !== null) {
     const exact = denominator > 0 ? numerator / denominator : null;
-    const roundingNote = exact !== null && value !== null && value >= 0.9 && exact < 0.9
-      ? `; sin redondear ${exact.toFixed(4)}` : '';
+    const roundingNote = exact !== null && numerator * 10 < denominator * 9
+      && Math.round(exact * 100) >= 90
+      ? `; ${numerator}/${denominator} ≈ ${exact.toFixed(4)} (< 0,90)` : '';
+    const scope = text(raw['scope']);
+    const provenance = Array.isArray(raw['provenance']) ? raw['provenance'] : [];
+    const first = provenance[0];
+    const source = first && typeof first === 'object' && !Array.isArray(first)
+      ? first as Record<string, unknown> : {};
+    const label = scope === 'player_sample' ? 'Jugador · muestra agregada: '
+      : scope === 'match' ? `Partida${text(source['match_id']) ? ` ${text(source['match_id'])}` : ''}${text(source['agent_name']) ? ` · ${text(source['agent_name'])}` : ''}: ` : '';
     return {
       focus: 'combat',
       text: denominator === 0
-        ? `K/D indefinido (${numerator} bajas / 0 muertes)`
-        : `K/D: ${value ?? exact?.toFixed(2)} (${numerator} bajas / ${denominator} muertes${roundingNote})`,
+        ? `${label}K/D indefinido (${numerator} bajas / 0 muertes)`
+        : `${label}K/D: ${value ?? exact?.toFixed(2)} (${numerator} bajas / ${denominator} muertes${roundingNote})`,
     };
   }
   if (metric && value !== null) {
@@ -144,13 +159,13 @@ export function evidencedPriorities(report: ReportSource): PriorityView[] {
         @if (priorities.length) {
           <h3>Plan de mejora · hasta dos prioridades</h3>
           <ol>
-            @for (priority of priorities; track priority.conclusion) {
+            @for (priority of priorities; track $index) {
               <li class="priority" data-testid="report-priority">
                 <h4>{{ priority.conclusion }}</h4>
                 @if (priority.scope) { <p><strong>Alcance:</strong> {{ priority.scope }}</p> }
                 <p><strong>Evidencia registrada</strong></p>
                 <ul>
-                  @for (item of priority.evidence; track item) {
+                  @for (item of priority.evidence; track $index) {
                     <li>{{ item }}</li>
                   }
                 </ul>
@@ -179,7 +194,7 @@ export function evidencedPriorities(report: ReportSource): PriorityView[] {
         @if (evidence.length) {
           <h3>Observaciones registradas</h3>
           <ul data-testid="report-observations">
-            @for (item of evidence; track item.text) {
+            @for (item of evidence; track $index) {
               <li>{{ item.text }}</li>
             }
           </ul>

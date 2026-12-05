@@ -168,6 +168,72 @@ describe('ReportDetailComponent', () => {
       evidence: [],
     });
     expect(view.textContent).toContain('43 bajas / 48 muertes');
-    expect(view.textContent).toContain('sin redondear 0.8958');
+    expect(view.textContent).toContain('43/48 ≈ 0.8958 (< 0,90)');
+  });
+
+  it('distinguishes aggregate and match observations even when ratios repeat', () => {
+    const warning = spyOn(console, 'warn').and.callThrough();
+    const observations = [
+      { metric: 'kd_ratio', scope: 'player_sample', value: 0.8, numerator: 8, denominator: 10 },
+      { metric: 'kd_ratio', scope: 'match', value: 0.8, numerator: 8, denominator: 10,
+        provenance: [{ match_id: 'm1', agent_name: 'Jett' }] },
+      { metric: 'kd_ratio', scope: 'match', value: 0.8, numerator: 8, denominator: 10,
+        provenance: [{ match_id: 'm2', agent_name: 'Sova' }] },
+    ];
+    const view = render({ id: 'repeated', payload: {}, evidence: observations });
+    const items = view.querySelectorAll('[data-testid="report-observations"] li');
+    expect(items.length).toBe(3);
+    expect(items[0].textContent).toContain('Jugador · muestra agregada');
+    expect(items[1].textContent).toContain('Partida m1 · Jett');
+    expect(items[2].textContent).toContain('Partida m2 · Sova');
+    expect(warning.calls.allArgs().flat().join(' ')).not.toContain('NG0955');
+  });
+
+  it('keeps five selected matches tied to their own agents', () => {
+    const agents = ['Jett', 'Sova', 'Omen', 'Sage', 'Raze'];
+    const view = render({ id: 'five', payload: { sample_matches: 5 }, evidence: agents.map(
+      (agent, index) => ({ metric: 'kd_ratio', scope: 'match', value: 0.8,
+        numerator: 8, denominator: 10,
+        provenance: [{ match_id: `m${index + 1}`, agent_name: agent }] })
+    ) });
+    const items = view.querySelectorAll('[data-testid="report-observations"] li');
+    expect(items.length).toBe(5);
+    agents.forEach((agent, index) => {
+      expect(items[index].textContent).toContain(`Partida m${index + 1} · ${agent}`);
+    });
+  });
+
+  it('shows the exact threshold boundary when the rounded value is missing', () => {
+    for (const value of [undefined, null, 0.9]) {
+      const view = render({ id: 'boundary-missing', payload: {}, evidence: [
+        { metric: 'kd_ratio', value, numerator: 43, denominator: 48 },
+      ] });
+      expect(view.textContent).toContain('43/48 ≈ 0.8958 (< 0,90)');
+    }
+    const exact = render({ id: 'exact', payload: {}, evidence: [
+      { metric: 'kd_ratio', value: 0.9, numerator: 9, denominator: 10 },
+      { metric: 'kd_ratio', value: 0.89, numerator: 89, denominator: 100 },
+      { metric: 'kd_ratio', value: 0.9, numerator: 90, denominator: 100 },
+      { metric: 'kd_ratio', value: null, numerator: 4, denominator: 0 },
+      { metric: 'kd_ratio', value: 0.9, numerator: -1, denominator: 10 },
+    ] });
+    expect(exact.textContent).not.toContain('≈');
+    expect(exact.textContent).toContain('K/D indefinido');
+    expect(exact.querySelectorAll('[data-testid="report-observations"] li').length).toBe(4);
+  });
+
+  it('updates repeated historical observations when selecting another report', () => {
+    const fixture = TestBed.createComponent(ReportDetailComponent);
+    fixture.componentInstance.report = { id: 'old', payload: {}, evidence: [
+      { metric: 'kd_ratio', value: 0.8 }, { metric: 'kd_ratio', value: 0.8 },
+    ] };
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('[data-testid="report-observations"] li').length).toBe(2);
+    fixture.componentRef.setInput('report', { id: 'new', payload: {}, evidence: [
+      { metric: 'kd_ratio', value: 1.2 },
+    ] });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('[data-testid="report-observations"] li').length).toBe(1);
+    expect(fixture.nativeElement.textContent).toContain('K/D: 1.2');
   });
 });
