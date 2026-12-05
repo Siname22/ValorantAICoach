@@ -210,7 +210,11 @@ class PersistentPlayerService(PlayerService):
         saved_record = None
         try:
             saved_record = await self.get_coaching_report(
-                saved_id, game_name=game_name, tag_line=tag_line, user_id=user_id
+                saved_id,
+                game_name=game_name,
+                tag_line=tag_line,
+                region=region,
+                user_id=user_id,
             )
         except PlayerServiceUnavailableError:
             logger.warning(
@@ -222,7 +226,7 @@ class PersistentPlayerService(PlayerService):
         return {
             "id": saved_id,
             "player_id": player_id,
-            "schema_version": 1,
+            "schema_version": report.get("schema_version", 1),
             "provider": "orchestrator",
             "payload": report,
             "evidence": evidence,
@@ -243,12 +247,14 @@ class PersistentPlayerService(PlayerService):
             return None
         if user_id is not None and report.get("owner_user_id") != user_id:
             return None
-        if (
-            region is not None
-            and (report.get("payload") or {}).get("region", "").lower()
-            != region.lower()
-        ):
-            return None
+        if region is not None:
+            payload = report.get("payload")
+            stored_region = payload.get("region") if isinstance(payload, dict) else None
+            if (
+                not isinstance(stored_region, str)
+                or stored_region.casefold() != region.casefold()
+            ):
+                return None
         if game_name and tag_line:
             payload = report.get("payload") or {}
             rep_name = report.get("player_name") or payload.get("player_name")
@@ -382,7 +388,7 @@ class PersistentPlayerService(PlayerService):
             game_name, tag_line, region=region, user_id=user_id
         )
         await self._storage_call(
-            self.store.update_account_sync_time, game_name, tag_line
+            self.store.update_account_sync_time, game_name, tag_line, user_id, region
         )
         return result
 
@@ -391,10 +397,14 @@ class PersistentPlayerService(PlayerService):
         details = []
         for account in tracked:
             try:
+                owner = account.get("user_id")
+                if not isinstance(owner, str) or not owner:
+                    raise ValueError("Tracked account has no owner")
                 res = await self.sync_player_coaching(
                     account["game_name"],
                     account["tag_line"],
                     region=account.get("region"),
+                    user_id=owner,
                 )
                 details.append(res)
             except Exception as err:

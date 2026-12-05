@@ -126,10 +126,10 @@ async def get_player_overview(
 @router.post(
     "/{game_name}/{tag_line}/reports",
     response_model=CoachingReportResponse,
-    summary="Generate grounded AI coaching report",
+    summary="Generate grounded coaching report",
     description=(
-        "Analyzes recent matches across combat, economy, and role execution "
-        "using the specialized multi-agent orchestrator."
+        "Analyzes up to five eligible recent match summaries with player-level "
+        "provenance. Economy and role coaching require additional telemetry."
     ),
     responses=ERROR_RESPONSES,
 )
@@ -139,7 +139,7 @@ async def generate_coaching_report(
     service: Service,
     _user: CurrentUser,
     region: RegionQuery = None,
-    limit: Annotated[int, Query(ge=1, le=20)] = 5,
+    limit: Annotated[int, Query(ge=1, le=5)] = 5,
 ) -> CoachingReportResponse:
     report = await service.generate_coaching_report(
         game_name, tag_line, region=region, limit=limit, user_id=_user["id"]
