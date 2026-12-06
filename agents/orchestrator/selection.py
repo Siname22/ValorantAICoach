@@ -115,6 +115,10 @@ def select_matches(
         window_start=min(dates).isoformat() if dates else None,
         window_end=max(dates).isoformat() if dates else None,
         matches=provenance,
-        abstention_reason="no_eligible_matches" if not selected else None,
+        abstention_reason=(
+            "no_matches_available"
+            if not matches
+            else "no_eligible_matches" if not selected else None
+        ),
     )
     return selected, metadata

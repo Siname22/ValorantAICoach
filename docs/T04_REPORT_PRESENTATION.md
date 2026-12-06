@@ -107,6 +107,14 @@ victorias, derrotas ni K/D. `sample_metadata` registra los recuentos de
 recuperadas, elegibles, analizadas y excluidas, sus motivos, modos, fechas y
 procedencia por partida.
 
+Una respuesta correcta sin partidas usa `no_matches_available`; si se
+recuperaron partidas pero ninguna fue elegible, usa `no_eligible_matches`.
+Una muestra válida sin prioridad usa `no_priority_threshold_met`, y una con
+K/D indefinido usa `aggregate_kd_undefined`. Los errores del proveedor siguen
+siendo errores de acceso. La vista interpreta un informe v2 anterior con
+`no_eligible_matches` y cero recuperadas mediante el recuento guardado, sin
+reescribirlo; cuando falta ese recuento, no atribuye una causa concreta.
+
 El informe guarda `schema_version=2`, `sample_matches` igual a la cantidad
 analizada y hasta dos `grounded_priorities` tipadas. Cada prioridad incluye
 ID estable, categoría, conclusión, evidencia, recomendación, ejercicio,

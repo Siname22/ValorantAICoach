@@ -892,8 +892,8 @@ class PlayerService:
                 "focus_evaluations": focus_evaluations,
                 "agent_trends": {},
                 "trajectory_narrative": (
-                    f"No recent matches recorded for {game_name}#{tag_line} yet. "
-                    "Play matches to unlock progression analytics."
+                    "No hay partidas recientes registradas para "
+                    f"{game_name}#{tag_line}. La progresión no es evaluable."
                 ),
             }
 
@@ -1013,18 +1013,36 @@ class PlayerService:
             reports
         )
 
-        kd_recent_text = avg_kd_recent if avg_kd_recent is not None else "undefined"
-        kd_all_text = avg_kd_all if avg_kd_all is not None else "undefined"
-        if len(sorted_matches) < 4 or kd_trend == "insufficient_data":
+        trend_labels = {
+            "stable": "estable",
+            "improving": "ascendente",
+            "declining": "descendente",
+            "insufficient_data": "no evaluable",
+        }
+        if avg_kd_all is None:
             narrative = (
-                f"Insufficient match sample for a consolidated trend "
-                f"for {game_name}#{tag_line} ({len(sorted_matches)} matches)."
+                f"K/D indefinido para {game_name}#{tag_line}: ninguna partida "
+                "registra muertes. No se puede evaluar su tendencia. "
+                f"Porcentaje de victorias reciente: {avg_win_recent}%."
+            )
+        elif len(sorted_matches) < 4:
+            narrative = (
+                "Muestra insuficiente para una tendencia consolidada de "
+                f"{game_name}#{tag_line} ({len(sorted_matches)} partidas)."
+            )
+        elif kd_trend == "insufficient_data":
+            narrative = (
+                "No hay base comparable para la tendencia K/D de "
+                f"{game_name}#{tag_line}. Porcentaje de victorias reciente: "
+                f"{avg_win_recent}% (tendencia {trend_labels[win_trend]})."
             )
         else:
             narrative = (
-                f"Trajectory for {game_name}#{tag_line} shows a {kd_trend} K/D ratio "
-                f"({kd_recent_text} recent vs {kd_all_text} average) and a {win_trend} "
-                f"win rate ({avg_win_recent}%)."
+                f"La muestra de {game_name}#{tag_line} presenta una tendencia K/D "
+                f"{trend_labels[kd_trend]} ({avg_kd_recent} reciente frente a "
+                f"{avg_kd_all} de media) y una tendencia {trend_labels[win_trend]} "
+                f"del porcentaje de victorias ({avg_win_recent}%). "
+                "Estas tendencias descriptivas no demuestran una mejora significativa."
             )
 
         return {

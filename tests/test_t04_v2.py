@@ -27,6 +27,46 @@ def match(match_id, timestamp, agent, kills, deaths, *, mode="Competitive"):
     }
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("matches", "reason", "summary"),
+    [
+        ([], "no_matches_available", "No hay partidas disponibles para analizar."),
+        (
+            [
+                match(
+                    f"noneligible-{i}",
+                    f"2026-12-0{i}T10:00:00Z",
+                    "Jett",
+                    8,
+                    10,
+                    mode="Deathmatch",
+                )
+                for i in range(1, 6)
+            ],
+            "no_eligible_matches",
+            "No hay partidas elegibles",
+        ),
+    ],
+)
+async def test_empty_and_ineligible_history_have_distinct_abstention(
+    matches, reason, summary
+):
+    report = (
+        await OrchestratorAgent().run(
+            OrchestratorInput(game_name="Fixture", tag_line="T04", matches=matches),
+            AgentContext(),
+        )
+    ).report
+    assert report is not None
+    assert report["sample_metadata"]["fetched_matches"] == len(matches)
+    assert report["sample_metadata"]["abstention_reason"] == reason
+    assert report["executive_summary"].startswith(summary)
+    assert any(item.get("reason") == reason for item in report["evidence"])
+    assert report["grounded_priorities"] == []
+    assert report["training_plan"] == []
+
+
 def test_extreme_or_platform_rejected_timestamps_are_unknown_dates():
     with patch("agents.orchestrator.selection.datetime") as mocked_datetime:
         mocked_datetime.fromtimestamp.side_effect = OSError("out of range")

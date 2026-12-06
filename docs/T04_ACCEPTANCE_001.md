@@ -86,3 +86,40 @@ versionados, y el cliente actual también compila.
 El intento de revisión con Herdr volvió a fallar antes de leer el diff por
 indisponibilidad del proceso de ejecución del agente. No produjo hallazgos
 verificables. No se repitieron los casos manuales con cuenta y proveedor reales.
+
+## VAC-T04-FIX-006 — abstención y narrativa (6 de diciembre de 2026)
+
+Antes de escribir, el propietario confirmó que la revisión independiente
+VAC-T04-REVIEW-006 había terminado y que no existía otro escritor activo. No se
+recibió aquí su informe; esta confirmación no se interpreta como aprobación.
+
+Las pruebas nuevas reprodujeron el defecto: una respuesta correcta con cero
+resúmenes y otra con cinco resúmenes no elegibles recibían el mismo motivo.
+Ahora la primera usa `no_matches_available` y la segunda conserva
+`no_eligible_matches`. La muestra analizada sin prioridad mantiene
+`no_priority_threshold_met`; el K/D indefinido mantiene
+`aggregate_kd_undefined`. Resumen ejecutivo, evidencia y pantalla reflejan la
+distinción. Un informe v2 anterior con `no_eligible_matches` y
+`fetched_matches=0` se presenta como ausencia de partidas sin cambiar la fila
+guardada; sin recuento almacenado, la pantalla declara que no puede determinar
+la causa. La narrativa de Progresión se presenta en español sin cambiar los
+valores técnicos de tendencia ni sus cálculos.
+
+En la base sintética aislada, B recuperó cinco partidas de modo no elegible:
+API 200, informe v2, muestra cero, sin prioridades y motivo
+`no_eligible_matches`. C recuperó cero: API 200, muestra cero, K/D y win rate
+nulos, sin prioridades y motivo `no_matches_available`. Ambos motivos quedaron
+también en las evidencias del informe y las lecturas por ID fueron 200. Un
+tercer caso sin caché ni proveedor devolvió 503 y no generó un informe vacío.
+Informes, Resumen y Progresión se comprobaron en navegador con datos locales;
+se reabrió un informe C anterior sin reescribirlo. Tras cerrar sesión y entrar
+con otra cuenta sintética, el jugador activo se limpió y el historial de B
+quedó vacío. La base histórica mantuvo sus ocho informes; las nuevas filas se
+guardaron solo en la base de pruebas separada.
+
+No se llamó a HenrikDev, Riot, Tracker ni Gemini. El worktree carece de `.env`
+y de claves de proveedor en sus variables de entorno; además, el override
+aislado desactiva expresamente los proveedores. El Plan Maestro vigente de la
+copia principal, `docs/plans/2026-11-25-beta-diciembre.md`, exige dos casos
+revisados a mano y uno sin datos. Estos recorridos sintéticos no sustituyen los
+casos reales pendientes ni acreditan la aceptación funcional final.

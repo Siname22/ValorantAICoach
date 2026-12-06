@@ -100,6 +100,27 @@ describe('ReportDetailComponent', () => {
     expect(view.querySelector('[data-testid="insufficient-report"]')).toBeTruthy();
   });
 
+  it('distinguishes empty history, ineligible history and legacy abstention safely', () => {
+    const empty = render({ id: 'empty', payload: { sample_matches: 0,
+      sample_metadata: { fetched_matches: 0, abstention_reason: 'no_matches_available' },
+      grounded_priorities: [] }, evidence: [] });
+    expect(empty.textContent).toContain('No hay partidas disponibles para analizar.');
+    expect(empty.textContent).not.toContain('No hay partidas elegibles');
+
+    const ineligible = render({ id: 'ineligible', payload: { sample_matches: 0,
+      sample_metadata: { fetched_matches: 5, abstention_reason: 'no_eligible_matches' },
+      grounded_priorities: [] }, evidence: [] });
+    expect(ineligible.textContent).toContain('No hay partidas elegibles en la muestra recuperada.');
+
+    const historicalEmpty = render({ id: 'historical-empty', payload: { sample_matches: 0,
+      sample_metadata: { fetched_matches: 0, abstention_reason: 'no_eligible_matches' } }, evidence: [] });
+    expect(historicalEmpty.textContent).toContain('No hay partidas disponibles para analizar.');
+
+    const historicalUnknown = render({ id: 'historical-unknown', payload: { sample_matches: 0,
+      sample_metadata: { abstention_reason: 'no_eligible_matches' } }, evidence: [] });
+    expect(historicalUnknown.textContent).toContain('No se puede determinar');
+  });
+
   it('recognizes the older econ_rating evidence shape as an observation', () => {
     const view = render({ id: 'report-e', payload: {}, evidence: [{ econ_rating: 65 }] });
     expect(view.textContent).toContain('Valoración económica: 65/100');

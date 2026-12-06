@@ -320,8 +320,15 @@ export class ReportDetailComponent {
   get abstentionReason(): string | null {
     const sample = this.report.payload?.['sample_metadata'];
     if (!sample || typeof sample !== 'object' || Array.isArray(sample)) return null;
-    const reason = text((sample as Record<string, unknown>)['abstention_reason']);
-    if (reason === 'no_eligible_matches') return 'No hay partidas elegibles en la muestra recuperada.';
+    const record = sample as Record<string, unknown>;
+    const reason = text(record['abstention_reason']);
+    if (reason === 'no_matches_available') return 'No hay partidas disponibles para analizar.';
+    if (reason === 'no_eligible_matches') {
+      const fetched = count(record['fetched_matches']);
+      if (fetched === 0) return 'No hay partidas disponibles para analizar.';
+      if (fetched === null) return 'No se puede determinar si faltan partidas o si no son elegibles.';
+      return 'No hay partidas elegibles en la muestra recuperada.';
+    }
     if (reason === 'aggregate_kd_undefined') return 'K/D indefinido: ninguna partida seleccionada registra muertes.';
     if (reason === 'no_priority_threshold_met') return 'La muestra no activa la heurística de prioridad disponible.';
     return reason;

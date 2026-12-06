@@ -61,7 +61,10 @@ class ReportWriterAgent(BaseAgent[ReportWriterInput, ReportWriterOutput]):
             )
         else:
             evidence.append(
-                {"status": "insufficient_data", "reason": "no_eligible_matches"}
+                {
+                    "status": "insufficient_data",
+                    "reason": sample.abstention_reason,
+                }
             )
         evidence.append(
             {
@@ -129,7 +132,12 @@ class ReportWriterAgent(BaseAgent[ReportWriterInput, ReportWriterOutput]):
             )
         if not sample.matches:
             summary = (
-                "No hay partidas elegibles para emitir conclusiones personalizadas."
+                "No hay partidas disponibles para analizar."
+                if sample.fetched_matches == 0
+                else (
+                    "No hay partidas elegibles para emitir "
+                    "conclusiones personalizadas."
+                )
             )
         elif kd is None:
             summary = (

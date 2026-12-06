@@ -157,7 +157,7 @@ async def test_get_player_progression_empty_matches(mock_isolated_service):
     assert res["total_reports_generated"] == 0
     assert res["kd_metric"]["trend"] == "insufficient_data"
     assert res["win_rate_metric"]["trend"] == "insufficient_data"
-    assert "No recent matches recorded" in res["trajectory_narrative"]
+    assert "No hay partidas recientes" in res["trajectory_narrative"]
     assert res["active_focus_areas"] == []
     assert res["resolved_focus_areas"] == []
     assert res["kd_metric"]["current"] is None
@@ -293,6 +293,7 @@ async def test_progression_zero_deaths_has_undefined_kd(mock_isolated_service):
     assert result["kd_metric"]["current"] is None
     assert result["kd_metric"]["data_points"][0]["value"] is None
     assert result["agent_trends"]["Jett"]["avg_kd"] is None
+    assert "K/D indefinido" in result["trajectory_narrative"]
 
 
 @pytest.mark.asyncio
@@ -329,7 +330,7 @@ async def test_two_matches_do_not_claim_a_consolidated_trend(mock_isolated_servi
     )
     assert result["kd_metric"]["trend"] == "insufficient_data"
     assert result["win_rate_metric"]["trend"] == "insufficient_data"
-    assert "insufficient" in result["trajectory_narrative"].lower()
+    assert "muestra insuficiente" in result["trajectory_narrative"].lower()
 
 
 @pytest.mark.asyncio
@@ -346,7 +347,7 @@ async def test_four_matches_with_zero_death_baseline_do_not_claim_stable_kd(
     )
     assert result["kd_metric"]["trend"] == "insufficient_data"
     assert result["kd_metric"]["change_pct"] is None
-    assert "Strongest performance" not in result["trajectory_narrative"]
+    assert "base comparable" in result["trajectory_narrative"]
 
 
 @pytest.mark.asyncio
@@ -828,6 +829,8 @@ async def test_get_player_progression_improving_trend(mock_isolated_service):
     assert res["headshot_metric"]["current"] == 26.5
     assert "Omen" in res["agent_trends"]
     assert res["agent_trends"]["Omen"]["win_pct"] == 100.0
+    assert "ascendente" in res["trajectory_narrative"]
+    assert "porcentaje de victorias" in res["trajectory_narrative"]
 
 
 @pytest.mark.asyncio
@@ -850,6 +853,25 @@ async def test_get_player_progression_declining_trend(mock_isolated_service):
     assert res["kd_metric"]["trend"] == "declining"
     assert res["win_rate_metric"]["trend"] == "declining"
     assert res["kd_metric"]["change_pct"] < 0
+    assert "descendente" in res["trajectory_narrative"]
+
+
+@pytest.mark.asyncio
+async def test_progression_stable_narrative_is_spanish(mock_isolated_service):
+    matches = _sample_matches("improving")
+    for match in matches:
+        match.kills = 10
+        match.deaths = 10
+        match.result = "Victory"
+    mock_isolated_service.get_recent_matches = AsyncMock(return_value=matches)
+    mock_isolated_service.list_coaching_reports = AsyncMock(return_value=[])
+    result = await mock_isolated_service.get_player_progression(
+        "Fixture", "T04", region="eu"
+    )
+    assert result["kd_metric"]["trend"] == "stable"
+    assert result["win_rate_metric"]["trend"] == "stable"
+    assert "estable" in result["trajectory_narrative"]
+    assert "100.0%" in result["trajectory_narrative"]
 
 
 @pytest.mark.asyncio
