@@ -38,6 +38,17 @@ ERROR_RESPONSES = {
 }
 
 
+async def _require_active_link(
+    service: PlayerService,
+    user_id: str,
+    game_name: str,
+    tag_line: str,
+    region: str | None,
+) -> None:
+    if not await service.has_active_link(user_id, game_name, tag_line, region):
+        raise HTTPException(status_code=404, detail="Linked player account not found.")
+
+
 @router.get(
     "/{game_name}/{tag_line}",
     response_model=PlayerProfileResponse,
@@ -83,9 +94,11 @@ async def get_player_matches(
     game_name: GameName,
     tag_line: TagLine,
     service: Service,
+    user: CurrentUser,
     region: RegionQuery = None,
     limit: Annotated[int, Query(ge=1, le=20)] = 10,
 ) -> PlayerMatchesResponse:
+    await _require_active_link(service, user["id"], game_name, tag_line, region)
     matches = await service.get_recent_matches(
         game_name, tag_line, region=region, limit=limit
     )
@@ -141,6 +154,7 @@ async def generate_coaching_report(
     region: RegionQuery = None,
     limit: Annotated[int, Query(ge=1, le=5)] = 5,
 ) -> CoachingReportResponse:
+    await _require_active_link(service, _user["id"], game_name, tag_line, region)
     report = await service.generate_coaching_report(
         game_name, tag_line, region=region, limit=limit, user_id=_user["id"]
     )
@@ -268,6 +282,7 @@ async def sync_player(
     _user: CurrentUser,
     region: RegionQuery = None,
 ) -> PlayerSyncResponse:
+    await _require_active_link(service, _user["id"], game_name, tag_line, region)
     sync_result = await service.sync_player_coaching(
         game_name, tag_line, region=region, user_id=_user["id"]
     )

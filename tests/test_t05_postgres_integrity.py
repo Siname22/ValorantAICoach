@@ -1,10 +1,13 @@
 """T05 account-deletion contract against the isolated PostgreSQL test database."""
 
+import asyncio
 import os
 import uuid
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from backend.app.core.config import get_settings
+from backend.app.services.player_service import PlayerService
 from backend.app.storage.models import (
     CoachingReportRecord,
     MatchRecord,
@@ -13,6 +16,7 @@ from backend.app.storage.models import (
     PlayerSnapshot,
     UserRecord,
 )
+from backend.app.storage.player_service import PersistentPlayerService
 from backend.app.storage.repository import request_key
 from backend.main import app
 from fastapi.testclient import TestClient
@@ -25,7 +29,9 @@ def postgres_app(monkeypatch):
     url = os.environ.get("T05_TEST_DATABASE_URL")
     if not url:
         pytest.skip("T05_TEST_DATABASE_URL is required for isolated PostgreSQL")
-    if "127.0.0.1:55455/t05_test" not in url:
+    if not any(
+        f"127.0.0.1:55455/{name}" in url for name in ("t05_test", "t05_privacy")
+    ):
         pytest.fail("T05 tests require the dedicated local PostgreSQL database")
     monkeypatch.setenv("DATABASE_URL", url)
     monkeypatch.setenv("DATABASE_ENABLED", "true")
@@ -88,6 +94,11 @@ def test_delete_account_preserves_other_owner_and_shared_matches(postgres_app):
                 "map_name": "Ascent",
                 "mode": "Competitive",
                 "timestamp": 1_700_000_000_000,
+                "result": "Victory",
+                "kills": 10,
+                "deaths": 8,
+                "assists": 3,
+                "agent_name": "Sage",
             }
         ],
         ["synthetic"],
@@ -312,3 +323,226 @@ def test_reports_and_progression_survive_backend_lifespan_restart(postgres_app):
         )
         assert offline_progression.status_code == 200, offline_progression.text
         assert offline_progression.json()["total_reports_generated"] == 2
+
+
+def test_historical_reports_fail_closed_and_owned_v1_survives_unlink(postgres_app):
+    client, store = postgres_app
+    suffix = uuid.uuid4().hex[:12]
+    owner_a, headers_a = _account(client, f"t05-privacy-a-{suffix}@example.test")
+    owner_b, headers_b = _account(client, f"t05-privacy-b-{suffix}@example.test")
+    name = f"History{suffix}"
+    link = client.post(
+        "/auth/me/accounts",
+        headers=headers_a,
+        json={"game_name": name, "tag_line": "T05", "region": "eu"},
+    )
+    assert link.status_code == 201
+    player_id = request_key("identity", {"game_name": name, "tag_line": "T05"})
+    report_ids = {}
+    for label, version, owner in (
+        ("owned-v1", 1, owner_a),
+        ("owned-v2", 2, owner_a),
+        ("other-v2", 2, owner_b),
+        ("historical", 1, None),
+    ):
+        report_id = str(uuid.uuid4())
+        store.save_coaching_report(
+            player_id,
+            {"schema_version": version, "region": "eu"},
+            [],
+            report_id=report_id,
+            identity={"game_name": name, "tag_line": "T05"},
+            owner_user_id=owner,
+        )
+        report_ids[label] = report_id
+    assert (
+        client.get(
+            f"/players/{name}/T05/reports/{report_ids['historical']}?region=eu",
+            headers=headers_a,
+        ).status_code
+        == 404
+    )
+    assert (
+        client.get(
+            f"/players/{name}/T05/reports/{report_ids['other-v2']}?region=eu",
+            headers=headers_a,
+        ).status_code
+        == 404
+    )
+    assert (
+        client.get(
+            f"/players/{name}/T05/reports/{report_ids['historical']}?region=eu",
+            headers=headers_b,
+        ).status_code
+        == 404
+    )
+    listed = client.get(f"/players/{name}/T05/reports?region=eu", headers=headers_a)
+    assert {item["id"] for item in listed.json()["reports"]} == {
+        report_ids["owned-v1"],
+        report_ids["owned-v2"],
+    }
+    progression = client.get(f"/players/{name}/T05/progression", headers=headers_a)
+    assert progression.status_code == 200
+    assert progression.json()["total_reports_generated"] == 2
+    assert (
+        client.delete(
+            f"/auth/me/accounts/{link.json()['id']}", headers=headers_a
+        ).status_code
+        == 200
+    )
+    assert (
+        client.get(
+            f"/players/{name}/T05/reports/{report_ids['owned-v1']}?region=eu",
+            headers=headers_a,
+        ).status_code
+        == 200
+    )
+
+
+def test_match_detail_requires_active_link_and_known_history(postgres_app):
+    client, store = postgres_app
+    suffix = uuid.uuid4().hex[:12]
+    _, headers_a = _account(client, f"t05-detail-a-{suffix}@example.test")
+    _, headers_b = _account(client, f"t05-detail-b-{suffix}@example.test")
+    name = f"Details{suffix}"
+    link = client.post(
+        "/auth/me/accounts",
+        headers=headers_a,
+        json={"game_name": name, "tag_line": "T05", "region": "eu"},
+    )
+    assert link.status_code == 201
+    match_id = f"t05-detail-{suffix}"
+    store.put(
+        request_key(
+            "matches",
+            {
+                "game_name": name,
+                "tag_line": "T05",
+                "region": "eu",
+                "region_validation_version": 2,
+                "limit": 10,
+                "puuid": None,
+            },
+        ),
+        "matches",
+        {"game_name": name, "tag_line": "T05", "region": "eu"},
+        [
+            {
+                "provider": "riot",
+                "match_id": match_id,
+                "map_name": "Ascent",
+                "mode": "Competitive",
+                "timestamp": 1_700_000_000_000,
+                "result": "Victory",
+                "kills": 10,
+                "deaths": 8,
+                "assists": 3,
+                "agent_name": "Sage",
+            }
+        ],
+        ["synthetic"],
+    )
+    store.put(
+        request_key("match_detail", {"match_id": match_id}),
+        "match_detail",
+        {"match_id": match_id},
+        {"matchInfo": {"matchId": match_id}},
+        ["synthetic"],
+    )
+    assert client.get(f"/players/{name}/T05/matches?region=eu").status_code == 401
+    assert client.get(f"/matches/{match_id}").status_code == 401
+    assert client.get(f"/matches/{match_id}", headers=headers_b).status_code == 404
+    assert client.get(f"/matches/{match_id}", headers=headers_a).status_code == 200
+    b_link = client.post(
+        "/auth/me/accounts",
+        headers=headers_b,
+        json={"game_name": name, "tag_line": "T05", "region": "eu"},
+    )
+    assert b_link.status_code == 201
+    assert client.get(f"/matches/{match_id}", headers=headers_b).status_code == 200
+    assert (
+        client.delete(
+            f"/auth/me/accounts/{link.json()['id']}", headers=headers_a
+        ).status_code
+        == 200
+    )
+    assert client.get(f"/matches/{match_id}", headers=headers_a).status_code == 404
+    assert (
+        client.get(
+            f"/players/{name}/T05/matches?region=eu", headers=headers_a
+        ).status_code
+        == 404
+    )
+    assert (
+        client.get(
+            f"/players/{name}/T05/matches?region=eu", headers=headers_b
+        ).status_code
+        == 200
+    )
+    assert (
+        client.get(f"/matches/{match_id}/timeline", headers=headers_a).status_code
+        == 404
+    )
+    assert client.get(f"/matches/{match_id}", headers=headers_b).status_code == 200
+    with patch.object(
+        app.state.player_service, "get_recent_matches", new_callable=AsyncMock
+    ) as fetch:
+        fetch.return_value = []
+        assert (
+            client.post(f"/players/{name}/T05/sync", headers=headers_a).status_code
+            == 404
+        )
+        fetch.assert_not_awaited()
+    assert (
+        client.post(
+            f"/players/{name}/T05/reports?region=eu", headers=headers_a
+        ).status_code
+        == 404
+    )
+    orphan_id = f"t05-orphan-{suffix}"
+    store.put(
+        request_key("match_detail", {"match_id": orphan_id}),
+        "match_detail",
+        {"match_id": orphan_id},
+        {"matchInfo": {"matchId": orphan_id}},
+        ["synthetic"],
+    )
+    assert client.get(f"/matches/{orphan_id}", headers=headers_b).status_code == 404
+
+
+def test_persistent_report_generation_rejects_missing_owner(postgres_app):
+    client, store = postgres_app
+
+    service = PersistentPlayerService(store=store)
+    with pytest.raises(ValueError, match="owner"):
+        asyncio.run(service.generate_coaching_report("Synthetic", "T05"))
+    suffix = uuid.uuid4().hex[:12]
+    owner, headers = _account(client, f"t05-new-report-{suffix}@example.test")
+    name = f"Owned{suffix}"
+    assert (
+        client.post(
+            "/auth/me/accounts",
+            headers=headers,
+            json={"game_name": name, "tag_line": "T05", "region": "eu"},
+        ).status_code
+        == 201
+    )
+    with patch.object(
+        PlayerService,
+        "generate_coaching_report",
+        new=AsyncMock(
+            return_value={
+                "schema_version": 2,
+                "region": "eu",
+                "grounded_priorities": [],
+            }
+        ),
+    ):
+        generated = client.post(
+            f"/players/{name}/T05/reports?region=eu", headers=headers
+        )
+    assert generated.status_code == 200, generated.text
+    with Session(store.engine) as session:
+        record = session.get(CoachingReportRecord, generated.json()["id"])
+        assert record is not None
+        assert record.owner_user_id == owner

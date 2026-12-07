@@ -62,3 +62,31 @@ Backend: 571 pruebas superadas tras la última corrección; Ruff y Black complet
 Quedan sin acreditar para una aceptación de privacidad general: titularidad y retención de informes históricos sin propietario, snapshots de detalle sin propietario, y autorización real para vincular una identidad de juego (T02/T06). El borrado sintético de dos usuarios sí cumple el criterio literal comprobado. No se afirma que la eliminación de toda información personal histórica esté resuelta.
 
 **Dictamen provisional:** T05 requiere correcciones o decisión de política antes de considerarse aceptada para datos históricos reales; la ruta sintética PostgreSQL verificada queda disponible para un candidato integrado.
+
+## VAC-T05-PRIVACY-001 — política técnica provisional (2026-12-08)
+
+Base inicial `9f43489e2592ecc8ed313d74d872cc8b5b3f6577`. Esta sección describe restricciones técnicas, no una política legal de retención. La aprobación de plazos de conservación, eliminación definitiva y tratamiento de registros históricos corresponde al responsable del producto y a revisión jurídica. No se modificaron evidencias anteriores ni se consultaron datos reales.
+
+### Comportamiento implementado y probado
+
+- Informes v1/v2 con `owner_user_id` acreditado: lectura por ID, historial y progresión siguen filtrados por propietario. Un informe v1 propio permanece visible después de desvincular; el vínculo de juego y la sincronización de ese usuario cesan. La ruta de resumen usa las mismas lecturas autenticadas.
+- Informes con `owner_user_id` nulo: no aparecen por ID ni en historial/progresión de A o B aunque coincidan Riot ID, región o UUID. No se infirió titularidad ni se borraron. El chat contextual no lee informes, pero su obtención de datos recientes requiere el control más amplio descrito abajo.
+- Las nuevas llamadas a `PersistentPlayerService.generate_coaching_report` sin `user_id` fallan antes de consultar proveedores o guardar. La ruta autenticada pasa el usuario; `sync_all_tracked_accounts` pasa el propietario del vínculo. La importación histórica directa al repositorio sigue admitiendo registros antiguos nulos y no se añadió `NOT NULL` global.
+- `GET /matches/{id}` y `/timeline` exigen sesión y una asociación verificable entre partida, historial de jugador y vínculo activo. Un detalle de caché aislado sin historial devuelve 404. Tras desvincular A, su lectura devuelve 404 y la de B sigue disponible si B conserva el vínculo. El parámetro opcional de orientación del timeline no concede acceso.
+- `GET /players/{name}/{tag}/matches`, `POST .../reports` y `POST .../sync` exigen un vínculo activo del usuario con la identidad y región solicitadas. Un reintento de sincronización desvinculada se rechaza antes de recuperar partidas. Se conserva el borrado T05: informes y vínculos propios desaparecen, sesiones previas fallan y datos compartidos de B permanecen.
+
+### Inventario en modo simulación y datos que permanecen
+
+En la base **sintética** `t05_privacy`, una consulta agregada de solo lectura contó: 4 informes sin propietario, 9 snapshots de detalle sin `player_id`, 3 snapshots de detalle sin historial de partida y 3 detalles de partida sin historial. La base incluye varias ejecuciones y fallos de pruebas; estos números no representan una base real. La consulta solo seleccionó `count(*)` y categorías, sin devolver contenido. Para cualquier base histórica real, primero se requiere autorización y una decisión de política; no se ejecutó ni se propone una purga automática.
+
+Después de desvincular permanecen los informes explícitamente propios y los datos compartidos necesarios para otros vínculos; puede permanecer material histórico sin titular acreditado. Después de borrar una cuenta permanecen los registros compartidos de B y los históricos ambiguos que no pueden atribuirse al usuario eliminado. No se afirma eliminación completa de toda información personal histórica.
+
+### Bloqueo estructural y decisiones pendientes
+
+Se reprodujo que, antes de proteger la ruta de resúmenes, `GET /players/{name}/{tag}/matches` devolvía 200 sin sesión para una caché sintética válida. Esa ruta y las de detalle quedan protegidas en esta entrega. **Persisten otras rutas de datos que pueden iniciar consultas sin comprobar un vínculo activo**: perfil, rango, estadísticas, overview, análisis táctico, recomendaciones personalizadas y contexto de `/coach/chat`; además, progresión puede solicitar partidas recientes aunque la lectura de informes sea propia. Completar la autorización uniforme de estas superficies requiere definir el alcance del producto, la identidad autorizada y los contratos frontend; excede la corrección puntual de T05 y se registra como riesgo bloqueante para T02/T06. Una coincidencia de nombre y tag en un vínculo local no acredita autorización oficial de Riot.
+
+La política definitiva debe decidir retención de informes propios después de desvincular, tratamiento de cachés y detalles históricos sin relación comprobable, eliminación de datos compartidos y respuesta a solicitudes de supresión. La corrección no asigna propietarios históricos ni fija plazos.
+
+**Dictamen tras PRIVACY-001: T05 REQUIERE CORRECCIONES BLOQUEANTES** por las rutas de adquisición de datos aún sin control uniforme de vínculo. El criterio literal PostgreSQL de T05 permanece verificado con datos sintéticos; no equivale a aceptación general de privacidad.
+
+Verificación de esta entrega: `pytest -q tests` — 574 superadas y un aviso de dependencia; pruebas Angular en Chrome Headless — 102 superadas; `pnpm build` correcto; Ruff, Black, OpenAPI y `git diff --check` correctos. La primera ejecución backend mostró cuatro fallos de pruebas que asumían acceso público a partidas; se ajustaron sus fixtures y la ejecución final pasó. Los resultados nuevos están en `docs/evidence/t05/2026-12-08T0039-9f43489-privacy-final.md`.

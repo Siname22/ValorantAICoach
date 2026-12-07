@@ -224,7 +224,9 @@ async def test_persistent_player_service_generate_and_list_reports(storage_datab
 
     try:
         # Generate report
-        report = await mock_service.generate_coaching_report("Derke", "FNC")
+        report = await mock_service.generate_coaching_report(
+            "Derke", "FNC", user_id="synthetic-owner"
+        )
         assert report["id"] != ""
         assert "payload" in report
         assert report["payload"]["sample_matches"] == 2
@@ -232,36 +234,38 @@ async def test_persistent_player_service_generate_and_list_reports(storage_datab
         assert "Derke#FNC" in report["payload"]["title"]
 
         # List reports
-        history = await mock_service.list_coaching_reports("Derke", "FNC")
+        history = await mock_service.list_coaching_reports(
+            "Derke", "FNC", user_id="synthetic-owner"
+        )
         assert len(history) == 1
         assert history[0]["id"] == report["id"]
 
         regional_report = await mock_service.generate_coaching_report(
-            "Derke", "FNC", region="na"
+            "Derke", "FNC", region="na", user_id="synthetic-owner"
         )
         assert regional_report["payload"]["region"] == "na"
         regional_history = await mock_service.list_coaching_reports(
-            "Derke", "FNC", region="na"
+            "Derke", "FNC", region="na", user_id="synthetic-owner"
         )
         assert [item["id"] for item in regional_history] == [regional_report["id"]]
 
         # Retrieve report by ID with correct player
         found = await mock_service.get_coaching_report(
-            report["id"], game_name="Derke", tag_line="FNC"
+            report["id"], game_name="Derke", tag_line="FNC", user_id="synthetic-owner"
         )
         assert found is not None
         assert found["id"] == report["id"]
 
         # Retrieving report with different casing succeeds (case-insensitive)
         case_insensitive = await mock_service.get_coaching_report(
-            report["id"], game_name="derke", tag_line="fnc"
+            report["id"], game_name="derke", tag_line="fnc", user_id="synthetic-owner"
         )
         assert case_insensitive is not None
         assert case_insensitive["id"] == report["id"]
 
         # Attempting to retrieve report under another player's identity returns None
         wrong_player = await mock_service.get_coaching_report(
-            report["id"], game_name="Bob", tag_line="NA1"
+            report["id"], game_name="Bob", tag_line="NA1", user_id="synthetic-owner"
         )
         assert wrong_player is None
     finally:
@@ -290,6 +294,7 @@ def test_api_report_endpoints(request):
 
     from backend.app.dependencies.auth_deps import get_current_user
 
+    mock_service.has_active_link = AsyncMock(return_value=True)
     app.state.player_service = mock_service
     client = TestClient(app)
 
@@ -367,6 +372,7 @@ def test_complete_coaching_report_lifecycle_api(storage_database):
     url, _ = storage_database
     store = SQLPlayerStore(url, ttl_seconds=300, test_mode=True)
     persistent_service = PersistentPlayerService(store=store)
+    persistent_service.has_active_link = AsyncMock(return_value=True)
 
     mock_matches = [
         PlayerMatch(
@@ -554,6 +560,7 @@ def test_report_reads_require_owner_and_selected_region(storage_database):
     url, _ = storage_database
     store = SQLPlayerStore(url, ttl_seconds=300, test_mode=True)
     service = PersistentPlayerService(store=store)
+    service.has_active_link = AsyncMock(return_value=True)
     service.get_recent_matches = AsyncMock(
         return_value=[
             PlayerMatch(

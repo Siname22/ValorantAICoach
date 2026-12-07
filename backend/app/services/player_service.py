@@ -611,6 +611,14 @@ class PlayerService:
             "Account deletion requires persistent storage."
         )
 
+    async def can_access_match(self, user_id: str, match_id: str) -> bool:
+        return False
+
+    async def has_active_link(
+        self, user_id: str, game_name: str, tag_line: str, region: str | None
+    ) -> bool:
+        return False
+
     async def get_player_progression(
         self,
         game_name: str,

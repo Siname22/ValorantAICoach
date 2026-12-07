@@ -4,6 +4,7 @@ from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
+from backend.app.dependencies.auth_deps import get_current_user
 from backend.app.dependencies.provider_deps import get_player_service
 from backend.app.schemas.timeline_schemas import (
     MatchTimelineResponse,
@@ -19,6 +20,8 @@ from fastapi.testclient import TestClient
 def mock_player_service():
     service = AsyncMock()
     app.dependency_overrides[get_player_service] = lambda: service
+    app.dependency_overrides[get_current_user] = lambda: {"id": "synthetic-test-user"}
+    service.can_access_match.return_value = True
     yield service
     app.dependency_overrides.clear()
 

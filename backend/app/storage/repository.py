@@ -290,6 +290,32 @@ class SQLPlayerStore:
                 return None
             return record.detail
 
+    def user_has_match_history(self, user_id: str, match_id: str) -> bool:
+        """Authorize stored match detail through an active linked history."""
+        with Session(self.engine) as session:
+            statement = (
+                select(PlayerMatchHistory.player_id)
+                .join(PlayerRecord, PlayerRecord.id == PlayerMatchHistory.player_id)
+                .join(
+                    LinkedAccountRecord,
+                    (
+                        func.lower(LinkedAccountRecord.game_name)
+                        == func.lower(PlayerRecord.game_name)
+                    )
+                    & (
+                        func.lower(LinkedAccountRecord.tag_line)
+                        == func.lower(PlayerRecord.tag_line)
+                    ),
+                )
+                .where(
+                    LinkedAccountRecord.user_id == user_id,
+                    PlayerMatchHistory.provider == "riot",
+                    PlayerMatchHistory.match_id == match_id,
+                )
+                .limit(1)
+            )
+            return session.scalar(statement) is not None
+
     def get_player_puuid(self, player_id: str) -> str | None:
         with Session(self.engine) as session:
             record = session.get(PlayerRecord, player_id)
@@ -586,6 +612,21 @@ class SQLPlayerStore:
                 }
                 for acc in accounts
             ]
+
+    def has_active_link(
+        self, user_id: str, game_name: str, tag_line: str, region: str | None
+    ) -> bool:
+        with Session(self.engine) as session:
+            statement = select(LinkedAccountRecord.id).where(
+                LinkedAccountRecord.user_id == user_id,
+                func.lower(LinkedAccountRecord.game_name) == game_name.lower(),
+                func.lower(LinkedAccountRecord.tag_line) == tag_line.lower(),
+            )
+            if region is not None:
+                statement = statement.where(
+                    func.lower(LinkedAccountRecord.region) == region.lower()
+                )
+            return session.scalar(statement.limit(1)) is not None
 
     def get_linked_account(
         self, account_id: str, user_id: str
