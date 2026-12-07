@@ -110,6 +110,14 @@ def test_delete_account_preserves_other_owner_and_shared_matches(postgres_app):
         ],
         ["synthetic"],
     )
+    exclusive_detail_key = request_key("match_detail", {"match_id": exclusive_match_id})
+    store.put(
+        exclusive_detail_key,
+        "match_detail",
+        {"match_id": exclusive_match_id},
+        {"matchInfo": {"matchId": exclusive_match_id}},
+        ["synthetic"],
+    )
     store.put(
         request_key(
             "matches", {"game_name": shared, "tag_line": "T05", "region": "eu"}
@@ -185,6 +193,7 @@ def test_delete_account_preserves_other_owner_and_shared_matches(postgres_app):
         assert session.get(PlayerRecord, player_id) is not None
         assert session.get(MatchRecord, ("riot", match_id)) is not None
         assert session.get(MatchRecord, ("riot", exclusive_match_id)) is None
+        assert session.get(PlayerSnapshot, exclusive_detail_key) is None
         assert (
             session.scalar(
                 select(PlayerSnapshot).where(PlayerSnapshot.player_id == exclusive_id)

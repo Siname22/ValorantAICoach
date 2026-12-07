@@ -38,6 +38,7 @@ La copia principal mantenía también cambios sin confirmar en servicios, modelo
 1. `DELETE /auth/me` devolvía 405. Se añadió el flujo autenticado de borrado y una transacción en el repositorio. Prueba PostgreSQL roja y luego verde.
 2. Repetir una vinculación creaba dos filas. Se consulta el vínculo existente y se bloquea la fila del usuario durante la operación para serializar reintentos concurrentes en PostgreSQL. Prueba roja y luego verde. No se añadió una restricción única retroactiva que pudiera fallar ante duplicados históricos.
 3. Borrar un perfil exclusivo dejaba su partida sin historial. La transacción elimina únicamente partidas candidatas sin ninguna asociación restante. La partida compartida de otro usuario permanece. Prueba roja y luego verde.
+4. La caché de detalle de una partida exclusiva seguía disponible tras ese borrado. Se elimina su snapshot por clave cuando la partida ya no tiene historial. Prueba PostgreSQL roja y luego verde; registro adicional `docs/evidence/t05/2026-12-07T222031-a1e7108.md`.
 
 No se modificaron las migraciones publicadas, el motor de coaching, el contrato de `schema_version=2`, `grounded_priorities`, el límite de dos prioridades, la procedencia, la regla K/D inferior a 0,90, los estados de abstención ni la progresión comparativa.
 
@@ -56,7 +57,7 @@ Las pruebas nuevas están en `tests/test_t05_postgres_integrity.py` y exigen `T0
 
 ## Resultado y límites
 
-Backend: 571 pruebas superadas; Ruff y Black completos pasan; OpenAPI incluye `DELETE /auth/me`; `git diff --check` pasa. Las pruebas frontend no se ejecutaron porque `npm` no está disponible en este entorno y no se modificó frontend. CI y PR: pendientes de publicación.
+Backend: 571 pruebas superadas tras la última corrección; Ruff y Black completos pasan; OpenAPI incluye `DELETE /auth/me`; `git diff --check` pasa. Las pruebas frontend locales no se ejecutaron porque `npm` no está disponible en este entorno y no se modificó frontend. El primer commit `a1e7108` tuvo CI de `push` correcta, incluidos contenedores backend y frontend, Python 3.12/3.13 y almacenamiento PostgreSQL 16. PR apilada #16 en borrador; consultar la CI del SHA final por separado.
 
 Quedan sin acreditar para una aceptación de privacidad general: titularidad y retención de informes históricos sin propietario, snapshots de detalle sin propietario, y autorización real para vincular una identidad de juego (T02/T06). El borrado sintético de dos usuarios sí cumple el criterio literal comprobado. No se afirma que la eliminación de toda información personal histórica esté resuelta.
 

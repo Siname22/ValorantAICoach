@@ -685,6 +685,13 @@ class SQLPlayerStore:
                     match = session.get(MatchRecord, (provider, match_id))
                     if match is not None:
                         session.delete(match)
+                    session.execute(
+                        delete(PlayerSnapshot).where(
+                            PlayerSnapshot.key
+                            == request_key("match_detail", {"match_id": match_id}),
+                            PlayerSnapshot.operation == "match_detail",
+                        )
+                    )
             session.delete(user)
             return True
 
