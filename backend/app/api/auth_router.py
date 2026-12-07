@@ -136,6 +136,21 @@ async def get_me(
     )
 
 
+@router.delete("/me", summary="Delete current authenticated account")
+async def delete_me(current_user: CurrentUser, service: Service) -> dict[str, str]:
+    """Remove the current account and its exclusively owned data."""
+    try:
+        deleted = await service.delete_user(current_user["id"])
+    except PlayerServiceUnavailableError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Account deletion requires persistent database storage.",
+        ) from None
+    if not deleted:
+        raise HTTPException(status_code=404, detail="User account not found.")
+    return {"status": "deleted"}
+
+
 @router.post(
     "/me/accounts",
     response_model=LinkedPlayerAccountResponse,

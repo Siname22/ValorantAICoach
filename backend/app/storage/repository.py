@@ -489,6 +489,47 @@ class SQLPlayerStore:
         link_id = str(uuid.uuid4())
         now = datetime.now(UTC)
         with Session(self.engine) as session, session.begin():
+            # Serialize links for one user, including concurrent retries.
+            session.execute(
+                select(UserRecord.id).where(UserRecord.id == user_id).with_for_update()
+            ).scalar_one()
+            existing_query = select(LinkedAccountRecord).where(
+                LinkedAccountRecord.user_id == user_id,
+                func.lower(LinkedAccountRecord.game_name) == game_name.lower(),
+                func.lower(LinkedAccountRecord.tag_line) == tag_line.lower(),
+            )
+            if region is None:
+                existing_query = existing_query.where(
+                    LinkedAccountRecord.region.is_(None)
+                )
+            else:
+                existing_query = existing_query.where(
+                    func.lower(LinkedAccountRecord.region) == region.lower()
+                )
+            existing = session.scalar(existing_query)
+            if existing is not None:
+                if is_primary and not existing.is_primary:
+                    session.execute(
+                        update(LinkedAccountRecord)
+                        .where(LinkedAccountRecord.user_id == user_id)
+                        .values(is_primary=False)
+                    )
+                    existing.is_primary = True
+                return {
+                    "id": existing.id,
+                    "user_id": existing.user_id,
+                    "game_name": existing.game_name,
+                    "tag_line": existing.tag_line,
+                    "puuid": existing.puuid,
+                    "region": existing.region,
+                    "is_primary": existing.is_primary,
+                    "linked_at": existing.linked_at.isoformat(),
+                    "last_synced_at": (
+                        existing.last_synced_at.isoformat()
+                        if existing.last_synced_at
+                        else None
+                    ),
+                }
             if is_primary:
                 session.execute(
                     update(LinkedAccountRecord)
@@ -581,6 +622,71 @@ class SQLPlayerStore:
                 )
             )
             return bool(result.rowcount and result.rowcount > 0)
+
+    def delete_user(self, user_id: str) -> bool:
+        """Purge owned reports and accounts, retaining profiles used by others."""
+        with Session(self.engine) as session, session.begin():
+            user = session.get(UserRecord, user_id)
+            if user is None:
+                return False
+            accounts = session.scalars(
+                select(LinkedAccountRecord).where(
+                    LinkedAccountRecord.user_id == user_id
+                )
+            ).all()
+            session.execute(
+                delete(CoachingReportRecord).where(
+                    CoachingReportRecord.owner_user_id == user_id
+                )
+            )
+            orphan_candidates: set[tuple[str, str]] = set()
+            for account in accounts:
+                other_link = session.scalar(
+                    select(LinkedAccountRecord.id).where(
+                        LinkedAccountRecord.user_id != user_id,
+                        func.lower(LinkedAccountRecord.game_name)
+                        == account.game_name.lower(),
+                        func.lower(LinkedAccountRecord.tag_line)
+                        == account.tag_line.lower(),
+                    )
+                )
+                if other_link is not None:
+                    continue
+                player_id = request_key(
+                    "identity",
+                    {"game_name": account.game_name, "tag_line": account.tag_line},
+                )
+                other_report = session.scalar(
+                    select(CoachingReportRecord.id).where(
+                        CoachingReportRecord.player_id == player_id
+                    )
+                )
+                if other_report is None:
+                    player = session.get(PlayerRecord, player_id)
+                    if player is not None:
+                        orphan_candidates.update(
+                            session.execute(
+                                select(
+                                    PlayerMatchHistory.provider,
+                                    PlayerMatchHistory.match_id,
+                                ).where(PlayerMatchHistory.player_id == player_id)
+                            ).all()
+                        )
+                        session.delete(player)
+            session.flush()
+            for provider, match_id in orphan_candidates:
+                still_used = session.scalar(
+                    select(PlayerMatchHistory.player_id).where(
+                        PlayerMatchHistory.provider == provider,
+                        PlayerMatchHistory.match_id == match_id,
+                    )
+                )
+                if still_used is None:
+                    match = session.get(MatchRecord, (provider, match_id))
+                    if match is not None:
+                        session.delete(match)
+            session.delete(user)
+            return True
 
     def get_tracked_accounts(self) -> list[dict[str, Any]]:
         with Session(self.engine) as session:

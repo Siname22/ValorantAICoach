@@ -606,6 +606,11 @@ class PlayerService:
     async def delete_linked_account(self, account_id: str, user_id: str) -> bool:
         return False
 
+    async def delete_user(self, user_id: str) -> bool:
+        raise PlayerServiceUnavailableError(
+            "Account deletion requires persistent storage."
+        )
+
     async def get_player_progression(
         self,
         game_name: str,

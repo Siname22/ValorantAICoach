@@ -376,6 +376,9 @@ class PersistentPlayerService(PlayerService):
             self.store.delete_linked_account, account_id, user_id
         )
 
+    async def delete_user(self, user_id: str) -> bool:
+        return await self._storage_call(self.store.delete_user, user_id)
+
     async def sync_player_coaching(
         self,
         game_name: str,
