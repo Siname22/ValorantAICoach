@@ -609,8 +609,10 @@ def test_real_coaching_report_read_back_fallback_and_rest(
             side_effect=Exception("No stats available")
         )
 
+        owner = service.store.create_user("coach@test.com", "synthetic-hash")
+        service.store.link_player_account(owner["id"], "Chronicle", "FNC")
         app.dependency_overrides[get_current_user] = lambda: {
-            "id": "postgres-user-1",
+            "id": owner["id"],
             "email": "coach@test.com",
             "is_active": True,
             "is_admin": False,
