@@ -39,4 +39,10 @@ describe('BentoCardComponent', () => {
     const section: HTMLElement = fixture.nativeElement.querySelector('section');
     expect(section.classList.contains('variant-highlight')).toBeTrue();
   });
+
+  it('omits aria-labelledby when neither title nor customId is provided', () => {
+    fixture.detectChanges();
+    const section: HTMLElement = fixture.nativeElement.querySelector('section');
+    expect(section.getAttribute('aria-labelledby')).toBeNull();
+  });
 });

@@ -127,5 +127,5 @@ export class BentoCardComponent {
 
   private readonly autoId = `bento-heading-${++nextCardId}`;
 
-  readonly headingId = computed(() => this.customId() || this.autoId);
+  readonly headingId = computed(() => this.customId() || (this.title() ? this.autoId : null));
 }

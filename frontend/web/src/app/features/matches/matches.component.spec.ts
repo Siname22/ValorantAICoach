@@ -150,4 +150,14 @@ describe('MatchesComponent', () => {
     expect(f.componentInstance.selectedTimeline()).toBeNull();
     expect(f.nativeElement.querySelector('[data-testid="timeline-error"]')).toBeTruthy();
   });
+
+  it('shows explicit HTTP 429 and 503 messages when loading matches fails', () => {
+    apiSpy.getPlayerMatches.and.returnValue(throwError(() => ({ status: 429 })));
+    const f = create();
+    expect(f.componentInstance.loadError()).toContain('429');
+
+    apiSpy.getPlayerMatches.and.returnValue(throwError(() => ({ status: 503 })));
+    f.componentInstance.loadMatches();
+    expect(f.componentInstance.loadError()).toContain('503');
+  });
 });

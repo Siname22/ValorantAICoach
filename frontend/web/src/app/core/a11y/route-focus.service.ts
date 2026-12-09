@@ -17,6 +17,8 @@ export class RouteFocusService {
   private readonly router = inject(Router);
   private readonly titleService = inject(Title);
 
+  private hasNavigated = false;
+
   init(): void {
     this.initialize();
   }
@@ -25,6 +27,11 @@ export class RouteFocusService {
     this.router.events
       .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
       .subscribe(() => {
+        // Preserve the skip-link as the first Tab target on initial page load.
+        if (!this.hasNavigated) {
+          this.hasNavigated = true;
+          return;
+        }
         // Allow the DOM to render the new route view
         setTimeout(() => {
           this.focusPrimaryHeading();

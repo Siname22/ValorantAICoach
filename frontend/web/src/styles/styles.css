@@ -140,6 +140,17 @@ a {
   -webkit-overflow-scrolling: touch;
 }
 
+.table-responsive-container[data-scrollable="true"]::before {
+  content: "Desliza horizontalmente para ver más columnas";
+  display: block;
+  position: sticky;
+  left: 0;
+  width: max-content;
+  padding-bottom: 8px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
 /* Data Tables Semantics */
 table {
   width: 100%;

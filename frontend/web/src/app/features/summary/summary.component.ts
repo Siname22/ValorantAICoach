@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, OnInit, s
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { BentoCardComponent } from '../../shared/ui/bento-card/bento-card.component';
+import { ScrollableTableDirective } from '../../shared/ui/scrollable-table.directive';
 import { I18N_ES } from '../../core/i18n/es';
 import { ApiClientService } from '../../core/api/api-client.service';
 import { ActivePlayerService, parseRiotId } from '../../core/player/active-player.service';
@@ -16,7 +17,7 @@ import {
 @Component({
   selector: 'app-summary',
   standalone: true,
-  imports: [CommonModule, FormsModule, BentoCardComponent],
+  imports: [CommonModule, FormsModule, BentoCardComponent, ScrollableTableDirective],
   template: `
     <div class="bento-grid">
       <!-- 1. Hero Card (Full Width): H1 + Search Form (role="search") -->
@@ -187,7 +188,7 @@ import {
 
       <!-- 5. Últimas Partidas (Full Width, Semantic Table with Caption, th scope) -->
       <app-bento-card span="full" [title]="i18n.bento.matchesCard.title">
-        <div class="table-responsive-container">
+        <div class="table-responsive-container" appScrollableTable="Historial de las últimas partidas">
           <table aria-describedby="matches-caption">
             <caption id="matches-caption" class="sr-only">{{ i18n.bento.matchesCard.caption }}</caption>
             <thead>
@@ -247,20 +248,22 @@ import {
         [title]="i18n.bento.uploadCard.title"
         [subtitle]="i18n.bento.uploadCard.subtitle"
       >
+        <input
+          #fileInput
+          type="file"
+          accept="image/png, image/jpeg, image/webp"
+          (change)="onFileSelected($event)"
+          class="sr-only"
+          id="scoreboard-file-upload"
+          aria-label="Seleccionar captura de pantalla del marcador"
+          tabindex="-1"
+        />
         <button
           type="button"
           class="upload-zone-btn"
           (click)="fileInput.click()"
           aria-label="Abrir selector para subir captura de pantalla del marcador"
         >
-          <input
-            #fileInput
-            type="file"
-            accept="image/png, image/jpeg, image/webp"
-            (change)="onFileSelected($event)"
-            class="sr-only"
-            id="scoreboard-file-upload"
-          />
           <div class="upload-prompt" aria-hidden="true">
             <span class="upload-icon">📷</span>
             <span class="upload-text">{{ i18n.bento.uploadCard.subtitle }}</span>
@@ -278,7 +281,7 @@ import {
   styles: [`
     .bento-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
       gap: var(--main-gap);
     }
 
@@ -450,7 +453,7 @@ import {
 
     .econ-tab-btn.active {
       color: var(--color-bg-page);
-      background-color: var(--color-primary);
+      background-color: var(--color-action-primary);
     }
 
     .econ-tab-btn:focus-visible {

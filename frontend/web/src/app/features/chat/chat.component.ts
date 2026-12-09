@@ -31,7 +31,7 @@ import { ChatSessionService } from './chat-session.service';
       <app-bento-card span="full" title="Conversación" subtitle="Respuestas del coach con contexto verificado">
         @if (!session.messages().length) {
           <p>Pregunta por economía, posicionamiento o decisiones de ronda.</p>
-          <div class="starters" aria-label="Preguntas iniciales">
+          <div class="starters" role="group" aria-label="Preguntas iniciales">
             @for (starter of starters; track starter) {
               <button type="button" class="starter" (click)="ask(starter)" [disabled]="session.loading()">{{ starter }}</button>
             }

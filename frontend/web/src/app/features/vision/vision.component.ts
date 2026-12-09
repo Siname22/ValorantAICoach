@@ -33,7 +33,9 @@ import { VisionAnalysisResponse } from '../../core/api/api-models';
             accept="image/png,image/jpeg,image/webp"
             class="sr-only"
             (change)="onFileSelected($event)"
+            aria-label="Seleccionar captura de pantalla del marcador"
             aria-describedby="upload-help"
+            tabindex="-1"
           />
 
           <svg

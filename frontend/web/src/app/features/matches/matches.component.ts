@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { BentoCardComponent } from '../../shared/ui/bento-card/bento-card.component';
+import { ScrollableTableDirective } from '../../shared/ui/scrollable-table.directive';
 import { I18N_ES } from '../../core/i18n/es';
 import { ApiClientService } from '../../core/api/api-client.service';
 import { ActivePlayerService } from '../../core/player/active-player.service';
@@ -11,7 +12,7 @@ import { MatchTimelineResponse, PlayerMatch } from '../../core/api/api-models';
 @Component({
   selector: 'app-matches',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, BentoCardComponent],
+  imports: [CommonModule, FormsModule, RouterLink, BentoCardComponent, ScrollableTableDirective],
   template: `
     <div class="matches-page">
       <app-bento-card span="full" customId="matches-heading">
@@ -66,7 +67,7 @@ import { MatchTimelineResponse, PlayerMatch } from '../../core/api/api-models';
       } @else {
       <!-- Matches Table Card -->
       <app-bento-card span="full" title="Partidas Recientes" subtitle="Últimas partidas disputadas">
-        <div class="table-responsive-container">
+        <div class="table-responsive-container" appScrollableTable="Historial de partidas recientes">
           <table aria-describedby="matches-history-caption">
             <caption id="matches-history-caption" class="sr-only">
               Tabla con el registro de partidas recientes, mostrando resultado, mapa, agente, marcador, KDA y ACS.
@@ -332,9 +333,21 @@ export class MatchesComponent implements OnInit {
         this.applyFilter();
         this.loading.set(false);
       },
-      error: () => {
+      error: (err: { status?: number }) => {
         if (!this.activePlayer.isCurrent(p.gameName, p.tagLine, p.region, version)) return;
         this.loading.set(false);
+        if (err?.status === 429) {
+          this.loadError.set(
+            'Has alcanzado el límite de solicitudes temporalmente (429). Espera unos segundos antes de reintentar.'
+          );
+          return;
+        }
+        if (err?.status === 503) {
+          this.loadError.set(
+            'El servicio de partidas no está disponible temporalmente (503). Inténtalo más tarde; no se muestran datos de ejemplo.'
+          );
+          return;
+        }
         this.loadError.set(
           'No se pudieron cargar las partidas de ' +
             p.gameName + '#' + p.tagLine +
