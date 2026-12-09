@@ -110,6 +110,14 @@ class Settings(BaseSettings):
         )
         if is_test_runner and "RATE_LIMIT_ENABLED" not in os.environ:
             self.rate_limit_enabled = False
+        if (
+            self.app_env.lower() not in INSECURE_ALLOWED_ENVS
+            and "*" in self.cors_allowed_origins
+        ):
+            raise ValueError(
+                "Wildcard '*' is not allowed in CORS_ALLOWED_ORIGINS "
+                f"when APP_ENV={self.app_env!r}."
+            )
         secret = (self.jwt_secret_key or "").strip()
         if len(secret) >= MIN_JWT_SECRET_LENGTH:
             return self

@@ -285,9 +285,24 @@ def test_real_rest_profile_survives_restart_with_utc_provenance(
                 },
             },
         )
+        from backend.app.dependencies.auth_deps import get_current_user
+
         with TestClient(app) as client:
             first_service = app.state.player_service
-            first = client.get("/players/Test/EU1")
+            owner = first_service.store.create_user(
+                "profile@test.com", "synthetic-hash"
+            )
+            first_service.store.link_player_account(owner["id"], "Test", "EU1")
+            app.dependency_overrides[get_current_user] = lambda: {
+                "id": owner["id"],
+                "email": "profile@test.com",
+                "is_active": True,
+                "is_admin": False,
+            }
+            try:
+                first = client.get("/players/Test/EU1")
+            finally:
+                app.dependency_overrides.pop(get_current_user, None)
             assert first.status_code == 200, first.text
             assert first.json() == {
                 "puuid": "postgres-player-one",
@@ -309,7 +324,16 @@ def test_real_rest_profile_survives_restart_with_utc_provenance(
         with TestClient(app) as client:
             assert app.state.player_service is not first_service
             assert app.state.player_service.store is not first_service.store
-            second = client.get("/players/Test/EU1")
+            app.dependency_overrides[get_current_user] = lambda: {
+                "id": owner["id"],
+                "email": "profile@test.com",
+                "is_active": True,
+                "is_admin": False,
+            }
+            try:
+                second = client.get("/players/Test/EU1")
+            finally:
+                app.dependency_overrides.pop(get_current_user, None)
             assert second.status_code == 200, second.text
             assert second.json() == first.json()
         assert account.call_count == first_account_calls

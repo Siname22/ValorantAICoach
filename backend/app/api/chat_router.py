@@ -53,8 +53,6 @@ async def chat(
             for item in matches
         )
         context = (
-            f"Jugador verificado en {selected.region}: "
-            f"{profile.game_name}#{profile.tag_line}. "
             f"Rango: {profile.rank_name or 'no disponible'}. "
             f"Partidas recientes: {recent or 'sin partidas disponibles'}."
         )

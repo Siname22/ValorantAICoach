@@ -4,6 +4,9 @@ from backend.app.dependencies.auth_deps import get_current_user
 from backend.app.dependencies.provider_deps import get_player_service
 from backend.app.schemas.timeline_schemas import MatchTimelineResponse
 from backend.app.services.player_service import PlayerService
+from backend.app.services.timeline_service import TimelineService
+from backend.app.storage.player_service import PersistentPlayerService
+from backend.app.storage.repository import sanitize_match_detail
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 
 router = APIRouter(prefix="/matches", tags=["matches"])
@@ -16,6 +19,17 @@ async def _require_match_access(
 ) -> None:
     if not await service.can_access_match(user_id, match_id):
         raise HTTPException(status_code=404, detail="Match not found.")
+
+
+async def _user_identities(
+    service: PlayerService, user_id: str
+) -> tuple[set[str], set[tuple[str, str]]]:
+    if not isinstance(service, PersistentPlayerService):
+        return set(), set()
+    identities = await service.get_user_linked_identities(user_id)
+    if isinstance(identities, tuple) and len(identities) == 2:
+        return identities
+    return set(), set()
 
 
 @router.get(
@@ -33,7 +47,16 @@ async def get_match_details(
     user: CurrentUser,
 ) -> dict[str, Any]:
     await _require_match_access(service, user["id"], match_id)
-    return await service.get_match(match_id)
+    detail = await service.get_match(match_id)
+    if isinstance(detail, dict) and detail.get("players"):
+        puuids, riot_ids = await _user_identities(service, user["id"])
+        return sanitize_match_detail(
+            detail,
+            consented_puuids=puuids,
+            consented_riot_ids=riot_ids,
+            match_id=match_id,
+        )
+    return detail
 
 
 @router.get(
@@ -60,4 +83,14 @@ async def get_match_timeline(
     ] = None,
 ) -> MatchTimelineResponse:
     await _require_match_access(service, user["id"], match_id)
+    if isinstance(service, PersistentPlayerService):
+        detail = await service.get_match(match_id)
+        puuids, riot_ids = await _user_identities(service, user["id"])
+        minimized = sanitize_match_detail(
+            detail,
+            consented_puuids=puuids,
+            consented_riot_ids=riot_ids,
+            match_id=match_id,
+        )
+        return TimelineService.parse_match_timeline(minimized, player_identifier=player)
     return await service.get_match_timeline(match_id, player_identifier=player)

@@ -2,7 +2,7 @@ import asyncio
 import logging
 import time
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import httpx
 
@@ -17,6 +17,10 @@ from .exceptions import (
 )
 
 logger = logging.getLogger(__name__)
+# Suppress httpx/httpcore INFO logs so full upstream URLs with Riot IDs or query
+# keys are never emitted into standard application logs.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 
 class BaseHTTPClient:
@@ -95,11 +99,12 @@ class BaseHTTPClient:
                 last_exception = e
                 duration_ms = (time.perf_counter() - start_time) * 1000
                 logger.warning(
-                    "%s Request failed (attempt %s/%s): %s",
+                    "%s Request failed on %s (attempt %s/%s): %s",
                     self.provider_name,
+                    self._sanitize_endpoint_for_log(endpoint),
                     attempt + 1,
                     self.config.retries + 1,
-                    e,
+                    type(e).__name__,
                 )
                 if attempt < self.config.retries:
                     wait_time = self.config.backoff_factor * (2**attempt)
@@ -150,6 +155,34 @@ class BaseHTTPClient:
 
         return "/" + "/".join(normalized_parts)
 
+    @staticmethod
+    def _sanitize_endpoint_for_log(endpoint: str) -> str:
+        """Strip query strings and redact player/match identifiers from log lines."""
+        path = urlsplit(endpoint).path or "/"
+        segments = [seg for seg in path.split("/") if seg]
+        if not segments:
+            return "/"
+        redacted_markers = (
+            "account",
+            "accounts",
+            "by-riot-id",
+            "by-puuid",
+            "stored-matches",
+            "mmr",
+            "profile",
+            "matches",
+        )
+        for idx, seg in enumerate(segments):
+            if seg in redacted_markers:
+                keep_region = seg in ("stored-matches", "mmr") and idx + 1 < len(
+                    segments
+                )
+                keep_platform = seg == "profile" and idx + 1 < len(segments)
+                prefix_len = idx + (2 if (keep_region or keep_platform) else 1)
+                if prefix_len < len(segments):
+                    return "/" + "/".join(segments[:prefix_len] + ["<redacted>"])
+        return "/" + "/".join(segments)
+
     def _log_request(
         self, method: str, endpoint: str, status_code: int, duration_ms: float
     ) -> None:
@@ -158,7 +191,7 @@ class BaseHTTPClient:
             "Provider: %s | Method: %s | Endpoint: %s | Status: %s | Duration: %.2fms",
             self.provider_name,
             method,
-            endpoint,
+            self._sanitize_endpoint_for_log(endpoint),
             status_code,
             duration_ms,
         )

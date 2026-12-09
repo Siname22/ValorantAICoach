@@ -1,3 +1,4 @@
+import copy
 import hashlib
 import json
 import uuid
@@ -38,6 +39,150 @@ def provider_datetime(value: int | str | None) -> datetime | None:
     except (ValueError, OverflowError, OSError):
         pass
     return None
+
+
+def _pseudonym_digest(raw_identifier: str, match_id: str | None = None) -> str:
+    scope = f"{match_id}:{raw_identifier}" if match_id else raw_identifier
+    return hashlib.sha256(f"valorant-ai-coach:gdpr:{scope}".encode()).hexdigest()[:12]
+
+
+def sanitize_match_detail(
+    detail: dict[str, Any],
+    *,
+    consented_puuids: set[str] | None = None,
+    consented_riot_ids: set[tuple[str, str]] | None = None,
+    match_id: str | None = None,
+) -> dict[str, Any]:
+    """Pseudonymize third-party player identifiers in a match detail payload.
+
+    Preserves full tactical telemetry (roundResults, weapons, economies, teams,
+    characters, timestamps) and retains identifiers for consented/linked players
+    while replacing third-party Riot IDs and PUUIDs with deterministic per-match
+    pseudonyms so timeline cross-references remain intact.
+    Note: This is data minimization / pseudonymization, not legal anonymization.
+    """
+    if not isinstance(detail, dict):
+        return detail
+    players = detail.get("players")
+    if not isinstance(players, list) or not players:
+        return detail
+
+    effective_match_id = match_id
+    if not effective_match_id:
+        info = detail.get("matchInfo")
+        if isinstance(info, dict) and isinstance(info.get("matchId"), str):
+            effective_match_id = info["matchId"]
+
+    norm_puuids = {
+        p.strip().lower() for p in (consented_puuids or set()) if p and p.strip()
+    }
+    norm_riot_ids = {
+        (g.strip().lower(), t.strip().lower())
+        for g, t in (consented_riot_ids or set())
+        if g and t
+    }
+
+    needs_sanitization = False
+    for p in players:
+        if not isinstance(p, dict):
+            continue
+        gname = str(p.get("gameName") or "").strip()
+        tag = str(p.get("tagLine") or "").strip()
+        puuid = str(p.get("puuid") or "").strip()
+        if not gname and not tag:
+            continue
+        if puuid.startswith("anon-") and tag == "ANON" and "partyId" not in p:
+            continue
+        if (puuid and puuid.lower() in norm_puuids) or (
+            gname and tag and (gname.lower(), tag.lower()) in norm_riot_ids
+        ):
+            continue
+        needs_sanitization = True
+        break
+
+    if not needs_sanitization:
+        return detail
+
+    sanitized = copy.deepcopy(detail)
+    puuid_map: dict[str, str] = {}
+
+    for p in sanitized.get("players", []):
+        if not isinstance(p, dict):
+            continue
+        gname = str(p.get("gameName") or "").strip()
+        tag = str(p.get("tagLine") or "").strip()
+        puuid = str(p.get("puuid") or "").strip()
+        if not gname and not tag:
+            continue
+        if puuid.startswith("anon-") and tag == "ANON":
+            p.pop("partyId", None)
+            continue
+        if (puuid and puuid.lower() in norm_puuids) or (
+            gname and tag and (gname.lower(), tag.lower()) in norm_riot_ids
+        ):
+            continue
+
+        seed = puuid or f"{gname}#{tag}"
+        digest = _pseudonym_digest(seed, effective_match_id)
+        anon_puuid = f"anon-{digest}"
+        if puuid:
+            puuid_map[puuid] = anon_puuid
+            p["puuid"] = anon_puuid
+        p["gameName"] = f"Player-{digest[:6]}"
+        p["tagLine"] = "ANON"
+        p.pop("partyId", None)
+
+    if puuid_map:
+        for r in sanitized.get("roundResults", []):
+            if not isinstance(r, dict):
+                continue
+            for key in ("bombPlanter", "bombDefuser"):
+                val = r.get(key)
+                if isinstance(val, str) and val in puuid_map:
+                    r[key] = puuid_map[val]
+            for loc_key in ("plantPlayerLocations", "defusePlayerLocations"):
+                for loc in r.get(loc_key) or []:
+                    if isinstance(loc, dict):
+                        lp = loc.get("puuid")
+                        if isinstance(lp, str) and lp in puuid_map:
+                            loc["puuid"] = puuid_map[lp]
+            for ps in r.get("playerStats") or []:
+                if not isinstance(ps, dict):
+                    continue
+                ps_puuid = ps.get("puuid")
+                if isinstance(ps_puuid, str) and ps_puuid in puuid_map:
+                    ps["puuid"] = puuid_map[ps_puuid]
+                for k in ps.get("kills") or []:
+                    if not isinstance(k, dict):
+                        continue
+                    for k_field in ("killer", "victim"):
+                        kv = k.get(k_field)
+                        if isinstance(kv, str) and kv in puuid_map:
+                            k[k_field] = puuid_map[kv]
+                    assistants = k.get("assistants")
+                    if isinstance(assistants, list):
+                        k["assistants"] = [
+                            puuid_map.get(a, a) if isinstance(a, str) else a
+                            for a in assistants
+                        ]
+                    for loc in k.get("playerLocations") or []:
+                        if isinstance(loc, dict):
+                            lp = loc.get("puuid")
+                            if isinstance(lp, str) and lp in puuid_map:
+                                loc["puuid"] = puuid_map[lp]
+                for dmg in ps.get("damage") or []:
+                    if isinstance(dmg, dict):
+                        rec = dmg.get("receiver")
+                        if isinstance(rec, str) and rec in puuid_map:
+                            dmg["receiver"] = puuid_map[rec]
+
+        for coach in sanitized.get("coaches") or []:
+            if isinstance(coach, dict):
+                cp = coach.get("puuid")
+                if isinstance(cp, str) and cp in puuid_map:
+                    coach["puuid"] = puuid_map[cp]
+
+    return sanitized
 
 
 class SQLPlayerStore:
@@ -167,6 +312,7 @@ class SQLPlayerStore:
                         },
                     )
             elif operation == "match_detail":
+                payload = self._sanitize_match_detail_in_session(session, payload)
                 info = payload["matchInfo"]
                 values = {
                     "provider": "riot",
@@ -197,6 +343,53 @@ class SQLPlayerStore:
                     "expires_at": now + timedelta(seconds=self.ttl_seconds),
                 },
             )
+
+    def _consented_identities(
+        self, session: Session, user_id: str | None = None
+    ) -> tuple[set[str], set[tuple[str, str]]]:
+        consented_puuids: set[str] = set()
+        consented_riot_ids: set[tuple[str, str]] = set()
+        if user_id is None:
+            for gname, tag, puuid in session.execute(
+                select(
+                    PlayerRecord.game_name,
+                    PlayerRecord.tag_line,
+                    PlayerRecord.puuid,
+                )
+            ).all():
+                if gname and tag:
+                    consented_riot_ids.add((gname, tag))
+                if puuid:
+                    consented_puuids.add(puuid)
+        statement = select(
+            LinkedAccountRecord.game_name,
+            LinkedAccountRecord.tag_line,
+            LinkedAccountRecord.puuid,
+        )
+        if user_id is not None:
+            statement = statement.where(LinkedAccountRecord.user_id == user_id)
+        for gname, tag, puuid in session.execute(statement).all():
+            if gname and tag:
+                consented_riot_ids.add((gname, tag))
+            if puuid:
+                consented_puuids.add(puuid)
+        return consented_puuids, consented_riot_ids
+
+    def _sanitize_match_detail_in_session(
+        self, session: Session, payload: dict[str, Any]
+    ) -> dict[str, Any]:
+        consented_puuids, consented_riot_ids = self._consented_identities(session)
+        return sanitize_match_detail(
+            payload,
+            consented_puuids=consented_puuids,
+            consented_riot_ids=consented_riot_ids,
+        )
+
+    def get_user_linked_identities(
+        self, user_id: str
+    ) -> tuple[set[str], set[tuple[str, str]]]:
+        with Session(self.engine) as session:
+            return self._consented_identities(session, user_id=user_id)
 
     def save_coaching_report(
         self,

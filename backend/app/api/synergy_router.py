@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import logging
-from typing import Annotated
+from typing import Annotated, Any, Literal
 
+from backend.app.dependencies.auth_deps import get_current_user
 from backend.app.dependencies.provider_deps import get_player_service
 from backend.app.schemas.synergy_schemas import (
     CompositionSynergyRequest,
@@ -12,7 +13,7 @@ from backend.app.schemas.synergy_schemas import (
 )
 from backend.app.services.player_service import PlayerService
 from backend.app.services.synergy_service import SynergyService
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 
 logger = logging.getLogger(__name__)
 
@@ -77,6 +78,9 @@ EnemyAgentsQuery = Annotated[
 AlliedAgentsQuery = Annotated[
     list[str], Query(description="List of agents already picked by allies")
 ]
+GameName = Annotated[str, Path(min_length=1, max_length=64, pattern=r".*\S.*")]
+TagLine = Annotated[str, Path(min_length=1, max_length=16, pattern=r".*\S.*")]
+Region = Literal["eu", "na", "ap", "kr", "br", "latam"]
 
 
 @router.get(
@@ -90,24 +94,37 @@ AlliedAgentsQuery = Annotated[
     ),
 )
 async def get_player_counter_picks_endpoint(
-    game_name: str,
-    tag_line: str,
+    game_name: GameName,
+    tag_line: TagLine,
     map_name: MapNameQuery,
     service: SynergyServiceDep,
     player_service: PlayerServiceDep,
+    user: Annotated[dict[str, Any], Depends(get_current_user)],
+    region: Annotated[
+        Region | None,
+        Query(description="Henrik region override; otherwise resolved from account"),
+    ] = None,
     enemy_agents: EnemyAgentsQuery = (),
     allied_agents: AlliedAgentsQuery = (),
 ) -> CounterPickResponse:
+    if not await player_service.has_active_link(
+        user["id"], game_name, tag_line, region
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Linked player account not found.",
+        )
+
     history_matches: list[dict] = []
     try:
-        matches = await player_service.get_recent_matches(game_name, tag_line, limit=15)
+        matches = await player_service.get_recent_matches(
+            game_name, tag_line, region=region, limit=15
+        )
         history_matches = [m.model_dump(mode="json") for m in matches]
     except Exception as exc:
         logger.warning(
-            "Could not fetch match history for player %s#%s: %s",
-            game_name,
-            tag_line,
-            exc,
+            "Could not fetch match history for personalized counter-picks: %s",
+            type(exc).__name__,
         )
 
     return service.recommend_counter_picks(

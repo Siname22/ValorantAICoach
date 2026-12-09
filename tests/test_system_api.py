@@ -34,10 +34,12 @@ def authorized_player(monkeypatch):
     "path", ["/players/Test/EU1", "/players/Test/EU1/rank", "/players/Test/EU1/matches"]
 )
 @respx.mock
-def test_missing_keys_return_service_unavailable(provider_environment, path):
+def test_missing_keys_return_service_unavailable(
+    provider_environment, authorized_player, path
+):
     with TestClient(app, raise_server_exceptions=False) as client:
         response = client.get(path)
-    assert response.status_code == (401 if path.endswith("/matches") else 503)
+    assert response.status_code == 503
     assert not respx.calls
 
 
@@ -65,7 +67,9 @@ def test_liveness_does_not_depend_on_external_apis(provider_environment):
 
 
 @respx.mock
-def test_single_provider_works_and_clients_close(provider_environment, monkeypatch):
+def test_single_provider_works_and_clients_close(
+    provider_environment, authorized_player, monkeypatch
+):
     monkeypatch.setenv("HENRIK_API_KEY", "test-key")
     monkeypatch.setenv("HENRIK_BASE_URL", "https://api.henrikdev.xyz/valorant/v1")
     respx.get("https://api.henrikdev.xyz/valorant/v1/account/Test/EU1").mock(
@@ -181,7 +185,7 @@ def test_henrik_history_pipeline_preserves_real_player_stats(
 @pytest.mark.parametrize("provider", ["RIOT", "HENRIK", "TRACKER"])
 @respx.mock
 def test_malformed_upstream_data_returns_502(
-    provider_environment, monkeypatch, provider
+    provider_environment, authorized_player, monkeypatch, provider
 ):
     monkeypatch.setenv(f"{provider}_API_KEY", "test-key")
     monkeypatch.setenv("RIOT_ACCOUNT_BASE_URL", "https://europe.api.riotgames.com")

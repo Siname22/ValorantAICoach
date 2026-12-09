@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { BentoCardComponent } from '../../shared/ui/bento-card/bento-card.component';
 import { I18N_ES } from '../../core/i18n/es';
 import { ApiClientService } from '../../core/api/api-client.service';
+import { TokenService } from '../../core/auth/token.service';
 import { VisionAnalysisResponse } from '../../core/api/api-models';
 
 @Component({
@@ -178,6 +179,8 @@ import { VisionAnalysisResponse } from '../../core/api/api-models';
 })
 export class VisionComponent {
   private readonly api = inject(ApiClientService);
+  private readonly token = inject(TokenService);
+  private observedToken = this.token.currentToken();
   readonly i18n = I18N_ES;
 
   readonly isDragging = signal(false);
@@ -186,6 +189,21 @@ export class VisionComponent {
   readonly loading = signal(false);
   readonly errorMessage = signal<string>('');
   readonly analysisResult = signal<VisionAnalysisResponse | null>(null);
+
+  constructor() {
+    effect(() => {
+      const currentToken = this.token.currentToken();
+      if (currentToken === this.observedToken) return;
+      this.observedToken = currentToken;
+      untracked(() => {
+        this.selectedFile.set(null);
+        this.selectedFileName.set('');
+        this.loading.set(false);
+        this.errorMessage.set('');
+        this.analysisResult.set(null);
+      });
+    });
+  }
 
   onDragOver(event: DragEvent): void {
     event.preventDefault();
