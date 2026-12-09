@@ -80,14 +80,13 @@ test.describe('Valorant AI Coach - WCAG 2.2 AA Accessibility Audits', () => {
   });
 
   test('Primary controls meet 44x44px minimum target size and local favicon loads cleanly', async ({ page }) => {
-    const faviconPromise = page.waitForResponse(
-      (res) => res.url().includes('siname-mark.svg') && res.status() === 200
-    );
     await page.goto('/resumen');
-    await faviconPromise;
 
     const iconHref = await page.locator('link[rel="icon"]').getAttribute('href');
     expect(iconHref).toBe('assets/siname-mark.svg');
+    const iconResponse = await page.request.get(`/${iconHref}`);
+    expect(iconResponse.status()).toBe(200);
+    expect(await iconResponse.text()).toContain('<svg');
 
     const primaryButtons = page.locator('button.btn-primary');
     const count = await primaryButtons.count();
