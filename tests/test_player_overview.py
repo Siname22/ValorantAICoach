@@ -2,6 +2,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from backend.app.dependencies.auth_deps import get_current_user
 from backend.app.dependencies.provider_deps import get_player_service
 from backend.app.services.player_service import PlayerService
 from backend.main import app
@@ -16,13 +17,18 @@ from fastapi.testclient import TestClient
 
 
 @pytest.fixture
-def client_for_service():
+def client_for_service(monkeypatch):
+    # Stats and overview require an authenticated caller with an active link.
+    monkeypatch.setattr(PlayerService, "has_active_link", AsyncMock(return_value=True))
+
     def build(service):
         app.dependency_overrides[get_player_service] = lambda: service
+        app.dependency_overrides[get_current_user] = lambda: {"id": "synthetic-owner"}
         return TestClient(app, raise_server_exceptions=False)
 
     yield build
     app.dependency_overrides.pop(get_player_service, None)
+    app.dependency_overrides.pop(get_current_user, None)
 
 
 def test_stats_endpoint_preserves_develop_lifetime_capability(client_for_service):

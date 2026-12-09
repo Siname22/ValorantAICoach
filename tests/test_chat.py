@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient
 @pytest.fixture
 def client():
     player = AsyncMock()
+    player.has_active_link.return_value = True
     player.get_complete_player_profile.return_value = SimpleNamespace(
         game_name="Player", tag_line="TAG", region="eu", puuid="p", rank_name="Gold"
     )
@@ -89,6 +90,27 @@ def test_chat_rejects_wrong_region_before_contacting_gemini(client):
     assert response.status_code == 404
     gateway.generate.assert_not_called()
     player.get_recent_matches.assert_not_called()
+
+
+def test_chat_rejects_unlinked_player_context(client):
+    http, player = client
+    app.dependency_overrides[get_current_user] = lambda: {"id": "user-a"}
+    player.has_active_link.return_value = False
+    gateway = AsyncMock()
+    app.dependency_overrides[get_chat_service] = lambda: ChatService(gateway)
+
+    response = http.post(
+        "/coach/chat",
+        json={
+            "message": "¿Qué mejorar?",
+            "player": {"game_name": "Player", "tag_line": "TAG", "region": "eu"},
+        },
+    )
+    assert response.status_code == 404
+    player.has_active_link.assert_awaited_once_with("user-a", "Player", "TAG", "eu")
+    player.get_complete_player_profile.assert_not_awaited()
+    player.get_recent_matches.assert_not_awaited()
+    gateway.generate.assert_not_called()
 
 
 def test_chat_missing_key_returns_safe_error(client):

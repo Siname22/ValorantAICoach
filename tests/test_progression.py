@@ -1091,6 +1091,7 @@ def test_get_player_progression_api_endpoint():
         "trajectory_narrative": "Derke is trending positively.",
     }
 
+    mock_svc.has_active_link.return_value = True
     app.dependency_overrides[get_player_service] = lambda: mock_svc
     app.dependency_overrides[get_current_user] = lambda: {
         "id": "synthetic-user",
@@ -1106,7 +1107,11 @@ def test_get_player_progression_api_endpoint():
             assert data["kd_metric"]["trend"] == "improving"
             assert data["resolved_focus_areas"] == ["First Bullet Accuracy"]
             mock_svc.get_player_progression.assert_awaited_once_with(
-                "Derke", "VITALITY", region="na", user_id="synthetic-user"
+                "Derke",
+                "VITALITY",
+                region="na",
+                user_id="synthetic-user",
+                include_recent_matches=True,
             )
     finally:
         app.dependency_overrides.clear()

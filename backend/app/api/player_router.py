@@ -114,8 +114,12 @@ async def get_player_matches(
     responses=ERROR_RESPONSES,
 )
 async def get_player_stats(
-    game_name: GameName, tag_line: TagLine, service: Service
+    game_name: GameName,
+    tag_line: TagLine,
+    service: Service,
+    user: CurrentUser,
 ) -> PlayerStatsOverview:
+    await _require_active_link(service, user["id"], game_name, tag_line, None)
     return await service.get_stats_overview(game_name, tag_line)
 
 
@@ -128,9 +132,11 @@ async def get_player_overview(
     game_name: GameName,
     tag_line: TagLine,
     service: Service,
+    user: CurrentUser,
     region: RegionQuery = None,
     limit: Annotated[int, Query(ge=1, le=20)] = 10,
 ) -> CompletePlayerProfile:
+    await _require_active_link(service, user["id"], game_name, tag_line, region)
     return await service.get_player_overview(
         game_name, tag_line, region=region, limit=limit
     )
@@ -259,8 +265,14 @@ async def get_player_progression(
     _user: CurrentUser,
     region: RegionQuery = None,
 ) -> PlayerProgressionResponse:
+    # Owned reports remain readable after unlinking; fresh match data does not.
+    linked = await service.has_active_link(_user["id"], game_name, tag_line, region)
     progression = await service.get_player_progression(
-        game_name, tag_line, region=region, user_id=_user["id"]
+        game_name,
+        tag_line,
+        region=region,
+        user_id=_user["id"],
+        include_recent_matches=linked,
     )
     return PlayerProgressionResponse(**progression)
 
@@ -304,9 +316,11 @@ async def get_player_timeline_analytics(
     game_name: GameName,
     tag_line: TagLine,
     service: Service,
+    user: CurrentUser,
     region: RegionQuery = None,
     limit: Annotated[int, Query(ge=1, le=10)] = 5,
 ) -> PlayerTimelineAnalyticsResponse:
+    await _require_active_link(service, user["id"], game_name, tag_line, region)
     return await service.get_player_timeline_analytics(
         game_name, tag_line, region=region, limit=limit
     )

@@ -626,11 +626,14 @@ class PlayerService:
         *,
         region: str | None = None,
         user_id: str | None = None,
+        include_recent_matches: bool = True,
     ) -> dict[str, Any]:
+        matches: list[Any] = []
         try:
-            matches = await self.get_recent_matches(
-                game_name, tag_line, region=region, limit=20
-            )
+            if include_recent_matches:
+                matches = await self.get_recent_matches(
+                    game_name, tag_line, region=region, limit=20
+                )
         except PlayerServiceError:
             if region:
                 raise

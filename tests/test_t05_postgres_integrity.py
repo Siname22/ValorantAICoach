@@ -546,3 +546,79 @@ def test_persistent_report_generation_rejects_missing_owner(postgres_app):
         record = session.get(CoachingReportRecord, generated.json()["id"])
         assert record is not None
         assert record.owner_user_id == owner
+
+
+def test_player_data_surfaces_require_active_link(postgres_app):
+    """VAC-ANTIGRAVITY-CONTINUITY-001: match-derived routes need an active link."""
+    from backend.app.services.player_service import PlayerServiceUnavailableError
+
+    client, _store = postgres_app
+    suffix = uuid.uuid4().hex[:12]
+    _, headers_a = _account(client, f"t05-surface-a-{suffix}@example.test")
+    _, headers_b = _account(client, f"t05-surface-b-{suffix}@example.test")
+    name = f"Surface{suffix}"
+    link = client.post(
+        "/auth/me/accounts",
+        headers=headers_a,
+        json={"game_name": name, "tag_line": "T05", "region": "eu"},
+    )
+    assert link.status_code == 201
+    service = app.state.player_service
+    routes = {
+        "get_stats_overview": f"/players/{name}/T05/stats",
+        "get_player_overview": f"/players/{name}/T05/overview?region=eu",
+        "get_player_timeline_analytics": (
+            f"/players/{name}/T05/timeline-analytics?region=eu"
+        ),
+    }
+    offline = PlayerServiceUnavailableError("synthetic offline provider")
+    for method, url in routes.items():
+        with patch.object(service, method, new=AsyncMock(side_effect=offline)) as fetch:
+            assert client.get(url).status_code == 401, url
+            assert client.get(url, headers=headers_b).status_code == 404, url
+            fetch.assert_not_awaited()
+            assert client.get(url, headers=headers_a).status_code == 503, url
+            fetch.assert_awaited_once()
+
+    chat_body = {
+        "message": "Synthetic question",
+        "player": {"game_name": name, "tag_line": "T05", "region": "eu"},
+    }
+    with (
+        patch.object(
+            service, "get_complete_player_profile", new=AsyncMock(side_effect=offline)
+        ) as profile,
+        patch.object(service, "get_recent_matches", new=AsyncMock()) as recent,
+    ):
+        assert (
+            client.post("/coach/chat", headers=headers_b, json=chat_body).status_code
+            == 404
+        )
+        profile.assert_not_awaited()
+        recent.assert_not_awaited()
+        assert (
+            client.post("/coach/chat", headers=headers_a, json=chat_body).status_code
+            == 503
+        )
+        profile.assert_awaited_once()
+
+    with patch.object(
+        service, "get_recent_matches", new=AsyncMock(return_value=[])
+    ) as recent:
+        linked = client.get(f"/players/{name}/T05/progression", headers=headers_a)
+        assert linked.status_code == 200, linked.text
+        recent.assert_awaited_once()
+        recent.reset_mock()
+        assert (
+            client.delete(
+                f"/auth/me/accounts/{link.json()['id']}", headers=headers_a
+            ).status_code
+            == 200
+        )
+        unlinked = client.get(
+            f"/players/{name}/T05/progression?region=eu", headers=headers_a
+        )
+        assert unlinked.status_code == 200, unlinked.text
+        recent.assert_not_awaited()
+        for url in routes.values():
+            assert client.get(url, headers=headers_a).status_code == 404, url
