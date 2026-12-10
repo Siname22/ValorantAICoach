@@ -3,7 +3,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { SummaryComponent } from './summary.component';
 import { ApiClientService } from '../../core/api/api-client.service';
-import { of, Subject } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
+import { ActivePlayerService } from '../../core/player/active-player.service';
 import { PlayerProfile } from '../../core/api/api-models';
 import { TokenService } from '../../core/auth/token.service';
 
@@ -454,5 +455,26 @@ describe('SummaryComponent', () => {
     } }], count: 1 });
     expect(component.latestReport()).toBeNull();
     expect(component.latestPlanItems()).toEqual([]);
+  });
+
+  it('shows explicit 429 with retry_after and 503 without clearing active player or showing notFound', () => {
+    const active = TestBed.inject(ActivePlayerService);
+    component.searchQuery = 'Alpha#EU1';
+    component.selectedRegion = 'eu';
+
+    apiSpy.getPlayer.and.returnValue(
+      throwError(() => ({ status: 429, error: { detail: 'Rate limited', retry_after: 12 } }))
+    );
+    component.onSearch();
+    expect(active.player()).toEqual({ gameName: 'Alpha', tagLine: 'EU1', region: 'eu' });
+    expect(component.loading()).toBeFalse();
+    expect(component.errorMessage()).toContain('429');
+    expect(component.errorMessage()).toContain('12 s');
+
+    apiSpy.getPlayer.and.returnValue(throwError(() => ({ status: 503 })));
+    component.onSearch();
+    expect(active.player()).toEqual({ gameName: 'Alpha', tagLine: 'EU1', region: 'eu' });
+    expect(component.loading()).toBeFalse();
+    expect(component.errorMessage()).toContain('503');
   });
 });

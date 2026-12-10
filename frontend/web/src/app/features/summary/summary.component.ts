@@ -5,6 +5,7 @@ import { BentoCardComponent } from '../../shared/ui/bento-card/bento-card.compon
 import { ScrollableTableDirective } from '../../shared/ui/scrollable-table.directive';
 import { I18N_ES } from '../../core/i18n/es';
 import { ApiClientService } from '../../core/api/api-client.service';
+import { formatRateLimitMessage, formatUnavailableMessage } from '../../core/api/api-error.util';
 import { ActivePlayerService, parseRiotId } from '../../core/player/active-player.service';
 import { evidencedPriorities } from '../reports/report-detail.component';
 import { TokenService } from '../../core/auth/token.service';
@@ -707,10 +708,18 @@ export class SummaryComponent implements OnInit {
         this.loadRecentMatches(gameName, tagLine, region, version);
         this.loadCoachingReport(gameName, tagLine, region, version);
       },
-      error: () => {
+      error: (err: { status?: number }) => {
         if (!this.activePlayer.isCurrent(gameName, tagLine, region, version)) return;
-        this.activePlayer.clear();
         this.loading.set(false);
+        if (err?.status === 429) {
+          this.errorMessage.set(formatRateLimitMessage(err));
+          return;
+        }
+        if (err?.status === 503) {
+          this.errorMessage.set(formatUnavailableMessage('El proveedor de perfiles'));
+          return;
+        }
+        this.activePlayer.clear();
         this.errorMessage.set(this.i18n.status.notFound);
       },
     });
@@ -751,10 +760,20 @@ export class SummaryComponent implements OnInit {
         this.matches.set(res.matches || []);
         this.loading.set(false);
       },
-      error: () => {
+      error: (err: { status?: number }) => {
         if (requestVersion !== this.matchRequestVersion ||
             !this.activePlayer.isCurrent(gameName, tagLine, region, version)) return;
         this.loading.set(false);
+        if (err?.status === 429) {
+          this.dataError.set(formatRateLimitMessage(err));
+          return;
+        }
+        if (err?.status === 503) {
+          this.dataError.set(
+            formatUnavailableMessage('El servicio de partidas') + ' No se muestran datos de ejemplo.'
+          );
+          return;
+        }
         this.dataError.set(
           'No se pudieron cargar las partidas recientes. No se muestran datos de ejemplo.'
         );

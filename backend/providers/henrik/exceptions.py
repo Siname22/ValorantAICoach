@@ -26,7 +26,19 @@ class HenrikResponseError(HenrikError, InvalidResponseError):
 class HenrikRateLimitError(HenrikError, RateLimitError):
     """Raised when HenrikDev rate limit is exceeded."""
 
-    pass
+    def __init__(
+        self,
+        message: str,
+        status_code: int | None = None,
+        response_body: str | None = None,
+        retry_after: float | None = None,
+    ) -> None:
+        super().__init__(
+            message,
+            status_code=status_code,
+            response_body=response_body,
+            retry_after=retry_after,
+        )
 
 
 class HenrikNotFoundError(HenrikError, NotFoundError):

@@ -33,6 +33,7 @@ RegionQuery = Annotated[
 ]
 ERROR_RESPONSES = {
     404: {"description": "Resource not found by all applicable providers"},
+    429: {"description": "Upstream provider rate limit exceeded"},
     502: {"description": "Player data could not be processed"},
     503: {"description": "No supported provider is configured or available"},
 }
