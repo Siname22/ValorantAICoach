@@ -67,6 +67,29 @@ describe('Auth & Error Interceptors', () => {
     req.flush({});
   });
 
+
+  it('discards the previous player response after logout', () => {
+    tokenServiceSpy.getToken.and.returnValue('session-a');
+    const display = jasmine.createSpy('display');
+    http.get('/api/me').subscribe(display);
+    const pending = httpMock.expectOne('/api/me');
+    tokenServiceSpy.getToken.and.returnValue(null);
+    pending.flush({ id: 'previous-user' });
+    expect(display).not.toHaveBeenCalled();
+  });
+
+  it('keeps the new session when an earlier request finishes with 401', () => {
+    tokenServiceSpy.getToken.and.returnValue('session-a');
+    const showError = jasmine.createSpy('showError');
+    http.get('/api/me').subscribe({ error: showError });
+    const pending = httpMock.expectOne('/api/me');
+    tokenServiceSpy.getToken.and.returnValue('session-b');
+    pending.flush({}, { status: 401, statusText: 'Unauthorized' });
+    expect(tokenServiceSpy.clearToken).not.toHaveBeenCalled();
+    expect(routerSpy.navigate).not.toHaveBeenCalled();
+    expect(showError).not.toHaveBeenCalled();
+  });
+
   it('should clear token and redirect to /cuenta on 401 Unauthorized', () => {
     tokenServiceSpy.getToken.and.returnValue('mock-expired-token');
 

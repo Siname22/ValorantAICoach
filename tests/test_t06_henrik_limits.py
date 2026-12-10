@@ -26,7 +26,9 @@ from backend.app.storage.models import PlayerSnapshot
 from backend.app.storage.player_service import PersistentPlayerService
 from backend.app.storage.repository import SQLPlayerStore
 from backend.main import app
+from backend.providers.base.exceptions import TimeoutError as ProviderTimeoutError
 from backend.providers.base.models import ProviderStatus
+from backend.providers.henrik.client import HenrikHTTPClient
 from backend.providers.henrik.config import HenrikConfig
 from backend.providers.henrik.exceptions import (
     HenrikError,
@@ -36,6 +38,7 @@ from backend.providers.henrik.exceptions import (
 from backend.providers.henrik.provider import HenrikProvider
 from backend.providers.henrik.rate_limit import (
     InMemoryHenrikRateLimiter,
+    LocalRateLimitExceeded,
     parse_retry_after,
     reset_shared_henrik_state,
 )
@@ -1038,5 +1041,128 @@ async def test_23_no_pii_or_secrets_in_logs_or_metrics(caplog):
             assert sensitive not in combined_logs
             assert sensitive not in metrics_str
         assert "Operation: account" in combined_logs
+    finally:
+        await provider.close()
+
+
+@pytest.mark.asyncio
+async def test_candidate_shared_retry_after_allows_next_attempt_only_at_expiry():
+    clock = FakeClock()
+    calls = []
+
+    def handler(request):
+        calls.append(clock.now())
+        if len(calls) == 1:
+            return httpx.Response(429, headers={"Retry-After": "120"})
+        return httpx.Response(200, json=_account_payload())
+
+    limiter = InMemoryHenrikRateLimiter(clock=clock.now, sleeper=clock.sleep)
+    provider = HenrikProvider(
+        _henrik_config(), limiter=limiter, metrics=limiter.metrics,
+        clock=clock.now, sleeper=clock.sleep, transport=httpx.MockTransport(handler),
+    )
+    try:
+        with pytest.raises(HenrikRateLimitError) as first:
+            await provider.get_account("Alpha", "EU1")
+        clock.advance(61)
+        with pytest.raises(HenrikRateLimitError) as second:
+            await provider.get_account("Alpha", "EU1")
+        assert first.value.retry_after == 120
+        assert second.value.retry_after == 59
+        assert len(calls) == 1 and not clock.sleeps
+        clock.advance(59)
+        await provider.get_account("Alpha", "EU1")
+        assert len(calls) == 2
+    finally:
+        await provider.close()
+
+
+@pytest.mark.asyncio
+async def test_candidate_zero_remaining_observes_quota_window():
+    clock = FakeClock()
+    limiter = InMemoryHenrikRateLimiter(clock=clock.now, sleeper=clock.sleep)
+    await limiter.acquire()
+    limiter.on_response(200, {"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "3"})
+    clock.advance(3)
+    with pytest.raises(LocalRateLimitExceeded) as error:
+        await limiter.acquire()
+    assert error.value.retry_after == 57
+    clock.advance(57)
+    assert await limiter.acquire() == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stage", ["quota", "backoff", "response_body"])
+async def test_candidate_total_deadline_cancels_stalled_stage(stage):
+    entered = asyncio.Event()
+    cancelled = asyncio.Event()
+
+    async def stall(*args, **kwargs):
+        entered.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            cancelled.set()
+
+    class SlowBody(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b"first"
+            await stall()
+            yield b"last"
+
+    async def respond(request):
+        if stage == "backoff":
+            return httpx.Response(503)
+        return httpx.Response(200, stream=SlowBody())
+
+    limiter = InMemoryHenrikRateLimiter()
+    if stage == "quota":
+        limiter.acquire = stall
+    client = HenrikHTTPClient(
+        _henrik_config(total_timeout_seconds=0.1, backoff_factor=0.001),
+        limiter=limiter, metrics=limiter.metrics, transport=httpx.MockTransport(respond),
+        sleeper=stall,
+    )
+    try:
+        async with asyncio.timeout(1):
+            with pytest.raises(ProviderTimeoutError):
+                await client.get("/status/eu")
+        assert entered.is_set() and cancelled.is_set()
+        assert client.metrics.active_concurrency == 0
+    finally:
+        await client.close()
+
+
+def test_candidate_conflicting_settings_preserve_shared_quota():
+    first = HenrikProvider(_henrik_config()).client
+    with pytest.raises(ValueError, match="process"):
+        _ = HenrikProvider(_henrik_config(max_concurrency=2)).client
+    assert HenrikProvider(_henrik_config()).client.limiter is first.limiter
+
+
+@pytest.mark.asyncio
+async def test_candidate_all_account_subscribers_cancel_underlying_request():
+    started = asyncio.Event()
+    finished = asyncio.Event()
+
+    async def handler(request):
+        started.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            finished.set()
+
+    provider = HenrikProvider(_henrik_config(), transport=httpx.MockTransport(handler))
+    try:
+        callers = [asyncio.create_task(provider.get_account("Alpha", "EU1")) for _ in range(2)]
+        await started.wait()
+        for caller in callers:
+            caller.cancel()
+        outcomes = await asyncio.gather(*callers, return_exceptions=True)
+        assert all(isinstance(outcome, asyncio.CancelledError) for outcome in outcomes)
+        assert finished.is_set()
+        assert provider._inflight_accounts == {}
+        assert provider.metrics.requests_sent == {"account": 1}
+        assert provider.metrics.active_concurrency == 0
     finally:
         await provider.close()
