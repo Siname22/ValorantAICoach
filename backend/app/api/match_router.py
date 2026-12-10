@@ -48,7 +48,9 @@ async def get_match_details(
 ) -> dict[str, Any]:
     await _require_match_access(service, user["id"], match_id)
     detail = await service.get_match(match_id)
-    if isinstance(detail, dict) and detail.get("players"):
+    if isinstance(detail, dict) and any(
+        key in detail for key in ("players", "coaches", "roundResults")
+    ):
         puuids, riot_ids = await _user_identities(service, user["id"])
         return sanitize_match_detail(
             detail,

@@ -416,14 +416,14 @@ def test_06b_fastapi_returns_429_with_retry_after_header(monkeypatch):
     app.dependency_overrides[get_current_user] = lambda: {"id": "t06b-user"}
     monkeypatch.setattr(PlayerService, "has_active_link", AsyncMock(return_value=True))
     route = respx.get("https://api.henrikdev.xyz/valorant/v1/account/Alpha/EU1").mock(
-        return_value=httpx.Response(429, headers={"Retry-After": "17"})
+        return_value=httpx.Response(429, headers={"Retry-After": "120"})
     )
     try:
         with TestClient(app) as client:
             resp = client.get("/players/Alpha/EU1/matches?region=eu")
         assert resp.status_code == 429
-        assert resp.headers.get("Retry-After") == "17"
-        assert resp.json()["retry_after"] == 17
+        assert resp.headers.get("Retry-After") == "120"
+        assert resp.json()["retry_after"] == 120
         assert route.call_count == 1
     finally:
         app.dependency_overrides.pop(get_current_user, None)
@@ -439,11 +439,17 @@ def test_07_08_09_parse_retry_after_variants():
     now_utc = datetime(2026, 12, 10, 12, 0, 0, tzinfo=UTC)
     assert parse_retry_after("9", now_utc=lambda: now_utc) == 9.0
     assert parse_retry_after("4.5", now_utc=lambda: now_utc) == 4.5
-    assert parse_retry_after("1e9", max_seconds=60.0, now_utc=lambda: now_utc) == 60.0
+    assert parse_retry_after("1e9", now_utc=lambda: now_utc) == 1e9
     future_http = "Thu, 10 Dec 2026 12:00:25 GMT"
     assert parse_retry_after(future_http, now_utc=lambda: now_utc) == 25.0
     naive_past = "Thu, 10 Dec 2026 11:59:50 GMT"
     assert parse_retry_after(naive_past, now_utc=lambda: now_utc) is None
+
+    assert (
+        parse_retry_after("Thu, 10 Dec 2026 12:02:00 GMT", now_utc=lambda: now_utc)
+        == 120
+    )
+    assert parse_retry_after("9" * 5000) == float("inf")
 
     for invalid in (None, "", "   ", "abc", "-3", "nan", "inf", "-inf"):
         assert parse_retry_after(invalid, now_utc=lambda: now_utc) is None
@@ -454,7 +460,7 @@ def test_07_08_09_parse_retry_after_variants():
     ("headers", "expected_cooldown"),
     [
         ({"Retry-After": "11"}, 11.0),
-        ({"Retry-After": "1e9"}, 60.0),
+        ({"Retry-After": "1e9"}, 1e9),
         ({"Retry-After": "invalid-value"}, 15.0),
         ({}, 15.0),
     ],
@@ -473,7 +479,6 @@ async def test_07_08_09_limiter_cooldown_for_valid_invalid_and_missing_headers(
     limiter = InMemoryHenrikRateLimiter(
         rate_per_minute=24,
         default_retry_after=15.0,
-        max_cooldown_seconds=60.0,
         clock=clock.now,
         sleeper=clock.sleep,
     )
@@ -1058,8 +1063,12 @@ async def test_candidate_shared_retry_after_allows_next_attempt_only_at_expiry()
 
     limiter = InMemoryHenrikRateLimiter(clock=clock.now, sleeper=clock.sleep)
     provider = HenrikProvider(
-        _henrik_config(), limiter=limiter, metrics=limiter.metrics,
-        clock=clock.now, sleeper=clock.sleep, transport=httpx.MockTransport(handler),
+        _henrik_config(),
+        limiter=limiter,
+        metrics=limiter.metrics,
+        clock=clock.now,
+        sleeper=clock.sleep,
+        transport=httpx.MockTransport(handler),
     )
     try:
         with pytest.raises(HenrikRateLimitError) as first:
@@ -1120,7 +1129,9 @@ async def test_candidate_total_deadline_cancels_stalled_stage(stage):
         limiter.acquire = stall
     client = HenrikHTTPClient(
         _henrik_config(total_timeout_seconds=0.1, backoff_factor=0.001),
-        limiter=limiter, metrics=limiter.metrics, transport=httpx.MockTransport(respond),
+        limiter=limiter,
+        metrics=limiter.metrics,
+        transport=httpx.MockTransport(respond),
         sleeper=stall,
     )
     try:
@@ -1154,7 +1165,9 @@ async def test_candidate_all_account_subscribers_cancel_underlying_request():
 
     provider = HenrikProvider(_henrik_config(), transport=httpx.MockTransport(handler))
     try:
-        callers = [asyncio.create_task(provider.get_account("Alpha", "EU1")) for _ in range(2)]
+        callers = [
+            asyncio.create_task(provider.get_account("Alpha", "EU1")) for _ in range(2)
+        ]
         await started.wait()
         for caller in callers:
             caller.cancel()

@@ -66,11 +66,11 @@ Registro basado en `VAC_T02_HENRIK_PROVIDER_CONFIRMATION.md`:
 - **Parseo de `Retry-After` (`parse_retry_after`):**
   - Soporta segundos (`float` finito `>= 0`) y fecha HTTP RFC 7231 (`parsedate_to_datetime` normalizada a UTC).
   - Valores inválidos (`NaN`, `inf`, negativos, fechas pasadas o texto no interpretable) y cabeceras ausentes activan el respaldo conservador `DEFAULT_RETRY_AFTER_SECONDS = 15.0 s`.
-  - Valores extremos (p. ej. `1e9`) quedan acotados al rango `[1.0, 60.0]` s (`[MIN_COOLDOWN_SECONDS, MAX_COOLDOWN_SECONDS]`).
+  - El candidato conserva el intervalo válido completo, incluidos 120 s y fechas HTTP futuras. Una demora entera fuera de la precisión del reloj cierra la salida hasta una revisión operativa. El presupuesto de una operación limita la espera del cliente.
 - **Enfriamiento compartido:** un `429` activa `_cooldown_until` en el coordinador compartido de proceso; cualquier petición posterior (de cualquier usuario o instancia `HenrikProvider` del proceso) falla rápido localmente con `HenrikRateLimitError(status_code=429, retry_after=...)` sin tocar la red hasta expirar el periodo.
 - **Cabeceras `X-RateLimit-*` (`HENRIK-003`):**
   - Se parsean únicamente enteros no negativos (`X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`) para métricas sanitizadas agregadas (`last_ratelimit_*`).
-  - **No** se inventan unidades ni semántica de `X-RateLimit-Reset`, **no** se aumenta automáticamente la cuota local ni se incrementa el bucket por cabeceras altas, y la ausencia de cabeceras mantiene intacto el límite local conservador. Si `X-RateLimit-Remaining == 0`, se vacía preventivamente la ráfaga local (`_tokens = 0.0`).
+  - **No** se inventan unidades ni semántica de `X-RateLimit-Reset`, **no** se aumenta automáticamente la cuota local ni se incrementa el bucket por cabeceras altas, y la ausencia de cabeceras mantiene intacto el límite local conservador. Si `X-RateLimit-Remaining == 0`, se suspende la salida durante el `Retry-After` válido o, en su ausencia, una ventana local completa de 60 s.
 - **Distinción `429` vs `503` y propagación FastAPI / Angular:**
   - `PlayerService._verified_account_region()` y `_raise_failure()` distinguen `RateLimitError` (`PlayerServiceRateLimitError` -> HTTP `429` con cabecera `Retry-After` y JSON `{"detail", "retry_after"}`) de timeouts/caídas upstream (`PlayerServiceUnavailableError` -> HTTP `503`).
   - `get_complete_player_profile()`, `get_player_overview()`, `get_player_progression()` y `sync_player_coaching()` propagan `PlayerServiceRateLimitError` en lugar de degradar el agotamiento de cuota en informes o historiales vacíos.

@@ -120,7 +120,6 @@ class HenrikHTTPClient(BaseHTTPClient):
         auth_type: str | None = None,
         **kwargs: Any,
     ) -> httpx.Response:
-        client = await self.get_client()
         normalized_endpoint = self._normalize_endpoint(endpoint)
         operation = classify_operation(endpoint)
 
@@ -130,8 +129,35 @@ class HenrikHTTPClient(BaseHTTPClient):
         elif auth_type == "bearer" and self.config.api_key:
             request_headers["Authorization"] = f"Bearer {self.config.api_key}"
 
-        deadline = self._clock() + self.config.total_timeout_seconds
+        budget = self.config.total_timeout_seconds
+        deadline = self._clock() + budget
+        try:
+            async with asyncio.timeout(budget):
+                return await self._request_with_deadline(
+                    method,
+                    normalized_endpoint,
+                    operation,
+                    deadline,
+                    params=params,
+                    json=json,
+                    headers=request_headers,
+                    **kwargs,
+                )
+        except TimeoutError as exc:
+            self.metrics.timeouts += 1
+            raise ProviderTimeoutError(
+                "HenrikDev total operation timeout exceeded"
+            ) from exc
 
+    async def _request_with_deadline(
+        self,
+        method: str,
+        normalized_endpoint: str,
+        operation: str,
+        deadline: float,
+        **request_options: Any,
+    ) -> httpx.Response:
+        client = await self.get_client()
         for attempt in range(self.config.retries + 1):
             remaining = deadline - self._clock()
             if remaining <= 0:
@@ -183,11 +209,8 @@ class HenrikHTTPClient(BaseHTTPClient):
                         response = await client.request(
                             method=method,
                             url=normalized_endpoint,
-                            params=params,
-                            json=json,
-                            headers=request_headers,
                             timeout=min(self.config.timeout, remaining_after_limit),
-                            **kwargs,
+                            **request_options,
                         )
                 finally:
                     self.metrics.active_concurrency -= 1

@@ -1,6 +1,7 @@
 import copy
 import hashlib
 import json
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -63,9 +64,6 @@ def sanitize_match_detail(
     """
     if not isinstance(detail, dict):
         return detail
-    players = detail.get("players")
-    if not isinstance(players, list) or not players:
-        return detail
 
     effective_match_id = match_id
     if not effective_match_id:
@@ -82,106 +80,75 @@ def sanitize_match_detail(
         if g and t
     }
 
-    needs_sanitization = False
-    for p in players:
-        if not isinstance(p, dict):
-            continue
-        gname = str(p.get("gameName") or "").strip()
-        tag = str(p.get("tagLine") or "").strip()
-        puuid = str(p.get("puuid") or "").strip()
-        if not gname and not tag:
-            continue
-        if puuid.startswith("anon-") and tag == "ANON" and "partyId" not in p:
-            continue
-        if (puuid and puuid.lower() in norm_puuids) or (
-            gname and tag and (gname.lower(), tag.lower()) in norm_riot_ids
-        ):
-            continue
-        needs_sanitization = True
-        break
-
-    if not needs_sanitization:
-        return detail
-
     sanitized = copy.deepcopy(detail)
-    puuid_map: dict[str, str] = {}
+    aliases: dict[str, str] = {}
 
-    for p in sanitized.get("players", []):
-        if not isinstance(p, dict):
-            continue
-        gname = str(p.get("gameName") or "").strip()
-        tag = str(p.get("tagLine") or "").strip()
-        puuid = str(p.get("puuid") or "").strip()
-        if not gname and not tag:
-            continue
-        if puuid.startswith("anon-") and tag == "ANON":
-            p.pop("partyId", None)
-            continue
-        if (puuid and puuid.lower() in norm_puuids) or (
-            gname and tag and (gname.lower(), tag.lower()) in norm_riot_ids
+    def player_ref(value: Any) -> Any:
+        if (
+            not isinstance(value, str)
+            or not value
+            or value.strip().lower() in norm_puuids
         ):
+            return value
+        if re.fullmatch(r"anon-[a-f0-9]{12}", value):
+            return value
+        if value not in aliases:
+            aliases[value] = "anon-" + _pseudonym_digest(value, effective_match_id)
+        return aliases[value]
+
+    for player in sanitized.get("players") or []:
+        if not isinstance(player, dict):
             continue
-
-        seed = puuid or f"{gname}#{tag}"
-        digest = _pseudonym_digest(seed, effective_match_id)
-        anon_puuid = f"anon-{digest}"
+        name = str(player.get("gameName") or "").strip()
+        tag = str(player.get("tagLine") or "").strip()
+        puuid = str(player.get("puuid") or "").strip()
+        if (puuid and puuid.lower() in norm_puuids) or (
+            name.lower(),
+            tag.lower(),
+        ) in norm_riot_ids:
+            if puuid:
+                norm_puuids.add(puuid.lower())
+            continue
+        player.pop("partyId", None)
+        if not (puuid or name or tag):
+            continue
         if puuid:
-            puuid_map[puuid] = anon_puuid
-            p["puuid"] = anon_puuid
-        p["gameName"] = f"Player-{digest[:6]}"
-        p["tagLine"] = "ANON"
-        p.pop("partyId", None)
-
-    if puuid_map:
-        for r in sanitized.get("roundResults", []):
-            if not isinstance(r, dict):
+            alias = player_ref(puuid)
+            player["puuid"] = alias
+            digest = alias.removeprefix("anon-")
+        else:
+            if tag == "ANON" and re.fullmatch(r"Player-[a-f0-9]{6}", name):
                 continue
-            for key in ("bombPlanter", "bombDefuser"):
-                val = r.get(key)
-                if isinstance(val, str) and val in puuid_map:
-                    r[key] = puuid_map[val]
-            for loc_key in ("plantPlayerLocations", "defusePlayerLocations"):
-                for loc in r.get(loc_key) or []:
-                    if isinstance(loc, dict):
-                        lp = loc.get("puuid")
-                        if isinstance(lp, str) and lp in puuid_map:
-                            loc["puuid"] = puuid_map[lp]
-            for ps in r.get("playerStats") or []:
-                if not isinstance(ps, dict):
-                    continue
-                ps_puuid = ps.get("puuid")
-                if isinstance(ps_puuid, str) and ps_puuid in puuid_map:
-                    ps["puuid"] = puuid_map[ps_puuid]
-                for k in ps.get("kills") or []:
-                    if not isinstance(k, dict):
-                        continue
-                    for k_field in ("killer", "victim"):
-                        kv = k.get(k_field)
-                        if isinstance(kv, str) and kv in puuid_map:
-                            k[k_field] = puuid_map[kv]
-                    assistants = k.get("assistants")
-                    if isinstance(assistants, list):
-                        k["assistants"] = [
-                            puuid_map.get(a, a) if isinstance(a, str) else a
-                            for a in assistants
-                        ]
-                    for loc in k.get("playerLocations") or []:
-                        if isinstance(loc, dict):
-                            lp = loc.get("puuid")
-                            if isinstance(lp, str) and lp in puuid_map:
-                                loc["puuid"] = puuid_map[lp]
-                for dmg in ps.get("damage") or []:
-                    if isinstance(dmg, dict):
-                        rec = dmg.get("receiver")
-                        if isinstance(rec, str) and rec in puuid_map:
-                            dmg["receiver"] = puuid_map[rec]
+            digest = _pseudonym_digest(f"{name}#{tag}", effective_match_id)
+        player["gameName"] = f"Player-{digest[:6]}"
+        player["tagLine"] = "ANON"
 
-        for coach in sanitized.get("coaches") or []:
-            if isinstance(coach, dict):
-                cp = coach.get("puuid")
-                if isinstance(cp, str) and cp in puuid_map:
-                    coach["puuid"] = puuid_map[cp]
+    # Riot round events may reference participants absent from the roster.
+    # Restrict replacement to identity fields so counts, equipment and teams survive.
+    reference_fields = {
+        "puuid",
+        "bombPlanter",
+        "bombDefuser",
+        "killer",
+        "victim",
+        "receiver",
+    }
 
+    def minimize_references(node: Any) -> None:
+        if isinstance(node, list):
+            for entry in node:
+                minimize_references(entry)
+        elif isinstance(node, dict):
+            for key, value in node.items():
+                if key in reference_fields:
+                    node[key] = player_ref(value)
+                elif key == "assistants" and isinstance(value, list):
+                    node[key] = [player_ref(entry) for entry in value]
+                else:
+                    minimize_references(value)
+
+    minimize_references(sanitized.get("roundResults"))
+    minimize_references(sanitized.get("coaches"))
     return sanitized
 
 

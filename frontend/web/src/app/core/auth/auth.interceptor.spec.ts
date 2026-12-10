@@ -16,14 +16,11 @@ import { TokenService } from './token.service';
 describe('Auth & Error Interceptors', () => {
   let http: HttpClient;
   let httpMock: HttpTestingController;
-  let tokenServiceSpy: jasmine.SpyObj<TokenService>;
+  let tokens: TokenService;
   let routerSpy: jasmine.SpyObj<Router>;
 
   beforeEach(() => {
-    tokenServiceSpy = jasmine.createSpyObj('TokenService', [
-      'getToken',
-      'clearToken',
-    ]);
+    sessionStorage.clear();
     routerSpy = jasmine.createSpyObj('Router', ['navigate'], {
       url: '/partidas',
     });
@@ -34,21 +31,22 @@ describe('Auth & Error Interceptors', () => {
           withInterceptors([authInterceptor, errorInterceptor])
         ),
         provideHttpClientTesting(),
-        { provide: TokenService, useValue: tokenServiceSpy },
         { provide: Router, useValue: routerSpy },
       ],
     });
 
+    tokens = TestBed.inject(TokenService);
     http = TestBed.inject(HttpClient);
     httpMock = TestBed.inject(HttpTestingController);
   });
 
   afterEach(() => {
     httpMock.verify();
+    sessionStorage.clear();
   });
 
   it('should attach Bearer token to request headers when token is present', () => {
-    tokenServiceSpy.getToken.and.returnValue('mock-token-xyz');
+    tokens.setToken('mock-token-xyz');
 
     http.get('/api/test').subscribe();
 
@@ -58,7 +56,7 @@ describe('Auth & Error Interceptors', () => {
   });
 
   it('should not attach Authorization header when token is null', () => {
-    tokenServiceSpy.getToken.and.returnValue(null);
+    tokens.clearToken();
 
     http.get('/api/test').subscribe();
 
@@ -67,31 +65,41 @@ describe('Auth & Error Interceptors', () => {
     req.flush({});
   });
 
-
   it('discards the previous player response after logout', () => {
-    tokenServiceSpy.getToken.and.returnValue('session-a');
+    tokens.setToken('session-a');
     const display = jasmine.createSpy('display');
     http.get('/api/me').subscribe(display);
     const pending = httpMock.expectOne('/api/me');
-    tokenServiceSpy.getToken.and.returnValue(null);
+    tokens.clearToken();
+    pending.flush({ id: 'previous-user' });
+    expect(display).not.toHaveBeenCalled();
+  });
+
+  it('discards an old response even if a new login issued the same token', () => {
+    tokens.setToken('same-token');
+    const display = jasmine.createSpy('display');
+    http.get('/api/me').subscribe(display);
+    const pending = httpMock.expectOne('/api/me');
+    tokens.clearToken();
+    tokens.setToken('same-token');
     pending.flush({ id: 'previous-user' });
     expect(display).not.toHaveBeenCalled();
   });
 
   it('keeps the new session when an earlier request finishes with 401', () => {
-    tokenServiceSpy.getToken.and.returnValue('session-a');
+    tokens.setToken('session-a');
     const showError = jasmine.createSpy('showError');
     http.get('/api/me').subscribe({ error: showError });
     const pending = httpMock.expectOne('/api/me');
-    tokenServiceSpy.getToken.and.returnValue('session-b');
+    tokens.setToken('session-b');
     pending.flush({}, { status: 401, statusText: 'Unauthorized' });
-    expect(tokenServiceSpy.clearToken).not.toHaveBeenCalled();
+    expect(tokens.getToken()).toBe('session-b');
     expect(routerSpy.navigate).not.toHaveBeenCalled();
     expect(showError).not.toHaveBeenCalled();
   });
 
   it('should clear token and redirect to /cuenta on 401 Unauthorized', () => {
-    tokenServiceSpy.getToken.and.returnValue('mock-expired-token');
+    tokens.setToken('mock-expired-token');
 
     http.get('/api/protected').subscribe({
       next: () => fail('Should have failed with 401'),
@@ -103,7 +111,7 @@ describe('Auth & Error Interceptors', () => {
     const req = httpMock.expectOne('/api/protected');
     req.flush({ detail: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
 
-    expect(tokenServiceSpy.clearToken).toHaveBeenCalled();
+    expect(tokens.getToken()).toBeNull();
     expect(routerSpy.navigate).toHaveBeenCalledWith(['/cuenta'], {
       queryParams: { returnUrl: '/partidas' },
     });

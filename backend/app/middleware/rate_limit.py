@@ -1,6 +1,8 @@
 import asyncio
 import logging
+import math
 import time
+from collections import OrderedDict
 from collections.abc import Awaitable, Callable
 from ipaddress import ip_address
 
@@ -23,7 +25,7 @@ class TokenBucketRateLimiter:
         self.rate_per_second = rate_per_minute / 60.0
         self.capacity = float(burst or rate_per_minute)
         self.max_buckets = max_buckets
-        self._buckets: dict[str, tuple[float, float]] = {}  # key -> (tokens, last_time)
+        self._buckets: OrderedDict[str, tuple[float, float]] = OrderedDict()
         self._lock = asyncio.Lock()
 
     async def acquire(self, key: str) -> tuple[bool, int]:
@@ -31,16 +33,17 @@ class TokenBucketRateLimiter:
         now = time.monotonic()
         async with self._lock:
             if len(self._buckets) >= self.max_buckets and key not in self._buckets:
-                expired = [
-                    k for k, (_, last) in self._buckets.items() if now - last > 300
-                ]
-                for k in expired:
-                    del self._buckets[k]
-                if len(self._buckets) >= self.max_buckets:
-                    oldest = min(self._buckets.items(), key=lambda item: item[1][1])[0]
-                    del self._buckets[oldest]
+                oldest, (balance, last) = next(iter(self._buckets.items()))
+                refill_in = (self.capacity - balance) / self.rate_per_second - (
+                    now - last
+                )
+                if refill_in > 0:
+                    return False, math.ceil(refill_in)
+                del self._buckets[oldest]
 
             tokens, last_time = self._buckets.get(key, (self.capacity, now))
+            if key in self._buckets:
+                self._buckets.move_to_end(key)
             # Replenish tokens based on elapsed time
             elapsed = now - last_time
             tokens = min(self.capacity, tokens + (elapsed * self.rate_per_second))

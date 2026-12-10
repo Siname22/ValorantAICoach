@@ -684,7 +684,7 @@ export class AccountComponent implements OnInit {
         password: this.password
       }).subscribe({
         next: (token: TokenResponse) => {
-          this.loading.set(false);
+          this.resetAccountViewState();
           this.activePlayer.clear();
           this.tokenService.setToken(token.access_token);
           this.loadUserData();
@@ -803,6 +803,9 @@ export class AccountComponent implements OnInit {
   }
 
   private resetAccountViewState(): void {
+    this.loading.set(false);
+    this.actionLoading.set(false);
+    this.linkIsPrimary = true;
     this.user.set(null);
     this.linkedAccounts.set([]);
     this.email = '';

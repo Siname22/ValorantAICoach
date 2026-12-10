@@ -15,13 +15,20 @@ from backend.app.core.config import Settings, get_settings
 from backend.app.core.security import create_access_token
 from backend.app.dependencies.auth_deps import get_current_user
 from backend.app.dependencies.provider_deps import get_player_service
-from backend.app.middleware.rate_limit import RateLimitMiddleware
+from backend.app.middleware.rate_limit import (
+    RateLimitMiddleware,
+    TokenBucketRateLimiter,
+)
 from backend.app.middleware.security import ContentLengthLimitMiddleware
 from backend.app.schemas.vision_schemas import (
     ScoreboardAnalysisResponse,
     ScoreboardPlayerRow,
 )
-from backend.app.services.chat_service import ChatService, get_chat_service
+from backend.app.services.chat_service import (
+    ChatService,
+    GeminiChatGateway,
+    get_chat_service,
+)
 from backend.app.services.player_service import (
     PlayerMatch,
     PlayerProfile,
@@ -35,7 +42,11 @@ from backend.app.services.vision_service import (
     decode_and_validate_image,
 )
 from backend.app.storage.models import LinkedAccountRecord, MatchRecord
-from backend.app.storage.repository import SQLPlayerStore, request_key
+from backend.app.storage.repository import (
+    SQLPlayerStore,
+    request_key,
+    sanitize_match_detail,
+)
 from backend.main import app
 from backend.providers.base.client import BaseHTTPClient
 from backend.providers.base.config import ProviderConfig
@@ -273,7 +284,7 @@ def test_sec002_auth_bounds_reject_oversized_password_and_invalid_region(sqlite_
 # ---------------------------------------------------------------------------
 
 
-def test_sec004_chat_context_omits_riot_id_pii():
+def test_sec004_chat_context_omits_riot_id_pii(monkeypatch):
     player = AsyncMock()
     player.has_active_link.return_value = True
     player.get_complete_player_profile.return_value = SimpleNamespace(
@@ -297,8 +308,11 @@ def test_sec004_chat_context_omits_riot_id_pii():
             provider="henrik",
         )
     ]
-    gateway = AsyncMock()
-    gateway.generate.return_value = "Consejo sin PII"
+    sdk = MagicMock()
+    monkeypatch.setattr("google.genai.Client", lambda **kwargs: sdk)
+    chat = sdk.chats.create.return_value
+    chat.send_message.return_value.text = "Consejo sin PII"
+    gateway = GeminiChatGateway("synthetic-offline-key")
     app.dependency_overrides[get_player_service] = lambda: player
     app.dependency_overrides[get_current_user] = lambda: {"id": "user-a"}
     app.dependency_overrides[get_chat_service] = lambda: ChatService(
@@ -318,7 +332,11 @@ def test_sec004_chat_context_omits_riot_id_pii():
                 },
             )
             assert res.status_code == 200
-            sent_prompt = gateway.generate.await_args.kwargs["system_prompt"]
+            kwargs = sdk.chats.create.call_args.kwargs
+            sent_prompt = kwargs["config"].system_instruction
+            assert kwargs["history"] == []
+            chat.send_message.assert_called_once_with("¿Qué debo corregir?")
+            sdk.close.assert_called_once_with()
             assert "PrivatePlayer" not in sent_prompt
             assert "9999" not in sent_prompt
             assert "secret-puuid-123" not in sent_prompt
@@ -980,3 +998,53 @@ def test_sec001_to_sec005_two_user_end_to_end_isolation_unlink_and_delete(sqlite
                 )
                 is None
             )
+
+
+def test_minimization_keeps_match_relationships_with_partial_rosters():
+    detail = {
+        "matchInfo": {"matchId": "synthetic-match"},
+        "players": [
+            {"puuid": "subject", "gameName": "Alpha", "tagLine": "EU"},
+            {"puuid": "teammate", "teamId": "Blue"},
+        ],
+        "coaches": [{"puuid": "coach", "teamId": "Blue"}],
+        "roundResults": [
+            {
+                "playerStats": [
+                    {
+                        "puuid": "subject",
+                        "damage": [{"receiver": "teammate", "damage": 42}],
+                    },
+                    {"puuid": "another-participant", "score": 200},
+                ]
+            }
+        ],
+    }
+    safe = sanitize_match_detail(detail, consented_riot_ids={("Alpha", "EU")})
+    mate = safe["players"][1]["puuid"]
+    assert mate.startswith("anon-")
+    assert safe["coaches"][0]["puuid"].startswith("anon-")
+    stats = safe["roundResults"][0]["playerStats"]
+    assert stats[0] == {
+        "puuid": "subject",
+        "damage": [{"receiver": mate, "damage": 42}],
+    }
+    assert stats[1]["puuid"].startswith("anon-") and stats[1]["score"] == 200
+    assert safe == sanitize_match_detail(safe, consented_riot_ids={("Alpha", "EU")})
+    assert detail["players"][1]["puuid"] == "teammate"
+    partial = {key: value for key, value in detail.items() if key != "players"}
+    result = sanitize_match_detail(partial, consented_puuids={"subject"})
+    assert result["roundResults"] == safe["roundResults"]
+
+
+@pytest.mark.asyncio
+async def test_ingress_capacity_retains_unreplenished_budget(monkeypatch):
+    # Exercise the data structure directly at its admission boundary.
+    limiter = TokenBucketRateLimiter(rate_per_minute=60, burst=2, max_buckets=1)
+    now = 100.0
+    monkeypatch.setattr("backend.app.middleware.rate_limit.time.monotonic", lambda: now)
+    limiter._buckets["existing"] = (0.0, now)
+
+    allowed, retry = await limiter.acquire("new")
+    assert not allowed and retry > 0
+    assert limiter._buckets["existing"] == (0.0, now)

@@ -20,7 +20,6 @@ WINDOW_SECONDS = 60.0
 DEFAULT_MAX_WAIT_SECONDS = 3.0
 DEFAULT_RETRY_AFTER_SECONDS = 15.0
 MIN_COOLDOWN_SECONDS = 1.0
-MAX_COOLDOWN_SECONDS = 60.0
 DEFAULT_HEALTH_CACHE_TTL_SECONDS = 60.0
 
 
@@ -107,7 +106,6 @@ def classify_operation(endpoint: str) -> str:
 def parse_retry_after(
     raw: str | None,
     *,
-    max_seconds: float = MAX_COOLDOWN_SECONDS,
     now_utc: Callable[[], datetime] | None = None,
 ) -> float | None:
     """Parse HTTP Retry-After (delta-seconds or RFC 7231 HTTP-date) safely."""
@@ -121,17 +119,23 @@ def parse_retry_after(
     except ValueError:
         try:
             target = parsedate_to_datetime(text)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return None
         if target.tzinfo is None:
             target = target.replace(tzinfo=UTC)
         current_utc = datetime.now(UTC) if now_utc is None else now_utc()
         if current_utc.tzinfo is None:
             current_utc = current_utc.replace(tzinfo=UTC)
-        seconds = (target.astimezone(UTC) - current_utc.astimezone(UTC)).total_seconds()
+        try:
+            seconds = (target - current_utc).total_seconds()
+        except (OverflowError, ValueError):
+            return None
+    # An unrepresentably long delta must not reopen the gate on the short fallback.
+    if text.isascii() and text.isdecimal() and seconds >= 2**53:
+        return math.inf
     if not math.isfinite(seconds) or seconds < 0:
         return None
-    return min(seconds, max_seconds)
+    return seconds
 
 
 def parse_non_negative_int(raw: str | None) -> int | None:
@@ -139,7 +143,7 @@ def parse_non_negative_int(raw: str | None) -> int | None:
     if raw is None:
         return None
     text = raw.strip()
-    if not text or not text.isdigit():
+    if not text.isascii() or not text.isdecimal() or len(text) > 19:
         return None
     return int(text)
 
@@ -160,7 +164,6 @@ class InMemoryHenrikRateLimiter:
         max_wait_seconds: float = DEFAULT_MAX_WAIT_SECONDS,
         default_retry_after: float = DEFAULT_RETRY_AFTER_SECONDS,
         min_cooldown_seconds: float = MIN_COOLDOWN_SECONDS,
-        max_cooldown_seconds: float = MAX_COOLDOWN_SECONDS,
         metrics: HenrikMetrics | None = None,
         clock: Callable[[], float] | None = None,
         sleeper: Callable[[float], Awaitable[None]] | None = None,
@@ -179,7 +182,6 @@ class InMemoryHenrikRateLimiter:
         self.max_wait_seconds = max(0.0, max_wait_seconds)
         self.default_retry_after = default_retry_after
         self.min_cooldown_seconds = min_cooldown_seconds
-        self.max_cooldown_seconds = max_cooldown_seconds
         self.metrics = metrics or HenrikMetrics()
         self._clock: Callable[[], float] = time.monotonic if clock is None else clock
         self._sleeper: Callable[[float], Awaitable[None]] = (
@@ -266,39 +268,32 @@ class InMemoryHenrikRateLimiter:
             self.metrics.last_ratelimit_limit = limit_val
         if remaining_val is not None:
             self.metrics.last_ratelimit_remaining = remaining_val
-            # Never raise local quota or tokens above configured bounds from headers.
-            if remaining_val == 0:
-                self._tokens = 0.0
         if reset_raw is not None:
             self.metrics.last_ratelimit_reset_raw = reset_raw
 
-        if status_code != 429:
+        if status_code != 429 and remaining_val != 0:
             return None
 
-        self.metrics.responses_429 += 1
-        parsed_retry_after = parse_retry_after(
-            ci.get("retry-after"),
-            max_seconds=self.max_cooldown_seconds,
-            now_utc=self._now_utc,
-        )
-        cooldown = (
-            parsed_retry_after
-            if parsed_retry_after is not None
-            else self.default_retry_after
-        )
-        cooldown = min(
-            max(self.min_cooldown_seconds, cooldown), self.max_cooldown_seconds
-        )
+        if status_code == 429:
+            self.metrics.responses_429 += 1
+        delay = parse_retry_after(ci.get("retry-after"), now_utc=self._now_utc)
+        if delay is None:
+            # Reset has no verified unit. With zero quota, hold a full local window.
+            delay = WINDOW_SECONDS if remaining_val == 0 else self.default_retry_after
+        new_until = now + max(self.min_cooldown_seconds, delay)
         self._tokens = 0.0
-        new_until = now + cooldown
+        self._last_refill = now
         if new_until > self._cooldown_until:
             self._cooldown_until = new_until
             self.metrics.cooldown_activations += 1
-        return cooldown
+        return self._cooldown_until - now
 
     def snapshot_metrics(self) -> dict[str, Any]:
         snap = self.metrics.snapshot()
-        snap["cooldown_remaining_seconds"] = round(self.current_cooldown_remaining(), 3)
+        remaining = self.current_cooldown_remaining()
+        snap["cooldown_remaining_seconds"] = (
+            round(remaining, 3) if math.isfinite(remaining) else None
+        )
         return snap
 
 
@@ -321,11 +316,14 @@ def get_shared_henrik_coordinator(config: HenrikConfig) -> HenrikSharedCoordinat
     """Return the process-shared HenrikDev limiter/semaphore for this configuration."""
     global _shared_coordinator
     with _coordinator_lock:
-        if (
-            _shared_coordinator is None
-            or _shared_coordinator.rate_limit_per_minute != config.rate_limit_per_minute
+        if _shared_coordinator is not None and (
+            _shared_coordinator.rate_limit_per_minute != config.rate_limit_per_minute
             or _shared_coordinator.max_concurrency != config.max_concurrency
         ):
+            raise ValueError(
+                "Henrik quota and concurrency must agree within one process"
+            )
+        if _shared_coordinator is None:
             metrics = HenrikMetrics()
             limiter = InMemoryHenrikRateLimiter(
                 rate_per_minute=config.rate_limit_per_minute,
