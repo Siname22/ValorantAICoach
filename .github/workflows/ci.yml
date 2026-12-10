@@ -53,7 +53,7 @@ jobs:
           POSTGRES_PASSWORD: synthetic-ci-only
           POSTGRES_DB: coach_storage_test_control
         ports:
-          - 5432/tcp
+          - 127.0.0.1:55455:5432
         options: >-
           --health-cmd "pg_isready -U coach_test -d coach_storage_test_control"
           --health-interval 5s
@@ -83,6 +83,37 @@ jobs:
         env:
           TEST_POSTGRES_URL: postgresql+psycopg://coach_test:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/coach_storage_test_control
         run: uv run --no-sync pytest -q integration_tests/test_postgres_storage.py integration_tests/test_t06_postgres_security.py
+
+      - name: Run the seven original T05 cases on a fresh PostgreSQL 16 database
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+          T05_TEST_DATABASE_URL: postgresql+psycopg://coach_test:synthetic-ci-only@127.0.0.1:55455/t05_test
+          JWT_SECRET_KEY: candidate-test-only-synthetic-signing-key
+        run: |
+          docker exec "$PG_CONTAINER" createdb -U coach_test t05_test
+          export DATABASE_URL="$T05_TEST_DATABASE_URL"
+          uv run --no-sync alembic upgrade head
+          uv run --no-sync alembic upgrade head
+          uv run --no-sync pytest -v tests/test_t05_postgres_integrity.py --junitxml="$RUNNER_TEMP/t05.xml"
+          python - <<'PY'
+          import os
+          from xml.etree import ElementTree
+          suite = ElementTree.parse(os.environ["RUNNER_TEMP"] + "/t05.xml").find("testsuite")
+          assert suite is not None and suite.get("tests") == "7" and suite.get("skipped") == "0"
+          PY
+          counts() {
+            docker exec "$PG_CONTAINER" psql -XAt -U coach_test -d t05_test -v ON_ERROR_STOP=1 -c               'SELECT (SELECT count(*) FROM users), (SELECT count(*) FROM linked_player_accounts),
+                      (SELECT count(*) FROM coaching_reports), (SELECT count(*) FROM player_match_history);'
+          }
+          before="$(counts)"
+          docker restart "$PG_CONTAINER"
+          for attempt in {1..30}; do
+            if docker exec "$PG_CONTAINER" pg_isready -U coach_test -d t05_test; then break; fi
+            sleep 1
+          done
+          after="$(counts)"
+          test "$before" = "$after"
+          echo "T05 persisted before/after restart: $before / $after"
 
   backend-image:
     name: Backend container
@@ -132,7 +163,7 @@ jobs:
           done
           test "$health" = healthy
           curl --fail --retry 20 --retry-delay 1 --retry-all-errors --connect-timeout 2 --max-time 5 http://127.0.0.1:8080/health
-          curl --fail --retry 20 --retry-delay 1 --retry-all-errors -s http://127.0.0.1:8080/ | grep -q 'Mejora tu próxima partida'
+          curl --fail --retry 20 --retry-delay 1 --retry-all-errors -s http://127.0.0.1:8080/ | grep -q 'Mejora tu prÃ³xima partida'
           curl --fail -sSI http://127.0.0.1:8080/ | grep -iq '^Cache-Control: no-cache'
           curl --fail -sSI http://127.0.0.1:8080/coach | grep -iq '^Cache-Control: no-cache'
 
