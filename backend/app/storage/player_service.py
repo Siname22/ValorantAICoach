@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from backend.app.schemas.timeline_schemas import PlayerTimelineAnalyticsResponse
 from backend.app.services.player_service import (
     PlayerMatch,
+    PlayerNotFoundError,
     PlayerProfile,
     PlayerRank,
     PlayerService,
@@ -180,6 +181,18 @@ class PersistentPlayerService(PlayerService):
             "match_detail", {"match_id": match_id}, TypeAdapter(MatchDetail), fetch
         )
 
+    async def can_access_match(self, user_id: str, match_id: str) -> bool:
+        return await self._storage_call(
+            self.store.user_has_match_history, user_id, match_id
+        )
+
+    async def has_active_link(
+        self, user_id: str, game_name: str, tag_line: str, region: str | None
+    ) -> bool:
+        return await self._storage_call(
+            self.store.has_active_link, user_id, game_name, tag_line, region
+        )
+
     async def generate_coaching_report(
         self,
         game_name: str,
@@ -189,6 +202,8 @@ class PersistentPlayerService(PlayerService):
         limit: int = 5,
         user_id: str | None = None,
     ) -> dict[str, Any]:
+        if not user_id:
+            raise ValueError("Persistent coaching reports require an owner user ID")
         report = await super().generate_coaching_report(
             game_name, tag_line, region=region, limit=limit
         )
@@ -376,6 +391,9 @@ class PersistentPlayerService(PlayerService):
             self.store.delete_linked_account, account_id, user_id
         )
 
+    async def delete_user(self, user_id: str) -> bool:
+        return await self._storage_call(self.store.delete_user, user_id)
+
     async def sync_player_coaching(
         self,
         game_name: str,
@@ -384,6 +402,10 @@ class PersistentPlayerService(PlayerService):
         region: str | None = None,
         user_id: str | None = None,
     ) -> dict[str, Any]:
+        if user_id is not None and not await self._storage_call(
+            self.store.has_active_link, user_id, game_name, tag_line, region
+        ):
+            raise PlayerNotFoundError("Linked player account not found.")
         result = await super().sync_player_coaching(
             game_name, tag_line, region=region, user_id=user_id
         )

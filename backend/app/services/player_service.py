@@ -606,6 +606,19 @@ class PlayerService:
     async def delete_linked_account(self, account_id: str, user_id: str) -> bool:
         return False
 
+    async def delete_user(self, user_id: str) -> bool:
+        raise PlayerServiceUnavailableError(
+            "Account deletion requires persistent storage."
+        )
+
+    async def can_access_match(self, user_id: str, match_id: str) -> bool:
+        return False
+
+    async def has_active_link(
+        self, user_id: str, game_name: str, tag_line: str, region: str | None
+    ) -> bool:
+        return False
+
     async def get_player_progression(
         self,
         game_name: str,
@@ -613,11 +626,14 @@ class PlayerService:
         *,
         region: str | None = None,
         user_id: str | None = None,
+        include_recent_matches: bool = True,
     ) -> dict[str, Any]:
+        matches: list[Any] = []
         try:
-            matches = await self.get_recent_matches(
-                game_name, tag_line, region=region, limit=20
-            )
+            if include_recent_matches:
+                matches = await self.get_recent_matches(
+                    game_name, tag_line, region=region, limit=20
+                )
         except PlayerServiceError:
             if region:
                 raise

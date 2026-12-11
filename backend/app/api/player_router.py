@@ -38,6 +38,17 @@ ERROR_RESPONSES = {
 }
 
 
+async def _require_active_link(
+    service: PlayerService,
+    user_id: str,
+    game_name: str,
+    tag_line: str,
+    region: str | None,
+) -> None:
+    if not await service.has_active_link(user_id, game_name, tag_line, region):
+        raise HTTPException(status_code=404, detail="Linked player account not found.")
+
+
 @router.get(
     "/{game_name}/{tag_line}",
     response_model=PlayerProfileResponse,
@@ -83,9 +94,11 @@ async def get_player_matches(
     game_name: GameName,
     tag_line: TagLine,
     service: Service,
+    user: CurrentUser,
     region: RegionQuery = None,
     limit: Annotated[int, Query(ge=1, le=20)] = 10,
 ) -> PlayerMatchesResponse:
+    await _require_active_link(service, user["id"], game_name, tag_line, region)
     matches = await service.get_recent_matches(
         game_name, tag_line, region=region, limit=limit
     )
@@ -101,8 +114,12 @@ async def get_player_matches(
     responses=ERROR_RESPONSES,
 )
 async def get_player_stats(
-    game_name: GameName, tag_line: TagLine, service: Service
+    game_name: GameName,
+    tag_line: TagLine,
+    service: Service,
+    user: CurrentUser,
 ) -> PlayerStatsOverview:
+    await _require_active_link(service, user["id"], game_name, tag_line, None)
     return await service.get_stats_overview(game_name, tag_line)
 
 
@@ -115,9 +132,11 @@ async def get_player_overview(
     game_name: GameName,
     tag_line: TagLine,
     service: Service,
+    user: CurrentUser,
     region: RegionQuery = None,
     limit: Annotated[int, Query(ge=1, le=20)] = 10,
 ) -> CompletePlayerProfile:
+    await _require_active_link(service, user["id"], game_name, tag_line, region)
     return await service.get_player_overview(
         game_name, tag_line, region=region, limit=limit
     )
@@ -141,6 +160,7 @@ async def generate_coaching_report(
     region: RegionQuery = None,
     limit: Annotated[int, Query(ge=1, le=5)] = 5,
 ) -> CoachingReportResponse:
+    await _require_active_link(service, _user["id"], game_name, tag_line, region)
     report = await service.generate_coaching_report(
         game_name, tag_line, region=region, limit=limit, user_id=_user["id"]
     )
@@ -245,8 +265,14 @@ async def get_player_progression(
     _user: CurrentUser,
     region: RegionQuery = None,
 ) -> PlayerProgressionResponse:
+    # Owned reports remain readable after unlinking; fresh match data does not.
+    linked = await service.has_active_link(_user["id"], game_name, tag_line, region)
     progression = await service.get_player_progression(
-        game_name, tag_line, region=region, user_id=_user["id"]
+        game_name,
+        tag_line,
+        region=region,
+        user_id=_user["id"],
+        include_recent_matches=linked,
     )
     return PlayerProgressionResponse(**progression)
 
@@ -268,6 +294,7 @@ async def sync_player(
     _user: CurrentUser,
     region: RegionQuery = None,
 ) -> PlayerSyncResponse:
+    await _require_active_link(service, _user["id"], game_name, tag_line, region)
     sync_result = await service.sync_player_coaching(
         game_name, tag_line, region=region, user_id=_user["id"]
     )
@@ -289,9 +316,11 @@ async def get_player_timeline_analytics(
     game_name: GameName,
     tag_line: TagLine,
     service: Service,
+    user: CurrentUser,
     region: RegionQuery = None,
     limit: Annotated[int, Query(ge=1, le=10)] = 5,
 ) -> PlayerTimelineAnalyticsResponse:
+    await _require_active_link(service, user["id"], game_name, tag_line, region)
     return await service.get_player_timeline_analytics(
         game_name, tag_line, region=region, limit=limit
     )

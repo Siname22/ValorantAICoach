@@ -28,6 +28,13 @@ async def chat(
     context = None
     if request.player is not None:
         selected = request.player
+        # Player context is personal match data: require the caller's active link.
+        if not await players.has_active_link(
+            _user["id"], selected.game_name, selected.tag_line, selected.region
+        ):
+            raise HTTPException(
+                status_code=404, detail="Linked player account not found."
+            )
         profile = await players.get_complete_player_profile(
             selected.game_name, selected.tag_line, region=selected.region
         )

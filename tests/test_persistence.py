@@ -2,6 +2,7 @@ import asyncio
 import threading
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
 import respx
@@ -19,6 +20,7 @@ from backend.app.storage.models import (
     PlayerRecord,
     PlayerSnapshot,
 )
+from backend.app.storage.player_service import PersistentPlayerService
 from backend.app.storage.repository import SQLPlayerStore, request_key
 from backend.main import app, lifespan
 from fastapi.testclient import TestClient
@@ -70,6 +72,18 @@ def test_real_migration_creates_storage_tables(storage_database):
 
 @pytest.fixture
 def storage_providers(monkeypatch):
+    # These tests cover provider/cache behavior, not account authorization.
+    app.dependency_overrides[get_current_user] = lambda: {"id": "storage-test-user"}
+    monkeypatch.setattr(
+        PersistentPlayerService,
+        "has_active_link",
+        AsyncMock(return_value=True),
+    )
+    monkeypatch.setattr(
+        PersistentPlayerService,
+        "can_access_match",
+        AsyncMock(return_value=True),
+    )
     for provider in ("RIOT", "HENRIK", "TRACKER"):
         monkeypatch.setenv(f"{provider}_API_KEY", "")
         monkeypatch.setenv(f"{provider}_ENABLED", "true")
@@ -104,7 +118,8 @@ def storage_providers(monkeypatch):
             },
         },
     )
-    return account
+    yield account
+    app.dependency_overrides.pop(get_current_user, None)
 
 
 @respx.mock
@@ -636,6 +651,7 @@ def test_persistent_service_readiness_probe_and_cache_prune(
 def test_invalidate_player_cache_endpoint_and_store(
     storage_database, storage_providers
 ):
+    app.dependency_overrides.pop(get_current_user, None)
     config, engine, url = storage_database
     command.upgrade(config, "head")
 
