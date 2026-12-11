@@ -1,6 +1,6 @@
 from typing import Annotated, Any, Literal
 
-from backend.app.dependencies.auth_deps import get_current_user
+from backend.app.dependencies.auth_deps import get_current_user, is_admin_user
 from backend.app.dependencies.provider_deps import get_player_service
 from backend.app.schemas.player_schemas import (
     CoachingReportResponse,
@@ -59,8 +59,10 @@ async def get_player_profile(
     game_name: GameName,
     tag_line: TagLine,
     service: Service,
+    user: CurrentUser,
     region: RegionQuery = None,
 ) -> PlayerProfileResponse:
+    await _require_active_link(service, user["id"], game_name, tag_line, region)
     profile = await service.get_complete_player_profile(
         game_name, tag_line, region=region
     )
@@ -78,8 +80,10 @@ async def get_player_rank(
     game_name: GameName,
     tag_line: TagLine,
     service: Service,
+    user: CurrentUser,
     region: RegionQuery = None,
 ) -> PlayerRankResponse:
+    await _require_active_link(service, user["id"], game_name, tag_line, region)
     rank = await service.get_rank(game_name, tag_line, region=region)
     return PlayerRankResponse(**rank.model_dump())
 
@@ -243,6 +247,8 @@ async def invalidate_player_cache(
     service: Service,
     _user: CurrentUser,
 ) -> dict[str, Any]:
+    if not is_admin_user(_user):
+        await _require_active_link(service, _user["id"], game_name, tag_line, None)
     count = await service.invalidate_player_cache(game_name, tag_line)
     return {"status": "ok", "invalidated_snapshots": count}
 

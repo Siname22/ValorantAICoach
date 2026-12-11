@@ -79,10 +79,10 @@ jobs:
           enable-cache: true
       - name: Install locked dependencies
         run: uv sync --locked
-      - name: Real PostgreSQL migrations and persistent REST storage
+      - name: Real PostgreSQL migrations, storage, and T06 two-user security
         env:
           TEST_POSTGRES_URL: postgresql+psycopg://coach_test:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/coach_storage_test_control
-        run: uv run --no-sync pytest -q integration_tests/test_postgres_storage.py
+        run: uv run --no-sync pytest -q integration_tests/test_postgres_storage.py integration_tests/test_t06_postgres_security.py
 
   backend-image:
     name: Backend container
@@ -104,7 +104,7 @@ jobs:
           docker run -d --name coach-smoke -p 127.0.0.1:8000:8000 valorant-coach:test
           trap 'docker logs coach-smoke; docker rm -f coach-smoke' EXIT
           curl --fail --retry 20 --retry-delay 1 --retry-all-errors --connect-timeout 1 --max-time 3 --retry-max-time 30 http://127.0.0.1:8000/health/live
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/players/Test/EU1)" = 503
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/players/Test/EU1)" = 401
           # Verify vision endpoint is wired up and protected (returns 401 Unauthorized, not 500)
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8000/vision/scoreboard/analyze -H 'Content-Type: application/json' -d '{}')" = 401
 

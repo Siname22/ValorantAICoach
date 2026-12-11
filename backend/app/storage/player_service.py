@@ -193,6 +193,11 @@ class PersistentPlayerService(PlayerService):
             self.store.has_active_link, user_id, game_name, tag_line, region
         )
 
+    async def get_user_linked_identities(
+        self, user_id: str
+    ) -> tuple[set[str], set[tuple[str, str]]]:
+        return await self._storage_call(self.store.get_user_linked_identities, user_id)
+
     async def generate_coaching_report(
         self,
         game_name: str,

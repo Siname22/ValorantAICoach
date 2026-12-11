@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, OnInit, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -6,6 +6,7 @@ import { BentoCardComponent } from '../../shared/ui/bento-card/bento-card.compon
 import { ScrollableTableDirective } from '../../shared/ui/scrollable-table.directive';
 import { I18N_ES } from '../../core/i18n/es';
 import { ApiClientService } from '../../core/api/api-client.service';
+import { TokenService } from '../../core/auth/token.service';
 import { ActivePlayerService } from '../../core/player/active-player.service';
 import { MatchTimelineResponse, PlayerMatch } from '../../core/api/api-models';
 
@@ -299,6 +300,9 @@ import { MatchTimelineResponse, PlayerMatch } from '../../core/api/api-models';
 export class MatchesComponent implements OnInit {
   private readonly api = inject(ApiClientService);
   private readonly activePlayer = inject(ActivePlayerService);
+  private readonly token = inject(TokenService);
+  private observedVersion = this.activePlayer.version();
+  private observedToken = this.token.currentToken();
   readonly i18n = I18N_ES;
 
   readonly player = this.activePlayer.player;
@@ -312,6 +316,22 @@ export class MatchesComponent implements OnInit {
   readonly timelineError = signal<string | null>(null);
   filterResult = 'all';
 
+  constructor() {
+    effect(() => {
+      const version = this.activePlayer.version();
+      const currentToken = this.token.currentToken();
+      if (version === this.observedVersion && currentToken === this.observedToken) return;
+      this.observedVersion = version;
+      this.observedToken = currentToken;
+      untracked(() => {
+        this.allMatches.set([]);
+        this.filteredMatches.set([]);
+        this.closeTimeline();
+        this.loadError.set(null);
+      });
+    });
+  }
+
   ngOnInit(): void {
     this.loadMatches();
   }
@@ -319,6 +339,9 @@ export class MatchesComponent implements OnInit {
   loadMatches(): void {
     const p = this.activePlayer.player();
     const version = this.activePlayer.version();
+    const currentToken = this.token.getToken();
+    this.observedVersion = version;
+    this.observedToken = this.token.currentToken();
     this.allMatches.set([]);
     this.filteredMatches.set([]);
     this.closeTimeline();
@@ -328,13 +351,13 @@ export class MatchesComponent implements OnInit {
     this.loading.set(true);
     this.api.getPlayerMatches(p.gameName, p.tagLine, 20, p.region).subscribe({
       next: (res: { matches: PlayerMatch[]; count: number }) => {
-        if (!this.activePlayer.isCurrent(p.gameName, p.tagLine, p.region, version)) return;
+        if (currentToken !== this.token.getToken() || !this.activePlayer.isCurrent(p.gameName, p.tagLine, p.region, version)) return;
         this.allMatches.set(res.matches || []);
         this.applyFilter();
         this.loading.set(false);
       },
       error: (err: { status?: number }) => {
-        if (!this.activePlayer.isCurrent(p.gameName, p.tagLine, p.region, version)) return;
+        if (currentToken !== this.token.getToken() || !this.activePlayer.isCurrent(p.gameName, p.tagLine, p.region, version)) return;
         this.loading.set(false);
         if (err?.status === 429) {
           this.loadError.set(

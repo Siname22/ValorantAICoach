@@ -170,11 +170,10 @@ async def link_player_account(
         puuid = player.puuid
         if not region and player.region:
             region = player.region
-    except Exception:
+    except Exception as exc:
         logger.debug(
-            "Could not resolve live player identity for %s#%s during linking",
-            request.game_name,
-            request.tag_line,
+            "Could not resolve live player identity during linking (%s)",
+            type(exc).__name__,
         )
 
     try:

@@ -619,6 +619,11 @@ class PlayerService:
     ) -> bool:
         return False
 
+    async def get_user_linked_identities(
+        self, user_id: str
+    ) -> tuple[set[str], set[tuple[str, str]]]:
+        return set(), set()
+
     async def get_player_progression(
         self,
         game_name: str,

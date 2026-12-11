@@ -32,15 +32,19 @@ from sqlalchemy.orm import Session
 # 1x1 transparent PNG sample bytes
 VALID_PNG_BYTES = (
     b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06"
-    b"\x00\x00\x00\x1f\x15c4\x00\x00\x00\rIDATx\x9cc`\x00\x00\x00\x02\x00\x01H\xaf"
-    b"\xa4q\x00\x00\x00\x00IEND\xaeB`\x82"
+    b"\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\x0bIDATx\x9cc`\x00\x02\x00\x00\x05"
+    b"\x00\x01z^\xab?\x00\x00\x00\x00IEND\xaeB`\x82"
 )
 VALID_PNG_BASE64 = base64.b64encode(VALID_PNG_BYTES).decode("utf-8")
 
 VALID_JPEG_BYTES = (
-    b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x01\x00`\x00`\x00\x00\xff\xdb"
+    b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"
+    b"\xff\xc0\x00\x0b\x08\x00\x01\x00\x01\x01\x01\x11\x00"
+    b"\xff\xda\x00\x08\x01\x01\x00\x00\x3f\x00\x00\xff\xd9"
 )
-VALID_WEBP_BYTES = b"RIFF\x18\x00\x00\x00WEBPVP8 \x0c\x00\x00\x00/\x00\x00\x00\x00"
+VALID_WEBP_BYTES = (
+    b"RIFF\x12\x00\x00\x00WEBPVP8L\x06\x00\x00\x00\x2f\x00\x00\x00\x00\x00"
+)
 
 
 @pytest.fixture
@@ -317,6 +321,7 @@ def test_api_analyze_scoreboard_unavailable_status():
                     "image_base64": VALID_PNG_BASE64,
                     "game_name": "TenZ",
                     "tag_line": "SEN",
+                    "save_to_history": False,
                 },
             )
             assert res.status_code == 503
@@ -339,6 +344,7 @@ def test_api_analyze_scoreboard_extraction_error_status():
                     "image_base64": VALID_PNG_BASE64,
                     "game_name": "TenZ",
                     "tag_line": "SEN",
+                    "save_to_history": False,
                 },
             )
             assert res.status_code == 422
@@ -355,6 +361,7 @@ def test_api_analyze_scoreboard_invalid_image_fails():
                 "image_base64": "invalid-base64",
                 "game_name": "TenZ",
                 "tag_line": "SEN",
+                "save_to_history": False,
             },
         )
         assert res.status_code == 400
@@ -403,6 +410,8 @@ def test_api_upload_scoreboard_file():
 
 
 def test_api_player_scoreboard_convenience_endpoint():
+    mock_player_svc = AsyncMock()
+    mock_player_svc.has_active_link = AsyncMock(return_value=True)
     mock_svc = MagicMock(spec=ScoreboardVisionService)
     mock_svc.extract_scoreboard = AsyncMock(
         return_value=ScoreboardAnalysisResponse(
@@ -424,6 +433,7 @@ def test_api_player_scoreboard_convenience_endpoint():
             ),
         )
     )
+    app.dependency_overrides[get_player_service] = lambda: mock_player_svc
     app.dependency_overrides[get_vision_service] = lambda: mock_svc
     try:
         with TestClient(app) as client:
@@ -455,6 +465,16 @@ async def test_vision_match_persisted_to_storage(storage_database):
             henrik_provider=AsyncMock(),
             tracker_provider=AsyncMock(),
         )
+        owner = store.create_user("vision@test.com", "synthetic-hash")
+        store.link_player_account(owner["id"], "Aspas", "LEV")
+        from backend.app.dependencies.auth_deps import get_current_user
+
+        app.dependency_overrides[get_current_user] = lambda: {
+            "id": owner["id"],
+            "email": "vision@test.com",
+            "is_active": True,
+            "is_admin": False,
+        }
 
         app.dependency_overrides[get_player_service] = lambda: service
         vision_svc = ScoreboardVisionService()

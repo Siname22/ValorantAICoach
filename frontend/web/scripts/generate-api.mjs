@@ -181,6 +181,10 @@ export class ApiClientService {
     return this.http.get<Models.UserResponse>(\`\${this.baseUrl}/auth/me\`);
   }
 
+  deleteMe(): Observable<{ status: string }> {
+    return this.http.delete<{ status: string }>(\`\${this.baseUrl}/auth/me\`);
+  }
+
   getLinkedAccounts(): Observable<Models.LinkedAccountResponse[]> {
     return this.http.get<Models.LinkedAccountResponse[]>(\`\${this.baseUrl}/auth/me/accounts\`);
   }

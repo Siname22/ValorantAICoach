@@ -5,6 +5,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { BentoCardComponent } from '../../shared/ui/bento-card/bento-card.component';
 import { I18N_ES } from '../../core/i18n/es';
 import { TokenService } from '../../core/auth/token.service';
+import { ActivePlayerService } from '../../core/player/active-player.service';
 import { ApiClientService } from '../../core/api/api-client.service';
 import { LinkedAccountResponse, TokenResponse, UserResponse } from '../../core/api/api-models';
 
@@ -119,10 +120,106 @@ import { LinkedAccountResponse, TokenResponse, UserResponse } from '../../core/a
                 <p class="success-msg" role="status" aria-live="polite">{{ linkSuccess() }}</p>
               }
 
-              <button type="submit" class="btn-primary" [disabled]="actionLoading()">
-                {{ actionLoading() ? 'Vinculando...' : 'Vincular Riot ID' }}
-              </button>
+            <button type="submit" class="btn-primary" [disabled]="actionLoading()">
+              {{ actionLoading() ? 'Vinculando...' : 'Vincular Riot ID' }}
+            </button>
             </form>
+          </div>
+        </app-bento-card>
+
+        <!-- Account Deletion Card (SEC-003) -->
+        <app-bento-card
+          span="full"
+          title="Zona de peligro — Eliminar cuenta"
+          subtitle="Eliminación definitiva de tu cuenta y datos exclusivos"
+        >
+          <div class="danger-zone">
+            <p class="danger-summary">
+              Puedes solicitar el borrado definitivo de tu cuenta en cualquier momento.
+              Esta acción es irreversible y no dispone de mecanismo de recuperación.
+            </p>
+
+            @if (!deleteConfirmOpen()) {
+              <button
+                type="button"
+                class="btn-danger-outline"
+                data-testid="delete-account-open-btn"
+                (click)="openDeleteConfirm()"
+                [disabled]="deletingAccount()"
+              >
+                Eliminar mi cuenta
+              </button>
+            } @else {
+              <div
+                class="delete-confirm-panel"
+                data-testid="delete-account-confirm-panel"
+                role="region"
+                aria-labelledby="delete-account-confirm-title"
+              >
+                <h2 id="delete-account-confirm-title" class="delete-confirm-title">
+                  Confirmar eliminación definitiva
+                </h2>
+                <p class="delete-confirm-text">
+                  Al confirmar, el sistema eliminará de forma permanente e irreversible:
+                </p>
+                <ul class="delete-scope-list">
+                  <li>Tu cuenta de usuario y tus credenciales de acceso (cerrando la sesión).</li>
+                  <li>Todos tus vínculos de cuentas de Riot Games.</li>
+                  <li>Los informes de coaching generados bajo tu cuenta.</li>
+                  <li>Los perfiles, historiales de partidas y cachés exclusivos que no dependan de otros usuarios.</li>
+                </ul>
+                <p class="delete-scope-note">
+                  Permanecerán intactos los datos de partidas compartidos necesarios para otras cuentas activas y los registros históricos sin propietario asignado.
+                </p>
+
+                <div class="checkbox-field">
+                  <input
+                    id="confirm-account-delete"
+                    name="confirmAccountDelete"
+                    type="checkbox"
+                    [ngModel]="deleteAcknowledged()"
+                    (ngModelChange)="deleteAcknowledged.set($event)"
+                    class="form-checkbox"
+                    [disabled]="deletingAccount()"
+                  />
+                  <label for="confirm-account-delete" class="checkbox-label">
+                    Entiendo que esta acción es irreversible y deseo eliminar mi cuenta.
+                  </label>
+                </div>
+
+                @if (deleteError()) {
+                  <p
+                    class="error-msg"
+                    data-testid="delete-account-error"
+                    role="alert"
+                    aria-live="polite"
+                  >
+                    {{ deleteError() }}
+                  </p>
+                }
+
+                <div class="delete-actions">
+                  <button
+                    type="button"
+                    class="btn-secondary"
+                    data-testid="delete-account-cancel-btn"
+                    (click)="cancelDeleteConfirm()"
+                    [disabled]="deletingAccount()"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-danger-solid"
+                    data-testid="delete-account-confirm-btn"
+                    (click)="confirmDeleteAccount()"
+                    [disabled]="!deleteAcknowledged() || deletingAccount()"
+                  >
+                    {{ deletingAccount() ? 'Eliminando cuenta...' : 'Confirmar eliminación definitiva' }}
+                  </button>
+                </div>
+              </div>
+            }
           </div>
         </app-bento-card>
       } @else {
@@ -398,11 +495,114 @@ import { LinkedAccountResponse, TokenResponse, UserResponse } from '../../core/a
       color: var(--color-win);
       font-size: 14px;
     }
+    .danger-zone {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .danger-summary {
+      font-size: 14px;
+      color: var(--color-text-secondary);
+      margin: 0;
+    }
+    .btn-danger-outline {
+      align-self: flex-start;
+      background: transparent;
+      border: 1px solid var(--color-status-defeat, #FF8A94);
+      color: var(--color-status-defeat, #FF8A94);
+      font-family: var(--font-body);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 10px 18px;
+      border-radius: var(--radius-control, 12px);
+      cursor: pointer;
+      min-height: 44px;
+      transition: background-color var(--transition-fast);
+    }
+    .btn-danger-outline:hover:not(:disabled) {
+      background-color: rgba(255, 138, 148, 0.12);
+    }
+    .btn-danger-outline:focus-visible,
+    .btn-danger-solid:focus-visible,
+    .btn-secondary:focus-visible {
+      outline: 3px solid var(--color-focus);
+      outline-offset: 3px;
+    }
+    .delete-confirm-panel {
+      background-color: var(--color-bg-page);
+      border: 1px solid var(--color-status-defeat, #FF8A94);
+      border-radius: var(--radius-control, 12px);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .delete-confirm-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--color-status-defeat, #FF8A94);
+      margin: 0;
+    }
+    .delete-confirm-text,
+    .delete-scope-note {
+      font-size: 14px;
+      color: var(--color-text-primary, #F2F4F8);
+      margin: 0;
+    }
+    .delete-scope-note {
+      color: var(--color-text-secondary);
+    }
+    .delete-scope-list {
+      margin: 0;
+      padding-left: 20px;
+      font-size: 14px;
+      color: var(--color-text-primary, #F2F4F8);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .delete-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 4px;
+    }
+    .btn-secondary {
+      background: transparent;
+      border: 1px solid var(--color-border-input, #5F6B80);
+      color: var(--color-text-primary, #F2F4F8);
+      font-family: var(--font-body);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 10px 18px;
+      border-radius: var(--radius-control, 12px);
+      cursor: pointer;
+      min-height: 44px;
+    }
+    .btn-danger-solid {
+      background-color: var(--color-status-defeat, #FF8A94);
+      color: var(--color-bg-page, #0B0D12);
+      border: none;
+      font-family: var(--font-body);
+      font-size: 14px;
+      font-weight: 700;
+      padding: 10px 18px;
+      border-radius: var(--radius-control, 12px);
+      cursor: pointer;
+      min-height: 44px;
+    }
+    .btn-danger-solid:disabled,
+    .btn-secondary:disabled,
+    .btn-danger-outline:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AccountComponent implements OnInit {
   readonly tokenService = inject(TokenService);
+  private readonly activePlayer = inject(ActivePlayerService);
   private readonly api = inject(ApiClientService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -417,6 +617,10 @@ export class AccountComponent implements OnInit {
   readonly linkSuccess = signal('');
   readonly user = signal<UserResponse | null>(null);
   readonly linkedAccounts = signal<LinkedAccountResponse[]>([]);
+  readonly deleteConfirmOpen = signal(false);
+  readonly deleteAcknowledged = signal(false);
+  readonly deletingAccount = signal(false);
+  readonly deleteError = signal('');
 
   email = '';
   password = '';
@@ -481,12 +685,13 @@ export class AccountComponent implements OnInit {
       }).subscribe({
         next: (token: TokenResponse) => {
           this.loading.set(false);
+          this.activePlayer.clear();
           this.tokenService.setToken(token.access_token);
           this.loadUserData();
 
-          // Redirect if returnUrl was passed
+          // Redirect only to safe internal application routes.
           const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-          if (returnUrl) {
+          if (this.isSafeReturnUrl(returnUrl)) {
             this.router.navigateByUrl(returnUrl);
           }
         },
@@ -543,7 +748,78 @@ export class AccountComponent implements OnInit {
 
   onLogout(): void {
     this.tokenService.clearToken();
+    this.resetAccountViewState();
+  }
+
+  openDeleteConfirm(): void {
+    this.deleteConfirmOpen.set(true);
+    this.deleteAcknowledged.set(false);
+    this.deleteError.set('');
+  }
+
+  cancelDeleteConfirm(): void {
+    this.deleteConfirmOpen.set(false);
+    this.deleteAcknowledged.set(false);
+    this.deleteError.set('');
+  }
+
+  confirmDeleteAccount(): void {
+    if (!this.deleteAcknowledged() || this.deletingAccount()) {
+      return;
+    }
+    this.deletingAccount.set(true);
+    this.deleteError.set('');
+
+    this.api.deleteMe().subscribe({
+      next: () => {
+        this.deletingAccount.set(false);
+        this.tokenService.clearToken();
+        this.resetAccountViewState();
+        this.isRegisterMode.set(false);
+        this.successMessage.set(
+          'Tu cuenta ha sido eliminada correctamente y tu sesión se ha cerrado.'
+        );
+        this.router.navigate(['/cuenta'], { queryParams: {}, replaceUrl: true });
+      },
+      error: (err: { status?: number; error?: { detail?: string } }) => {
+        this.deletingAccount.set(false);
+        if (err?.status === 503) {
+          this.deleteError.set(
+            'El almacenamiento persistente no está disponible ahora. Tu cuenta no se ha eliminado; inténtalo de nuevo más tarde.'
+          );
+          return;
+        }
+        if (err?.status === 401) {
+          this.tokenService.clearToken();
+          this.resetAccountViewState();
+          this.errorMessage.set('Tu sesión ha caducado. Inicia sesión para gestionar tu cuenta.');
+          return;
+        }
+        this.deleteError.set(
+          err?.error?.detail || 'No se pudo eliminar la cuenta. Inténtalo de nuevo.'
+        );
+      }
+    });
+  }
+
+  private resetAccountViewState(): void {
     this.user.set(null);
     this.linkedAccounts.set([]);
+    this.email = '';
+    this.password = '';
+    this.linkGameName = '';
+    this.linkTagLine = '';
+    this.errorMessage.set('');
+    this.successMessage.set('');
+    this.linkError.set('');
+    this.linkSuccess.set('');
+    this.deleteConfirmOpen.set(false);
+    this.deleteAcknowledged.set(false);
+    this.deletingAccount.set(false);
+    this.deleteError.set('');
+  }
+
+  private isSafeReturnUrl(url: string | null): url is string {
+    return Boolean(url && url.startsWith('/') && !url.startsWith('//') && !url.includes('\\'));
   }
 }
