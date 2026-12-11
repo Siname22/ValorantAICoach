@@ -85,18 +85,85 @@ p() { docker compose --env-file .env.production -f docker-compose.production.yml
 p config --quiet
 ```
 
-En una ventana autorizada, iniciar PostgreSQL y esperar a que esté healthy.
-Aplicar la migración explícita `p run --rm backend uv run --no-sync alembic upgrade head`
-antes de iniciar backend y frontend. Comprobar `/health` y `/v1/health/ready` por el
-frontend. Con los proveedores apagados, se espera `degraded` con PostgreSQL conectado.
-El proxy TLS del host debe apuntar a `127.0.0.1:18088`. En esta referencia las
-peticiones anónimas comparten el límite por IP del proxy, de modo que conviene
-validar el comportamiento de login en carga y gestionar los límites públicos en
-el proxy TLS. PostgreSQL y el backend carecen de puertos publicados.
+### Identidad del cliente y HTTPS (FIX-001 / FIX-002)
+
+La referencia requiere un proxy TLS Nginx en el host Linux. Usar como punto de
+partida `docker/production/tls-edge.conf.example`: reemplaza X-Forwarded-For por
+la dirección de la conexión pública y X-Forwarded-Proto por `https`. No añadir
+cabeceras recibidas del navegador. Si existe otro balanceador/CDN, esta referencia
+no es válida sin revisar explícitamente sus direcciones y la cadena de confianza.
+
+El puerto del frontend sigue publicado solo en `127.0.0.1:18088`. Su red de entrada
+es `172.30.81.0/24`, gateway `172.30.81.1`; el frontend privado es `172.30.80.10`.
+Nginx solo acepta identidad desde ese gateway; sustituye X-Forwarded-For al enviar
+al backend. FastAPI conserva el peer real con `--no-proxy-headers` y su limitador
+confía exclusivamente en `172.30.80.10`. No activar también el parser Uvicorn ni
+usar `*`, rangos indiscriminados o IP públicas como proxies. El backend y
+PostgreSQL no publican puertos. Los usuarios autenticados mantienen sus buckets
+por usuario; login/registro y anónimos usan IP independiente.
+
+Antes de publicar: comprobar que las dos subredes no colisionan; confirmar en el
+host definitivo que la conexión del proxy llega por `172.30.81.1`; impedir acceso
+remoto al puerto 18088 y acceso de procesos/contenedores no confiables al host o a
+estas redes. Un proceso local con acceso al loopback pertenece a la frontera de
+confianza. Si Docker usa otra dirección de origen, adaptar las direcciones exactas
+en Compose/Nginx y repetir `scripts/t08/check_proxy.py` con la topología real.
+No abrir tráfico si dos clientes independientes siguen compartiendo límite.
+
+Compose exige `VAC_HSTS_POLICY_FILE` (ruta al archivo revisado). Copiar y revisar
+`docker/production/hsts-policy.conf.example`: `max-age=86400`, sin
+`includeSubDomains` ni `preload`. Se emite para todos los recursos y errores que
+atraviesan Nginx únicamente cuando el peer autorizado declara HTTPS; HTTP local
+no lo emite. `ENABLE_HSTS=false` evita una política distinta en el salto HTTP
+interno. La política debe revisarse junto con el dominio y los certificados. El
+proxy TLS de ejemplo sustituye esa cabecera por la misma política, cubriendo
+también sus propias respuestas de error. Revisar ambas configuraciones juntas;
+no publicar con duraciones divergentes ni cabeceras duplicadas.
+
+HSTS no protege por sí solo la primera visita HTTP. El borde redirige HTTP a
+HTTPS; siguen pendientes la validación del certificado, redirección, cabeceras
+(incluidas respuestas de error del borde) y dos clientes reales en el dominio
+final. No activar preload ni cobertura de subdominios sin evaluación específica.
+
+### Inicio y actualización sin escrituras concurrentes (FIX-003)
+
+El responsable debe mantener un bloqueo operativo exclusivo de despliegue durante
+toda la ventana: no permitir otro operador, CI, cron o contenedor de migración,
+backup o escritura. Alembic y este procedimiento no implementan un cerrojo común
+automático. Mantener el tráfico cerrado si no se puede garantizar esa exclusión.
+
+1. En el borde, poner el sitio en mantenimiento y bloquear solicitudes nuevas
+   (incluidas escrituras). No basta con detener el frontend: puede haber peticiones
+   activas o procesos de fondo.
+2. Drenar operaciones activas y confirmar que no quedan escrituras ni trabajos
+   externos. Ejecutar `p stop -t 60 backend`; comprobar que se detuvo de forma
+   limpia. Si el plazo termina por fuerza, investigar y recuperar antes de migrar.
+3. Con backend detenido, iniciar PostgreSQL si es una instalación inicial y esperar
+   a que esté healthy. En actualización, ejecutar y verificar el backup de abajo.
+4. Aplicar `p run --rm --no-deps backend uv run --no-sync alembic upgrade head`.
+5. Ejecutar `p run --rm --no-deps backend uv run --no-sync alembic current` y
+   comparar con `alembic heads` de la misma imagen aprobada; no continuar si falla
+   un comando o la revisión no coincide. No usar la imagen anterior para migrar.
+6. Arrancar `p up -d backend frontend` con los digests aprobados. Comprobar
+   `/v1/health/ready` y acceso sintético autorizado con el borde aún cerrado.
+   Con proveedores apagados se espera `degraded` y PostgreSQL conectado.
+7. Solo después de validar, reabrir tráfico y liberar el bloqueo operativo.
+
+Si falla la migración o la comprobación, mantener cerrado el tráfico y detenido
+el backend. Conservar evidencia y base afectada; aplicar la recuperación de abajo.
+No ejecutar downgrades destructivos automáticos ni arrancar el código anterior
+contra un esquema cuya compatibilidad no se ha verificado.
 
 ## Backup y rollback
 
-Ensayar primero con la instancia sintética. Usar un destino de backups con
+Ensayar exclusivamente con la instancia sintética en esta misión. Completar
+primero el mantenimiento y la parada del backend. Mantener exclusión operativa
+de migradores, escritores, CI y otros operadores desde el inicio de pg_dump hasta
+terminar la restauración de verificación y los metadatos. La instancia de
+verificación tampoco puede recibir escrituras ni migraciones. Extraer Alembic del
+dump restaurado garantiza la correspondencia aunque la base original cambie
+posteriormente. Si falta alembic_version o falla cualquier paso, no etiquetar el
+backup como válido; conservarlo y conservar los errores para diagnóstico. Usar un destino de backups con
 permisos restringidos y espacio suficiente. Guardar junto al backup su checksum,
 SHA de la aplicación, imágenes por digest y revisión de Alembic. Este ejemplo
 usa una shell POSIX, redirección binaria desde el cliente Docker y un directorio
@@ -110,8 +177,17 @@ mkdir "$backup"
 p exec -T postgres pg_dump -U valorant -d valorant_ai_coach -Fc > "$backup/database.dump.partial"
 mv "$backup/database.dump.partial" "$backup/database.dump"
 (cd "$backup" && sha256sum database.dump > SHA256SUMS)
-p exec -T postgres psql -XAt -v ON_ERROR_STOP=1 -U valorant -d valorant_ai_coach \
-  -c 'SELECT version_num FROM alembic_version' > "$backup/alembic.txt"
+# No consultar la base viva para etiquetar el dump: restaurarlo primero.
+# q apunta a un proyecto PostgreSQL 16 AISLADO, sin backend y con volumen nuevo.
+# Definir q() y preparar permisos/credenciales según ese entorno antes de continuar.
+q exec -T postgres createdb -U valorant backup_verify
+q exec -T postgres pg_restore -U valorant -d backup_verify \
+  --exit-on-error --single-transaction < "$backup/database.dump"
+q exec -T postgres psql -XAt -v ON_ERROR_STOP=1 -U valorant -d backup_verify \
+  -c 'SELECT version_num FROM alembic_version ORDER BY version_num' > "$backup/alembic.txt.partial"
+test -s "$backup/alembic.txt.partial"
+mv "$backup/alembic.txt.partial" "$backup/alembic.txt"
+(cd "$backup" && sha256sum database.dump alembic.txt > SHA256SUMS)
 ```
 
 Verificar el checksum antes de copiar a almacenamiento externo cifrado y antes

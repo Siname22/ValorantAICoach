@@ -1,7 +1,7 @@
 name: T08 isolated integrated readiness
 on:
   push:
-    branches: [codex/t08-local-readiness, codex/t08-production-readiness]
+    branches: [codex/t08-local-readiness, codex/t08-production-readiness, codex/t08-sourcery-fixes]
   workflow_dispatch:
 permissions:
   contents: read
@@ -40,6 +40,7 @@ jobs:
           VAC_POSTGRES_PASSWORD: synthetic-config-only
           VAC_JWT_SECRET_KEY: synthetic-config-validation-key-only
           VAC_CORS_ALLOWED_ORIGINS: '["https://coach.example.invalid"]'
+          VAC_HSTS_POLICY_FILE: ./docker/production/hsts-policy.conf.example
         run: |
           export VAC_POSTGRES_IMAGE="$POSTGRES_IMAGE"
           export VAC_BACKEND_IMAGE="example.invalid/vac/backend@sha256:${GITHUB_SHA}000000000000000000000000"
@@ -57,6 +58,12 @@ jobs:
       - name: Install browser test runner
         working-directory: frontend/web
         run: npm ci
+      - name: Production proxy and HSTS synthetic regression
+        run: |
+          docker compose -f docker-compose.t08-proxy-test.yml up -d
+          curl --fail --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:18089/health
+          curl --fail --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:18089/v1/health/live
+          python scripts/t08/check_proxy.py | tee evidence/proxy-hsts.txt
       - name: Real browser, FastAPI, PostgreSQL, restart and restore
         env:
           T08_EVIDENCE_DIR: evidence
@@ -66,6 +73,7 @@ jobs:
         run: |
           docker compose -f docker-compose.t08.yml ps -a > evidence/containers.txt
           docker compose -f docker-compose.t08.yml logs --no-color > evidence/services.log
+          docker compose -f docker-compose.t08-proxy-test.yml logs --no-color > evidence/proxy-services.log
           docker image inspect vac-t08-local-20261211-backend vac-t08-local-20261211-frontend "$POSTGRES_IMAGE" --format '{{.Id}} {{json .RepoDigests}}' > evidence/images.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
@@ -76,5 +84,6 @@ jobs:
       - name: Stop only dedicated resources
         if: always()
         run: |
+          docker compose -f docker-compose.t08-proxy-test.yml down
           docker rm -f vac-t08-restore-check || true
           docker compose -f docker-compose.t08.yml down

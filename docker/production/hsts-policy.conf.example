@@ -1,0 +1,5 @@
+# Review the duration for the final HTTPS domain. No subdomain or preload opt-in.
+map $vac_tls_trusted $vac_hsts {
+    default "";
+    1 "max-age=86400";
+}
