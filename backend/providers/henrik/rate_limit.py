@@ -280,13 +280,15 @@ class InMemoryHenrikRateLimiter:
         if delay is None:
             # Reset has no verified unit. With zero quota, hold a full local window.
             delay = WINDOW_SECONDS if remaining_val == 0 else self.default_retry_after
-        new_until = now + max(self.min_cooldown_seconds, delay)
+        cooldown = max(self.min_cooldown_seconds, delay)
+        previous_remaining = self.current_cooldown_remaining()
+        new_until = now + cooldown
         self._tokens = 0.0
         self._last_refill = now
         if new_until > self._cooldown_until:
             self._cooldown_until = new_until
             self.metrics.cooldown_activations += 1
-        return self._cooldown_until - now
+        return max(previous_remaining, cooldown)
 
     def snapshot_metrics(self) -> dict[str, Any]:
         snap = self.metrics.snapshot()

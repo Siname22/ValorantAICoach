@@ -23,6 +23,7 @@ from backend.app.schemas.timeline_schemas import (
     TimelineTacticalSummary,
     WinType,
 )
+from backend.app.storage.repository import _pseudonym_digest
 
 logger = logging.getLogger(__name__)
 
@@ -104,6 +105,12 @@ class TimelineService:
         players = match_detail.get("players", [])
         player_lookup: dict[str, dict[str, str]] = {}
         norm_ident = player_identifier.lower().strip() if player_identifier else None
+        # Historical snapshots can already contain a per-match pseudonym.
+        pseudonym_ident = (
+            "anon-" + _pseudonym_digest(player_identifier.strip(), info.get("matchId"))
+            if player_identifier
+            else None
+        )
         friendly_team_exact: str | None = None
         friendly_team_fallback: str | None = None
 
@@ -122,8 +129,10 @@ class TimelineService:
 
             if norm_ident:
                 # 1. Exact match by PUUID or full Riot ID "Name#Tag"
-                if (puuid and norm_ident == puuid.lower()) or (
-                    norm_ident == display_name.lower()
+                if (
+                    (puuid and norm_ident == puuid.lower())
+                    or puuid == pseudonym_ident
+                    or (norm_ident == display_name.lower())
                 ):
                     friendly_team_exact = team_id
                 elif (
