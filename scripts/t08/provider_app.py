@@ -84,4 +84,3 @@ def create_test_service():
 # Replace only the lifespan service factory; routers, auth and storage stay real.
 main.create_player_service = create_test_service
 app = main.app
-

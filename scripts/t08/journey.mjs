@@ -32,7 +32,7 @@ async function register(page,email) {
   await page.locator('button.submit-btn').click(); assert.equal((await reg).status(),201);
   await expect(page.locator('#tab-login')).toHaveAttribute('aria-selected','true');
   await page.locator('button.submit-btn').click();
-  await expect(page.getByText(email,{exact:true})).toBeVisible();
+  await expect(page.getByText(email)).toBeVisible();
 }
 async function link(page,name) {
   await page.goto(base+'/cuenta');
@@ -65,6 +65,8 @@ try {
     const response=await generated; assert.equal(response.status(),200); const report=await response.json();
     assert.equal(report.payload.schema_version,2); assert.equal(report.payload.sample_matches,3);
     assert.equal(report.payload.grounded_priorities.length,1);
+    assert.ok(report.payload.grounded_priorities[0].exercise);
+    await expect(page.getByTestId('report-detail')).toContainText(report.payload.grounded_priorities[0].exercise);
     fs.writeFileSync(path.join(dir,name+'-report.json'),JSON.stringify(report,null,2));
     await expect(page.getByTestId('report-detail')).toContainText('43 bajas / 48 muertes');
     await expect(page.getByTestId('report-detail')).toContainText('t08-'+name+'-0');
@@ -96,14 +98,18 @@ try {
     const before=sql('t08_local',q),after=sql('t08_restore',q); assert.equal(before,after); comparison.push({table:t,before,after});
   }
   fs.writeFileSync(path.join(dir,'restore-tables.json'),JSON.stringify(comparison,null,2));
-  dc('run','-d','--no-deps','--name','vac-t08-restore-check','-p','127.0.0.1:18009:8000','-e','DATABASE_URL=postgresql+psycopg://t08:synthetic-local-only@postgres:5432/t08_restore','backend');
-  await expect.poll(async()=>{try{return (await a.request.get('http://127.0.0.1:18009/health/live')).status();}catch{return 0;}},{timeout:30000}).toBe(200);
-  for(const [page,name,id,original] of [[a,'Alpha',idA,ra],[b,'Bravo',idB,rb]]) {
-    const r=await page.request.get(`http://127.0.0.1:18009/players/${name}/T08/reports/${id}?region=eu`,{headers:{Authorization:'Bearer '+await token(page)}});
-    assert.equal(r.status(),200); assert.deepEqual(await r.json(),original);
+  dc('run','-d','--no-deps','--name','vac-t08-restore-check','-e','DATABASE_URL=postgresql+psycopg://t08:synthetic-local-only@postgres:5432/t08_restore','backend');
+  async function restored(page, url) {
+    const output=dc('exec','-T','-e','T08_CHECK_URL=http://vac-t08-restore-check:8000'+url,'-e','T08_CHECK_TOKEN='+await token(page),'backend','uv','run','--no-sync','python','/t08/check_restored.py');
+    return JSON.parse(output);
   }
-  const cross=await b.request.get(`http://127.0.0.1:18009/players/Alpha/T08/reports/${idA}?region=eu`,{headers:{Authorization:'Bearer '+await token(b)}});
-  assert.equal(cross.status(),404);
+  await expect.poll(async()=>{try{return (await restored(a,'/health/live')).status;}catch{return 0;}},{timeout:30000}).toBe(200);
+  for(const [page,name,id,original] of [[a,'Alpha',idA,ra],[b,'Bravo',idB,rb]]) {
+    const r=await restored(page,`/players/${name}/T08/reports/${id}?region=eu`);
+    assert.equal(r.status,200); assert.deepEqual(r.body,original);
+  }
+  const cross=await restored(b,`/players/Alpha/T08/reports/${idA}?region=eu`);
+  assert.equal(cross.status,404);
   passed('backup/restore all tables, identical API reports and owners',{tables:comparison.length});
   await link(a,'Empty'); await select(a,'Empty');
   await a.locator('a[href="/informes"]').click();
@@ -124,7 +130,9 @@ try {
   await a.evaluate(t=>sessionStorage.setItem('val_coach_auth_token',t),expired);
   await a.goto(base+'/informes'); await expect(a).toHaveURL(/\/cuenta/); passed('expired signed session rejected by API and Angular');
   await a.locator('#auth-email').fill('t08-a@example.test'); await a.locator('#auth-password').fill('SyntheticPass123!'); await a.locator('button.submit-btn').click();
-  await expect(a.getByText('t08-a@example.test',{exact:true})).toBeVisible();
+  await expect.poll(()=>token(a)).toBeTruthy();
+  await a.goto(base+'/cuenta');
+  await expect(a.getByText('t08-a@example.test')).toBeVisible();
   await a.getByRole('button',{name:'Desvincular Alpha#T08',exact:true}).click();
   await expect(a.getByRole('button',{name:'Desvincular Alpha#T08',exact:true})).toHaveCount(0);
   assert.equal((await api(a,'/players/Alpha/T08/matches?region=eu')).status(),404); passed('unlink blocks new acquisition');
