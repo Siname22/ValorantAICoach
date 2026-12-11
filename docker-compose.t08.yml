@@ -1,0 +1,55 @@
+name: vac-t08-local-20261211
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: t08
+      POSTGRES_PASSWORD: synthetic-local-only
+      POSTGRES_DB: t08_local
+    ports: ["127.0.0.1:55458:5432"]
+    volumes: ["t08_data:/var/lib/postgresql/data"]
+    networks: [isolated]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U t08 -d t08_local"]
+      interval: 3s
+      retries: 20
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    command: ["uv", "run", "--no-sync", "uvicorn", "provider_app:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--no-access-log"]
+    environment:
+      APP_ENV: test
+      T08_SYNTHETIC: "1"
+      PYTHONPATH: /app:/t08
+      DATABASE_ENABLED: "true"
+      DATABASE_URL: postgresql+psycopg://t08:synthetic-local-only@postgres:5432/t08_local
+      JWT_SECRET_KEY: t08-synthetic-signing-key-never-use-in-production
+      RIOT_ENABLED: "false"
+      HENRIK_ENABLED: "false"
+      TRACKER_ENABLED: "false"
+      RIOT_API_KEY: ""
+      HENRIK_API_KEY: ""
+      TRACKER_API_KEY: ""
+      GEMINI_API_KEY: ""
+      CORS_ALLOWED_ORIGINS: '["http://127.0.0.1:18088"]'
+      DATABASE_AUTO_SYNC_INTERVAL_SECONDS: "0"
+      DATABASE_AUTO_PRUNE_INTERVAL_SECONDS: "0"
+    ports: ["127.0.0.1:18008:8000"]
+    volumes: ["./scripts/t08:/t08:ro"]
+    networks: [isolated]
+    depends_on:
+      postgres:
+        condition: service_healthy
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+    ports: ["127.0.0.1:18088:8080"]
+    networks: [isolated]
+    depends_on: [backend]
+networks:
+  isolated:
+    internal: true
+volumes:
+  t08_data:
