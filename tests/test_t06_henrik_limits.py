@@ -19,6 +19,7 @@ import respx
 from alembic import command
 from alembic.config import Config
 from backend.app.core.config import get_settings
+from backend.app.dependencies import provider_deps
 from backend.app.dependencies.auth_deps import get_current_user
 from backend.app.domain.models import PlayerServiceRateLimitError
 from backend.app.services.player_service import PlayerService
@@ -407,9 +408,11 @@ async def test_06_http_429_zero_retries_and_propagates_to_fastapi():
 
 @respx.mock
 def test_06b_fastapi_returns_429_with_retry_after_header(monkeypatch):
+    monkeypatch.setattr(provider_deps, "_HENRIK_ACTIVATION_ALLOWED", True)
     monkeypatch.setenv("DATABASE_ENABLED", "false")
     monkeypatch.setenv("RIOT_API_KEY", "")
     monkeypatch.setenv("TRACKER_API_KEY", "")
+    monkeypatch.setenv("HENRIK_ENABLED", "true")
     monkeypatch.setenv("HENRIK_API_KEY", "synthetic-secret-key")
     monkeypatch.setenv("HENRIK_RETRIES", "2")
     get_settings.cache_clear()

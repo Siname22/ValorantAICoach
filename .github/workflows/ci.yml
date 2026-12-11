@@ -183,7 +183,22 @@ jobs:
         with:
           node-version: '22'
       - name: Install frontend dependencies
-        run: npm install
+        run: npm ci
+      - uses: astral-sh/setup-uv@1edb52594c857e2b5b13128931090f0640537287
+        with:
+          version: '0.11.32'
+          python-version: '3.12'
+          enable-cache: true
+      - name: Check generated Angular API against FastAPI
+        working-directory: .
+        env:
+          APP_ENV: test
+          JWT_SECRET_KEY: synthetic-openapi-contract-export-only
+        run: |
+          uv sync --locked --no-dev
+          uv run --no-sync python -m scripts.export_openapi openapi.json
+          npm --prefix frontend/web run api:generate
+          git diff --exit-code -- frontend/web/src/app/core/api
       - name: Lint Angular sources
         run: npm run lint
       - name: Run Angular unit tests

@@ -1,4 +1,7 @@
-FROM python:3.12-slim
+ARG PYTHON_IMAGE=python:3.12-slim
+ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.11.32
+FROM ${UV_IMAGE} AS uv-tools
+FROM ${PYTHON_IMAGE}
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -7,11 +10,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY --from=ghcr.io/astral-sh/uv:0.11.32 /uv /uvx /bin/
+COPY --from=uv-tools /uv /uvx /bin/
 
 # Install dependencies first (cached layer, invalidated only on lockfile change)
 COPY pyproject.toml uv.lock .python-version ./
-RUN uv sync --frozen --no-cache --no-dev
+RUN uv sync --locked --no-cache --no-dev
 
 COPY alembic.ini ./
 COPY backend ./backend

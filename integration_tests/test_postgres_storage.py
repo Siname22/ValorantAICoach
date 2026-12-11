@@ -250,10 +250,12 @@ def test_real_upgrade_repeat_downgrade_reupgrade_matches_orm(postgres_database):
 def test_real_rest_profile_survives_restart_with_utc_provenance(
     postgres_database, monkeypatch
 ):
+    from backend.app.dependencies import provider_deps
     from backend.main import app
 
     config, engine, _ = postgres_database
     command.upgrade(config, "head")
+    monkeypatch.setattr(provider_deps, "_HENRIK_ACTIVATION_ALLOWED", True)
     monkeypatch.setenv("HENRIK_ENABLED", "true")
     monkeypatch.setenv("HENRIK_API_KEY", "synthetic-postgres-test")
     monkeypatch.setenv("HENRIK_BASE_URL", "https://henrik-postgres.test/valorant/v1")

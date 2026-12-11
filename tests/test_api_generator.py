@@ -64,7 +64,7 @@ def test_generated_report_methods_keep_optional_region(tmp_path):
     assert "chat(body: Models.ChatRequest)" in client
     assert "getPlayer(gameName: string, tagLine: string, region?: string)" in client
     assert "getPlayerMatches(gameName: string, tagLine: string," in client
-    assert "limit: number = 5, region?: string)" in client
+    assert "limit = 5, region?: string)" in client
     models = (output / "api-models.ts").read_text(encoding="utf-8")
     assert "name?: string | null;" in models
     assert "payload?: Record<string, unknown>;" in models

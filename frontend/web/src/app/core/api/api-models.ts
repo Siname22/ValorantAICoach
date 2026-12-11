@@ -9,7 +9,7 @@ export interface AgentCounterRecommendation {
   counter_targets?: string[];
   counter_rationale?: string[];
   map_synergy_rationale: string;
-  mastery_context?: string | unknown;
+  mastery_context?: string | null;
 }
 
 export interface AgentPerformanceSummary {
@@ -20,8 +20,8 @@ export interface AgentPerformanceSummary {
 
 export interface Body_upload_scoreboard_file_vision_scoreboard_upload_post {
   file: string;
-  game_name?: string | unknown;
-  tag_line?: string | unknown;
+  game_name?: string | null;
+  tag_line?: string | null;
   save_to_history?: boolean;
 }
 
@@ -29,17 +29,37 @@ export interface CachePruneResponse {
   pruned_count: number;
 }
 
+export interface ChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface ChatPlayer {
+  game_name: string;
+  tag_line: string;
+  region: 'eu' | 'na' | 'ap' | 'kr' | 'br' | 'latam';
+}
+
+export interface ChatRequest {
+  message: string;
+  history?: ChatMessage[];
+  player?: { game_name: string; tag_line: string; region: string } | null;
+}
+
+export interface ChatResponse {
+  reply: string;
+  model: string;
+  fallback_used: boolean;
+}
+
 export interface CoachingReportResponse {
   id: string;
-  player_id?: string | unknown;
+  player_id?: string | null;
   schema_version?: number;
   provider?: string;
   payload: Record<string, unknown>;
   evidence?: Record<string, unknown>[];
-  created_at?: string;
-  summary?: string;
-  strengths?: string;
-  weaknesses?: string;
+  created_at?: string | null;
 }
 
 export interface CoachingReportsListResponse {
@@ -49,9 +69,9 @@ export interface CoachingReportsListResponse {
 
 export interface CompletePlayerProfile {
   identity: PlayerIdentity;
-  rank?: PlayerRank | unknown;
-  stats?: PlayerStatsOverview | unknown;
-  recent_matches?: PlayerMatch[] | unknown;
+  rank?: PlayerRank | null;
+  stats?: PlayerStatsOverview | null;
+  recent_matches?: PlayerMatch[] | null;
   unavailable_sections?: string[];
 }
 
@@ -84,6 +104,18 @@ export interface CounterPickResponse {
   enemy_threat_assessment?: string[];
 }
 
+export interface FocusEvaluation {
+  id: string;
+  status:
+    | 'active'
+    | 'evaluated'
+    | 'not_evaluable'
+    | 'outside_ranking'
+    | 'historical_unverifiable'
+    | 'resolved';
+  conclusion: string;
+}
+
 export interface HTTPValidationError {
   detail?: ValidationError[];
 }
@@ -91,31 +123,31 @@ export interface HTTPValidationError {
 export interface HealthResponse {
   status: string;
   version: string;
-  providers?: Record<string, string> | unknown;
+  providers?: Record<string, string> | null;
 }
 
 export interface KillEvent {
   kill_index: number;
   round_time_millis: number;
-  game_time_millis?: number | unknown;
-  killer_puuid?: string | unknown;
+  game_time_millis?: number | null;
+  killer_puuid?: string | null;
   killer_name: string;
   killer_team: string;
-  victim_puuid?: string | unknown;
+  victim_puuid?: string | null;
   victim_name: string;
   victim_team: string;
   assistants?: string[];
-  weapon?: string | unknown;
+  weapon?: string | null;
   is_headshot?: boolean;
   is_trade_kill?: boolean;
-  traded_killer_name?: string | unknown;
-  trade_window_millis?: number | unknown;
+  traded_killer_name?: string | null;
+  trade_window_millis?: number | null;
 }
 
 export interface LinkPlayerAccountRequest {
   game_name: string;
   tag_line: string;
-  region?: string | null;
+  region?: 'eu' | 'na' | 'ap' | 'kr' | 'br' | 'latam' | null;
   is_primary?: boolean;
 }
 
@@ -133,12 +165,11 @@ export interface LinkedPlayerAccountResponse {
 
 export interface MatchTimelineResponse {
   match_id: string;
-  map_name?: string;
+  map_name: string;
   game_mode?: string;
-  friendly_team?: string | unknown;
+  friendly_team?: string | null;
   rounds?: RoundTimeline[];
-  total_rounds?: number;
-  summary?: TimelineTacticalSummary;
+  summary: TimelineTacticalSummary;
 }
 
 export interface MetricDataPoint {
@@ -153,23 +184,23 @@ export interface PlayerIdentity {
   region?: string | null;
   account_level?: number | null;
   avatar_url?: string | null;
-  source?: 'tracker' | 'henrik' | 'riot' | string | null;
+  source?: 'tracker' | 'henrik' | 'riot' | null;
 }
 
 export interface PlayerMatch {
   match_id: string;
   map_name: string;
-  mode?: string;
-  timestamp?: number | string;
+  mode: string;
+  timestamp: number | string;
   result: string;
   kills: number;
   deaths: number;
   assists: number;
-  score?: number | unknown;
-  round_score?: string;
+  score?: number | null;
+  round_score?: string | null;
   agent_name: string;
-  provider?: 'tracker' | 'henrik' | 'riot' | 'vision' | unknown;
-  provider_score?: number | unknown;
+  provider?: 'tracker' | 'henrik' | 'riot' | 'vision' | null;
+  provider_score?: number | null;
   headshots?: number;
   created_at?: string;
 }
@@ -183,11 +214,11 @@ export interface PlayerMatchResponse {
   kills: number;
   deaths: number;
   assists: number;
-  score?: number | unknown;
-  round_score?: string;
+  score?: number | null;
+  round_score?: string | null;
   agent_name: string;
-  provider?: 'tracker' | 'henrik' | 'riot' | 'vision' | unknown;
-  provider_score?: number | unknown;
+  provider?: 'tracker' | 'henrik' | 'riot' | 'vision' | null;
+  provider_score?: number | null;
 }
 
 export interface PlayerMatchesResponse {
@@ -202,7 +233,7 @@ export interface PlayerProfileResponse {
   region?: string | null;
   account_level?: number | null;
   avatar_url?: string | null;
-  source?: 'tracker' | 'henrik' | 'riot' | string | null;
+  source?: 'tracker' | 'henrik' | 'riot' | null;
   rank_name?: string | null;
   rank_tier?: string | null;
   rank_icon_url?: string | null;
@@ -223,11 +254,11 @@ export interface PlayerProgressionResponse {
   total_matches_analyzed: number;
   total_reports_generated: number;
   kd_metric: PlayerProgressionMetric;
-  headshot_metric: PlayerProgressionMetric | null;
+  headshot_metric?: PlayerProgressionMetric | null;
   win_rate_metric: PlayerProgressionMetric;
   resolved_focus_areas?: string[];
   active_focus_areas?: string[];
-  focus_evaluations?: { id: string; status: string; conclusion: string }[];
+  focus_evaluations?: FocusEvaluation[];
   agent_trends?: Record<string, AgentPerformanceSummary>;
   trajectory_narrative: string;
   overall_trend?: string;
@@ -235,26 +266,26 @@ export interface PlayerProgressionResponse {
 
 export interface PlayerRank {
   tier_name: string;
-  rank_name?: string | unknown;
-  rank_icon_url?: string | unknown;
-  points?: number | unknown;
-  source?: 'tracker' | 'henrik' | unknown;
+  rank_name?: string | null;
+  rank_icon_url?: string | null;
+  points?: number | null;
+  source?: 'tracker' | 'henrik' | null;
 }
 
 export interface PlayerRankResponse {
   tier_name: string;
-  rank_name?: string | unknown;
-  rank_icon_url?: string | unknown;
-  points?: number | unknown;
-  source?: 'tracker' | 'henrik' | unknown;
+  rank_name?: string | null;
+  rank_icon_url?: string | null;
+  points?: number | null;
+  source?: 'tracker' | 'henrik' | null;
 }
 
 export interface PlayerRoundEconomy {
-  puuid?: string | unknown;
-  player_name?: string | unknown;
+  puuid?: string | null;
+  player_name?: string | null;
   loadout_value?: number;
-  weapon?: string | unknown;
-  armor?: string | unknown;
+  weapon?: string | null;
+  armor?: string | null;
   remaining_credits?: number;
   category?: 'eco' | 'semi-eco' | 'semi-buy' | 'full-buy' | 'bonus';
 }
@@ -266,8 +297,8 @@ export interface PlayerStatsOverview {
   kd_ratio: number;
   win_pct: number;
   headshot_pct: number;
-  matches_played?: number | unknown;
-  damage_per_round?: number | unknown;
+  matches_played?: number | null;
+  damage_per_round?: number | null;
   source?: string;
 }
 
@@ -276,7 +307,7 @@ export interface PlayerSyncResponse {
   game_name: string;
   tag_line: string;
   new_report_generated: boolean;
-  report_id?: string | unknown;
+  report_id?: string | null;
   matches_synced: number;
   synced_at: string;
 }
@@ -307,18 +338,18 @@ export interface RoundTimeline {
   winning_team: string;
   winning_side: 'attack' | 'defense' | 'unknown';
   win_type: 'Eliminated' | 'Bomb defused' | 'Bomb detonated' | 'Time out' | 'Surrender' | 'Unknown';
-  friendly_won?: boolean | unknown;
-  ceremony?: string | unknown;
+  friendly_won?: boolean | null;
+  ceremony?: string | null;
   is_clutch?: boolean;
-  clutch_player?: string | unknown;
+  clutch_player?: string | null;
   clutch_opponents?: number;
   clutch_won?: boolean;
   is_thrifty?: boolean;
   is_anti_eco_loss?: boolean;
-  first_blood?: KillEvent | unknown;
-  first_death?: KillEvent | unknown;
-  spike_plant?: SpikeEvent | unknown;
-  spike_defuse?: SpikeEvent | unknown;
+  first_blood?: KillEvent | null;
+  first_death?: KillEvent | null;
+  spike_plant?: SpikeEvent | null;
+  spike_defuse?: SpikeEvent | null;
   retake_situation?: boolean;
   retake_successful?: boolean;
   kills?: KillEvent[];
@@ -339,44 +370,44 @@ export interface ScoreboardAnalysisResponse {
   result: 'Victory' | 'Defeat' | 'Draw' | 'Unknown';
   rounds_won: number;
   rounds_lost: number;
-  target_player_stats?: ScoreboardPlayerRow | unknown;
+  target_player_stats?: ScoreboardPlayerRow | null;
   scoreboard_rows?: ScoreboardPlayerRow[];
-  confidence_score?: number | unknown;
+  confidence_score?: number | null;
   extractor_engine: string;
   tactical_takeaways?: string[];
   persisted_as_match?: boolean;
-  persistence_note?: string | unknown;
+  persistence_note?: string | null;
 }
 
 export interface ScoreboardIngestRequest {
   image_base64: string;
-  game_name?: string | unknown;
-  tag_line?: string | unknown;
+  game_name?: string | null;
+  tag_line?: string | null;
   save_to_history?: boolean;
 }
 
 export interface ScoreboardPlayerRow {
   player_name: string;
-  tag_line?: string | unknown;
+  tag_line?: string | null;
   agent: string;
   team?: 'friendly' | 'enemy' | 'blue' | 'red' | 'unknown';
-  score?: number | unknown;
+  score?: number | null;
   kills: number;
   deaths: number;
   assists: number;
-  damage_per_round?: number | unknown;
-  first_bloods?: number | unknown;
-  plants?: number | unknown;
-  defuses?: number | unknown;
+  damage_per_round?: number | null;
+  first_bloods?: number | null;
+  plants?: number | null;
+  defuses?: number | null;
 }
 
 export interface SpikeEvent {
   event_type: 'plant' | 'defuse';
   round_time_millis: number;
-  site?: string | unknown;
-  player_puuid?: string | unknown;
-  player_name?: string | unknown;
-  player_team?: string | unknown;
+  site?: string | null;
+  player_puuid?: string | null;
+  player_name?: string | null;
+  player_team?: string | null;
   success?: boolean;
 }
 
@@ -435,23 +466,6 @@ export interface UtilityCoverage {
   recon_info: boolean;
   sentinel_anchor: boolean;
   entry_duelist: boolean;
-}
-
-export interface ChatMessage {
-  role: 'user' | 'assistant';
-  content: string;
-}
-
-export interface ChatRequest {
-  message: string;
-  history: ChatMessage[];
-  player: { game_name: string; tag_line: string; region: string } | null;
-}
-
-export interface ChatResponse {
-  reply: string;
-  model: string;
-  fallback_used: boolean;
 }
 
 export interface ValidationError {

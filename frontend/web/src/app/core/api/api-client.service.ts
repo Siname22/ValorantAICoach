@@ -8,7 +8,7 @@ import { Observable } from 'rxjs';
 import * as Models from './api-models';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class ApiClientService {
   private readonly http = inject(HttpClient);
@@ -36,28 +36,19 @@ export class ApiClientService {
   }
 
   getLinkedAccounts(): Observable<Models.LinkedAccountResponse[]> {
-    const url = `${this.baseUrl}/auth/me/accounts`;
-    return this.http.get<Models.LinkedAccountResponse[]>(url);
+    return this.http.get<Models.LinkedAccountResponse[]>(`${this.baseUrl}/auth/me/accounts`);
   }
 
-  linkAccount(
-    body: Models.LinkAccountRequest
-  ): Observable<Models.LinkedAccountResponse> {
-    const url = `${this.baseUrl}/auth/me/accounts`;
-    return this.http.post<Models.LinkedAccountResponse>(url, body);
+  linkAccount(body: Models.LinkAccountRequest): Observable<Models.LinkedAccountResponse> {
+    return this.http.post<Models.LinkedAccountResponse>(`${this.baseUrl}/auth/me/accounts`, body);
   }
 
   unlinkAccount(accountId: string): Observable<{ success: boolean }> {
-    const url = `${this.baseUrl}/auth/me/accounts/${accountId}`;
-    return this.http.delete<{ success: boolean }>(url);
+    return this.http.delete<{ success: boolean }>(`${this.baseUrl}/auth/me/accounts/${accountId}`);
   }
 
   // 2. Player Profile and Match telemetry
-  getPlayer(
-    gameName: string,
-    tagLine: string,
-    region?: string
-  ): Observable<Models.PlayerProfile> {
+  getPlayer(gameName: string, tagLine: string, region?: string): Observable<Models.PlayerProfile> {
     let params = new HttpParams();
     if (region) params = params.set('region', region);
     return this.http.get<Models.PlayerProfile>(
@@ -66,11 +57,7 @@ export class ApiClientService {
     );
   }
 
-  getPlayerRank(
-    gameName: string,
-    tagLine: string,
-    region?: string
-  ): Observable<Models.PlayerRank> {
+  getPlayerRank(gameName: string, tagLine: string, region?: string): Observable<Models.PlayerRank> {
     let params = new HttpParams();
     if (region) params = params.set('region', region);
     return this.http.get<Models.PlayerRank>(
@@ -93,10 +80,7 @@ export class ApiClientService {
     );
   }
 
-  getPlayerStats(
-    gameName: string,
-    tagLine: string
-  ): Observable<Models.PlayerStatsOverview> {
+  getPlayerStats(gameName: string, tagLine: string): Observable<Models.PlayerStatsOverview> {
     return this.http.get<Models.PlayerStatsOverview>(
       `${this.baseUrl}/players/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}/stats`
     );
@@ -176,20 +160,14 @@ export class ApiClientService {
     gameName: string,
     tagLine: string,
     region?: string
-  ): Observable<{
-    status: string;
-    new_report_generated: boolean;
-    report_id?: string;
-  }> {
+  ): Observable<{ status: string; new_report_generated: boolean; report_id?: string }> {
     let params = new HttpParams();
     if (region) params = params.set('region', region);
-    const url =
-      `${this.baseUrl}/players/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}/sync`;
-    return this.http.post<{
-      status: string;
-      new_report_generated: boolean;
-      report_id?: string;
-    }>(url, {}, { params });
+    return this.http.post<{ status: string; new_report_generated: boolean; report_id?: string }>(
+      `${this.baseUrl}/players/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}/sync`,
+      {},
+      { params }
+    );
   }
 
   // 4. Timeline & Economy Analytics
@@ -239,9 +217,7 @@ export class ApiClientService {
     );
   }
 
-  getCounterPicks(
-    body: Models.CounterPickRequest
-  ): Observable<Models.CounterPickResponse> {
+  getCounterPicks(body: Models.CounterPickRequest): Observable<Models.CounterPickResponse> {
     return this.http.post<Models.CounterPickResponse>(
       `${this.baseUrl}/recommendations/counter-picks`,
       body
@@ -272,15 +248,13 @@ export class ApiClientService {
     password?: string;
   }): Observable<Models.TokenResponse> {
     const payload: Models.UserLoginRequest = {
-      email: body.email ?? body.username ?? '',
+      email: body.username ?? body.email ?? '',
       password: body.password ?? '',
     };
     return this.login(payload);
   }
 
-  postVisionScoreboardAnalyze(
-    formData: FormData
-  ): Observable<Models.ScoreboardAnalysisResponse> {
+  postVisionScoreboardAnalyze(formData: FormData): Observable<Models.ScoreboardAnalysisResponse> {
     return this.http.post<Models.ScoreboardAnalysisResponse>(
       `${this.baseUrl}/vision/scoreboard/upload`,
       formData

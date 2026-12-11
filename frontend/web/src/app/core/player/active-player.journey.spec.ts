@@ -37,7 +37,7 @@ describe('Active player journey (summary -> matches -> reports)', () => {
     api.getPlayerProgression.and.returnValue(throwError(() => new Error('unavailable')));
     api.getPlayerMatches.and.callFake((n: string) =>
       of({
-        matches: [{ match_id: 'm-' + n, map_name: 'Map-' + n, agent_name: 'Agent-' + n, result: 'Victory', kills: 1, deaths: 0, assists: 0 } satisfies PlayerMatch],
+        matches: [{ match_id: 'm-' + n, mode: 'Competitive', timestamp: 0, map_name: 'Map-' + n, agent_name: 'Agent-' + n, result: 'Victory', kills: 1, deaths: 0, assists: 0 } satisfies PlayerMatch],
         count: 1,
       })
     );

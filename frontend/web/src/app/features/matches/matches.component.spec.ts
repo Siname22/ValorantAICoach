@@ -9,6 +9,8 @@ import { MatchTimelineResponse, PlayerMatch } from '../../core/api/api-models';
 const MATCH = {
   match_id: 'm-1',
   map_name: 'Ascent',
+  mode: 'Competitive',
+  timestamp: 0,
   agent_name: 'Jett',
   result: 'Victory',
   score: 284,
@@ -107,7 +109,8 @@ describe('MatchesComponent', () => {
     apiSpy.getMatchTimeline.and.returnValue(
       of({
         match_id: 'm-1',
-        total_rounds: 1,
+        map_name: 'Ascent',
+        summary: { total_rounds: 1 },
         rounds: [
           {
             round_num: 1,
@@ -120,7 +123,7 @@ describe('MatchesComponent', () => {
             spent_credits: 700,
           },
         ],
-      } as MatchTimelineResponse)
+      } satisfies MatchTimelineResponse)
     );
     const f = create();
     f.componentInstance.inspectTimeline('m-1');
@@ -142,7 +145,7 @@ describe('MatchesComponent', () => {
 
   it('reports an empty timeline instead of inventing rounds', () => {
     apiSpy.getMatchTimeline.and.returnValue(
-      of({ match_id: 'm-1', total_rounds: 0, rounds: [] } satisfies MatchTimelineResponse)
+      of({ match_id: 'm-1', map_name: 'Ascent', summary: { total_rounds: 0 }, rounds: [] } satisfies MatchTimelineResponse)
     );
     const f = create();
     f.componentInstance.inspectTimeline('m-1');

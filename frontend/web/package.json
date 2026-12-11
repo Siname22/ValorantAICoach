@@ -12,7 +12,7 @@
     "lint": "eslint src",
     "format:check": "prettier --check \"src/**/*.{ts,html,css}\"",
     "format:fix": "prettier --write \"src/**/*.{ts,html,css}\"",
-    "api:generate": "node scripts/generate-api.mjs",
+    "api:generate": "node scripts/generate-api.mjs && prettier --write src/app/core/api/api-models.ts src/app/core/api/api-client.service.ts",
     "e2e": "playwright test",
     "e2e:a11y": "playwright test tests/a11y.spec.ts"
   },

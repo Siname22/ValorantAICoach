@@ -4,6 +4,7 @@ import httpx
 import pytest
 import respx
 from backend.app.core.config import get_settings
+from backend.app.dependencies import provider_deps
 from backend.app.dependencies.auth_deps import get_current_user
 from backend.app.services.player_service import PlayerService
 from backend.main import app
@@ -12,6 +13,7 @@ from fastapi.testclient import TestClient
 
 @pytest.fixture
 def provider_environment(monkeypatch):
+    monkeypatch.setattr(provider_deps, "_HENRIK_ACTIVATION_ALLOWED", True)
     get_settings.cache_clear()
     monkeypatch.setenv("DATABASE_ENABLED", "false")
     for provider in ("RIOT", "HENRIK", "TRACKER"):
