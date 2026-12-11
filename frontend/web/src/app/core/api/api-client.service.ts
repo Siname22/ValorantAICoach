@@ -145,10 +145,13 @@ export class ApiClientService {
   getCoachingReport(
     gameName: string,
     tagLine: string,
-    reportId: string
+    reportId: string,
+    region: string
   ): Observable<Models.CoachingReportDetailResponse> {
+    const params = new HttpParams().set('region', region);
     return this.http.get<Models.CoachingReportDetailResponse>(
-      `${this.baseUrl}/players/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}/reports/${reportId}`
+      `${this.baseUrl}/players/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}/reports/${encodeURIComponent(reportId)}`,
+      { params }
     );
   }
 

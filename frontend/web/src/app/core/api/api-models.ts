@@ -15,7 +15,7 @@ export interface AgentCounterRecommendation {
 export interface AgentPerformanceSummary {
   matches_played: number;
   win_pct: number;
-  avg_kd: number;
+  avg_kd: number | null;
 }
 
 export interface Body_upload_scoreboard_file_vision_scoreboard_upload_post {
@@ -143,7 +143,7 @@ export interface MatchTimelineResponse {
 
 export interface MetricDataPoint {
   timestamp: number | string;
-  value: number;
+  value: number | null;
 }
 
 export interface PlayerIdentity {
@@ -210,10 +210,10 @@ export interface PlayerProfileResponse {
 
 export interface PlayerProgressionMetric {
   name: string;
-  current: number;
-  historical_avg: number;
-  trend: 'improving' | 'declining' | 'stable';
-  change_pct: number;
+  current: number | null;
+  historical_avg: number | null;
+  trend: 'improving' | 'declining' | 'stable' | 'insufficient_data';
+  change_pct: number | null;
   data_points?: MetricDataPoint[];
 }
 
@@ -227,6 +227,7 @@ export interface PlayerProgressionResponse {
   win_rate_metric: PlayerProgressionMetric;
   resolved_focus_areas?: string[];
   active_focus_areas?: string[];
+  focus_evaluations?: { id: string; status: string; conclusion: string }[];
   agent_trends?: Record<string, AgentPerformanceSummary>;
   trajectory_narrative: string;
   overall_trend?: string;
@@ -469,6 +470,7 @@ export interface CoachingReportSummary {
   strengths?: string;
   weaknesses?: string;
   payload?: Record<string, unknown>;
+  evidence?: Record<string, unknown>[];
   player_id?: string;
 }
 

@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, OnInit, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { BentoCardComponent } from '../../shared/ui/bento-card/bento-card.component';
 import { I18N_ES } from '../../core/i18n/es';
 import { ApiClientService } from '../../core/api/api-client.service';
 import { ActivePlayerService, parseRiotId } from '../../core/player/active-player.service';
+import { evidencedPriorities } from '../reports/report-detail.component';
+import { TokenService } from '../../core/auth/token.service';
 import {
   PlayerProfile,
   PlayerMatch,
@@ -550,14 +552,35 @@ export class SummaryComponent implements OnInit {
   readonly i18n = I18N_ES;
   private readonly api = inject(ApiClientService);
   private readonly activePlayer = inject(ActivePlayerService);
+  private readonly token = inject(TokenService);
+  private observedVersion = this.activePlayer.version();
+  private observedToken = this.token.currentToken();
+
+  constructor() {
+    effect(() => {
+      const version = this.activePlayer.version();
+      const token = this.token.currentToken();
+      if (version === this.observedVersion && token === this.observedToken) return;
+      this.observedVersion = version;
+      this.observedToken = token;
+      untracked(() => {
+        this.latestReport.set(null);
+        this.latestPlanItems.set([]);
+        this.playerProfile.set(null);
+        this.matches.set([]);
+      });
+    });
+  }
 
   searchQuery = '';
   selectedRegion = 'eu';
   readonly dataError = signal<string | null>(null);
   readonly planEmptyMessage = computed(() =>
-    this.playerProfile()
-      ? 'Aún no hay informe de coaching para este jugador. Genera uno en Informes.'
-      : 'Busca un jugador para ver su plan de mejora.'
+    this.latestReport()
+      ? 'El último informe no contiene prioridades con evidencia suficiente para mostrar un plan.'
+      : this.playerProfile()
+        ? 'Aún no hay informe de coaching para este jugador. Genera uno en Informes.'
+        : 'Busca un jugador para ver su plan de mejora.'
   );
 
   ngOnInit(): void {
@@ -605,34 +628,15 @@ export class SummaryComponent implements OnInit {
 
   readonly economyTrendSummary = computed(() => {
     const report = this.latestReport();
-    if (report && report.payload) {
-      const flaws = (report.payload['critical_flaws'] as string[]) || [];
-      const econFlaw = flaws.find((f: string) => f.toLowerCase().includes('econom'));
-      if (econFlaw) {
-        return `Diagnóstico del coach: ${econFlaw}`;
-      }
-      const plan = (report.payload['training_plan'] as string[]) || [];
-      const econPlan = plan.find((p: string) => p.toLowerCase().includes('finanzas') || p.toLowerCase().includes('econom'));
-      if (econPlan) {
-        return `Recomendación financiera: ${econPlan}`;
-      }
+    if (report) {
+      const priority = evidencedPriorities({ payload: report.payload ?? {}, evidence: report.evidence })
+        .find((item) => item.focus === 'economy');
+      if (priority) return `Diagnóstico del informe: ${priority.conclusion}. Evidencia: ${priority.evidence[0]}`;
     }
     return 'Sin telemetría económica suficiente. Sincroniza partidas o genera un informe táctico para analizar la disciplina de compra.';
   });
 
   readonly economyRoundsSummary = computed(() => {
-    const report = this.latestReport();
-    if (report && report.payload) {
-      const plan = (report.payload['training_plan'] as string[]) || [];
-      const econPlan = plan.find((p: string) => p.toLowerCase().includes('finanzas') || p.toLowerCase().includes('econom'));
-      if (econPlan) {
-        return `Análisis de la última partida: ${econPlan}`;
-      }
-      const summary = report.summary || (report.payload['executive_summary'] as string);
-      if (summary) {
-        return `Resumen táctico de partida: ${summary.slice(0, 140)}...`;
-      }
-    }
     const m = this.matches();
     if (m.length > 0) {
       const last = m[0];
@@ -643,12 +647,10 @@ export class SummaryComponent implements OnInit {
 
   readonly roleCoachSummary = computed(() => {
     const report = this.latestReport();
-    if (report && report.payload) {
-      const flaws = (report.payload['critical_flaws'] as string[]) || [];
-      const roleFlaw = flaws.find((f: string) => f.toLowerCase().includes('rol'));
-      if (roleFlaw) {
-        return `Diagnóstico de rol: ${roleFlaw}`;
-      }
+    if (report) {
+      const priority = evidencedPriorities({ payload: report.payload ?? {}, evidence: report.evidence })
+        .find((item) => item.focus === 'role');
+      if (priority) return `Diagnóstico de rol del informe: ${priority.conclusion}. Evidencia: ${priority.evidence[0]}`;
     }
     const m = this.matches();
     if (m.length > 0) {
@@ -684,6 +686,7 @@ export class SummaryComponent implements OnInit {
 
     // Switching player: drop everything that belonged to the previous one.
     this.activePlayer.set({ gameName, tagLine, region });
+    this.observedVersion = this.activePlayer.version();
     const version = this.activePlayer.version();
     this.playerProfile.set(null);
     this.matches.set([]);
@@ -757,34 +760,22 @@ export class SummaryComponent implements OnInit {
   }
 
   private loadCoachingReport(gameName: string, tagLine: string, region: string, version: number): void {
+    const token = this.token.getToken();
     this.api.getCoachingReports(gameName, tagLine, 1, region).subscribe({
       next: (res: { reports: CoachingReportSummary[]; count: number }) => {
-        if (!this.activePlayer.isCurrent(gameName, tagLine, region, version)) return;
+        if (token !== this.token.getToken() || !this.activePlayer.isCurrent(gameName, tagLine, region, version)) return;
         if (res.reports && res.reports.length > 0) {
           const report = res.reports[0];
           this.latestReport.set(report);
-          const payload = report.payload || {};
-          const strengths = report.strengths || (Array.isArray(payload['key_strengths']) ? (payload['key_strengths'] as string[]).join(', ') : '');
-          const weaknesses = report.weaknesses || (Array.isArray(payload['critical_flaws']) ? (payload['critical_flaws'] as string[]).join(', ') : '');
-          const summary = report.summary || (typeof payload['executive_summary'] === 'string' ? payload['executive_summary'] : '');
-
-          const items: { title: string; description: string }[] = [];
-          if (strengths) {
-            items.push({ title: 'Fortaleza clave', description: strengths.slice(0, 120) });
-          }
-          if (weaknesses) {
-            items.push({ title: 'Área de mejora', description: weaknesses.slice(0, 120) });
-          }
-          if (summary) {
-            items.push({ title: 'Recomendación táctica', description: summary.slice(0, 120) });
-          }
-          if (items.length > 0) {
-            this.latestPlanItems.set(items);
-          }
+          const priorities = evidencedPriorities({ payload: report.payload ?? {}, evidence: report.evidence });
+          this.latestPlanItems.set(priorities.map((item) => ({
+            title: item.conclusion,
+            description: `Evidencia: ${item.evidence.join('; ')}${item.exercise ? `. Ejercicio: ${item.exercise}` : ''}`,
+          })));
         }
       },
       error: () => {
-        if (this.activePlayer.isCurrent(gameName, tagLine, region, version)) {
+        if (token === this.token.getToken() && this.activePlayer.isCurrent(gameName, tagLine, region, version)) {
           this.dataError.set('No se pudo cargar el último informe.');
         }
       },

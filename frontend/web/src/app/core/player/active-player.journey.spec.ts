@@ -27,6 +27,7 @@ describe('Active player journey (summary -> matches -> reports)', () => {
       'getPlayerMatches',
       'getPlayerStats',
       'getCoachingReports',
+      'getCoachingReport',
       'getPlayerProgression',
     ]);
     api.getPlayer.and.callFake((n: string, t: string, r?: string) => of(profile(n, t, r || '')));
@@ -42,6 +43,9 @@ describe('Active player journey (summary -> matches -> reports)', () => {
     );
     api.getCoachingReports.and.callFake((n: string) =>
       of({ reports: [{ id: 'r-' + n, summary: 'Informe de ' + n, created_at: '2026-11-20T10:00:00Z' }], count: 1 })
+    );
+    api.getCoachingReport.and.callFake((n: string, _tag: string, id: string) =>
+      of({ id, payload: { grounded_priorities: [{ area: 'combat', conclusion: 'Informe de ' + n, evidence: [{ metric: 'kd_ratio', value: 0.8 }] }] }, evidence: [{ metric: 'kd_ratio', value: 0.8 }] })
     );
 
     await TestBed.configureTestingModule({
@@ -85,6 +89,7 @@ describe('Active player journey (summary -> matches -> reports)', () => {
     expect(rt).toContain('Alpha#EU1');
     expect(rt).toContain('Informe de Alpha');
     expect(api.getCoachingReports).toHaveBeenCalledWith('Alpha', 'EU1', 20, 'eu');
+    expect(api.getCoachingReport).toHaveBeenCalledWith('Alpha', 'EU1', 'r-Alpha', 'eu');
   });
 
   it('switching player replaces the data in every screen (no leftovers from the previous one)', () => {
@@ -101,6 +106,7 @@ describe('Active player journey (summary -> matches -> reports)', () => {
     expect(rt).toContain('Informe de Beta');
     expect(rt).not.toContain('Alpha');
     expect(api.getCoachingReports).toHaveBeenCalledWith('Beta', 'NA2', 20, 'na');
+    expect(api.getCoachingReport).toHaveBeenCalledWith('Beta', 'NA2', 'r-Beta', 'na');
   });
 
   it('summary restores the same identity when the user navigates back to it', () => {

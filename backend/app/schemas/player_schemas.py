@@ -137,21 +137,21 @@ class MetricDataPoint(BaseModel):
     """Single historical metric measurement."""
 
     timestamp: int | str = Field(..., description="Match timestamp")
-    value: float = Field(..., description="Metric value at this point in time")
+    value: float | None = Field(..., description="Metric value at this point in time")
 
 
 class PlayerProgressionMetric(BaseModel):
     """Trajectory tracking for a key performance indicator."""
 
     name: str = Field(..., description="Metric label")
-    current: float = Field(..., description="Current value from recent matches")
-    historical_avg: float = Field(
+    current: float | None = Field(..., description="Current value from recent matches")
+    historical_avg: float | None = Field(
         ..., description="Historical average across all analyzed matches"
     )
-    trend: Literal["improving", "declining", "stable"] = Field(
+    trend: Literal["improving", "declining", "stable", "insufficient_data"] = Field(
         ..., description="Directional trend"
     )
-    change_pct: float = Field(
+    change_pct: float | None = Field(
         ..., description="Percentage change from baseline to recent"
     )
     data_points: list[MetricDataPoint] = Field(
@@ -164,7 +164,20 @@ class AgentPerformanceSummary(BaseModel):
 
     matches_played: int = Field(..., description="Matches played with this agent")
     win_pct: float = Field(..., description="Win rate percentage")
-    avg_kd: float = Field(..., description="Average K/D ratio")
+    avg_kd: float | None = Field(..., description="Aggregate K/D ratio")
+
+
+class FocusEvaluation(BaseModel):
+    id: str
+    status: Literal[
+        "active",
+        "evaluated",
+        "not_evaluable",
+        "outside_ranking",
+        "historical_unverifiable",
+        "resolved",
+    ]
+    conclusion: str
 
 
 class PlayerProgressionResponse(BaseModel):
@@ -187,6 +200,7 @@ class PlayerProgressionResponse(BaseModel):
         default_factory=list,
         description="Current areas requiring coaching intervention",
     )
+    focus_evaluations: list[FocusEvaluation] = Field(default_factory=list)
     agent_trends: dict[str, AgentPerformanceSummary] = Field(
         default_factory=dict,
         description="Per-agent performance breakdowns",

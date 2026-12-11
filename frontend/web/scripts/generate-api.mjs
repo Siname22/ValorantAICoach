@@ -12,6 +12,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const openApiCandidates = [
+  ...(process.env.VAC_OPENAPI_PATH ? [path.resolve(process.env.VAC_OPENAPI_PATH)] : []),
   path.resolve(__dirname, '../../../openapi.json'),
   path.resolve(__dirname, '../../openapi.json'),
   path.resolve(__dirname, '../openapi.json'),
@@ -33,7 +34,9 @@ if (!openApiPath) {
 const openApiRaw = fs.readFileSync(openApiPath, 'utf-8');
 const spec = JSON.parse(openApiRaw);
 
-const outputDir = path.resolve(__dirname, '../src/app/core/api');
+const outputDir = process.env.VAC_API_OUTPUT_DIR
+  ? path.resolve(process.env.VAC_API_OUTPUT_DIR)
+  : path.resolve(__dirname, '../src/app/core/api');
 if (!fs.existsSync(outputDir)) {
   fs.mkdirSync(outputDir, { recursive: true });
 }
@@ -61,6 +64,9 @@ function resolveType(prop) {
   }
   if (prop.type === 'boolean') {
     return 'boolean';
+  }
+  if (prop.type === 'null') {
+    return 'null';
   }
   if (prop.type === 'array') {
     return `${resolveType(prop.items)}[]`;
@@ -92,10 +98,15 @@ for (const [name, schema] of Object.entries(schemas)) {
     for (const [propName, propDef] of Object.entries(props)) {
       const isReq = required.has(propName);
       const optional = isReq ? '' : '?';
-      modelsContent += `  ${propName}${optional}: ${resolveType(propDef)};\n`;
+      const propertyType = name === 'ChatRequest' && propName === 'player'
+        ? '{ game_name: string; tag_line: string; region: string } | null'
+        : resolveType(propDef);
+      modelsContent += `  ${propName}${optional}: ${propertyType};\n`;
     }
     if (name === 'PlayerMatch') {
       modelsContent += `  headshots?: number;\n  created_at?: string;\n`;
+    } else if (name === 'PlayerProgressionResponse') {
+      modelsContent += `  overall_trend?: string;\n`;
     } else if (name === 'RoundTimeline') {
       modelsContent += `  round_number?: number;\n  result?: 'Won' | 'Lost' | string;\n  loadout_value?: number;\n  spent_credits?: number;\n`;
     } else if (name === 'UserResponse') {
@@ -109,14 +120,27 @@ for (const [name, schema] of Object.entries(schemas)) {
 
 modelsContent += `
 // --- Compatibility aliases / extensions for UI code ---
-export type CoachingReportSummary = CoachingReportResponse & {
+export interface CoachingReportSummary {
+  id: string;
+  created_at?: string;
   summary?: string;
   strengths?: string;
   weaknesses?: string;
-};
+  payload?: Record<string, unknown>;
+  evidence?: Record<string, unknown>[];
+  player_id?: string;
+}
 
 export type PlayerProfile = PlayerProfileResponse;
 export type VisionAnalysisResponse = ScoreboardAnalysisResponse;
+export type RegisterRequest = UserRegisterRequest;
+export type LoginRequest = UserLoginRequest;
+export type LinkedAccountResponse = LinkedPlayerAccountResponse;
+export type LinkAccountRequest = LinkPlayerAccountRequest;
+export type CoachingReportDetailResponse = CoachingReportResponse & {
+  status?: string;
+  report?: CoachingReportResponse;
+};
 `;
 
 fs.writeFileSync(path.join(outputDir, 'api-models.ts'), modelsContent, 'utf-8');
@@ -141,6 +165,10 @@ export class ApiClientService {
   private readonly baseUrl = '/v1';
 
   // 1. Auth endpoints
+  chat(body: Models.ChatRequest): Observable<Models.ChatResponse> {
+    return this.http.post<Models.ChatResponse>(\`\${this.baseUrl}/coach/chat\`, body);
+  }
+
   register(body: Models.RegisterRequest): Observable<Models.UserResponse> {
     return this.http.post<Models.UserResponse>(\`\${this.baseUrl}/auth/register\`, body);
   }
@@ -166,16 +194,21 @@ export class ApiClientService {
   }
 
   // 2. Player Profile and Match telemetry
-  getPlayer(gameName: string, tagLine: string): Observable<Models.PlayerProfile> {
-    return this.http.get<Models.PlayerProfile>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}\`);
+  getPlayer(gameName: string, tagLine: string, region?: string): Observable<Models.PlayerProfile> {
+    let params = new HttpParams();
+    if (region) params = params.set('region', region);
+    return this.http.get<Models.PlayerProfile>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}\`, { params });
   }
 
-  getPlayerRank(gameName: string, tagLine: string): Observable<Models.PlayerRank> {
-    return this.http.get<Models.PlayerRank>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/rank\`);
+  getPlayerRank(gameName: string, tagLine: string, region?: string): Observable<Models.PlayerRank> {
+    let params = new HttpParams();
+    if (region) params = params.set('region', region);
+    return this.http.get<Models.PlayerRank>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/rank\`, { params });
   }
 
-  getPlayerMatches(gameName: string, tagLine: string, limit: number = 5): Observable<{ matches: Models.PlayerMatch[], count: number }> {
-    const params = new HttpParams().set('limit', limit.toString());
+  getPlayerMatches(gameName: string, tagLine: string, limit: number = 5, region?: string): Observable<{ matches: Models.PlayerMatch[], count: number }> {
+    let params = new HttpParams().set('limit', limit.toString());
+    if (region) params = params.set('region', region);
     return this.http.get<{ matches: Models.PlayerMatch[], count: number }>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/matches\`, { params });
   }
 
@@ -183,31 +216,40 @@ export class ApiClientService {
     return this.http.get<Models.PlayerStatsOverview>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/stats\`);
   }
 
-  getPlayerOverview(gameName: string, tagLine: string): Observable<Models.CompletePlayerProfile> {
-    return this.http.get<Models.CompletePlayerProfile>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/overview\`);
+  getPlayerOverview(gameName: string, tagLine: string, region?: string, limit: number = 10): Observable<Models.CompletePlayerProfile> {
+    let params = new HttpParams().set('limit', limit.toString());
+    if (region) params = params.set('region', region);
+    return this.http.get<Models.CompletePlayerProfile>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/overview\`, { params });
   }
 
   // 3. Coaching Reports & Progression
-  getCoachingReports(gameName: string, tagLine: string, limit: number = 5): Observable<{ reports: Models.CoachingReportSummary[], count: number }> {
-    const params = new HttpParams().set('limit', limit.toString());
+  getCoachingReports(gameName: string, tagLine: string, limit: number = 5, region?: string): Observable<{ reports: Models.CoachingReportSummary[], count: number }> {
+    let params = new HttpParams().set('limit', limit.toString());
+    if (region) params = params.set('region', region);
     return this.http.get<{ reports: Models.CoachingReportSummary[], count: number }>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/reports\`, { params });
   }
 
-  generateCoachingReport(gameName: string, tagLine: string, limit: number = 5): Observable<Models.CoachingReportDetailResponse> {
-    const params = new HttpParams().set('limit', limit.toString());
+  generateCoachingReport(gameName: string, tagLine: string, limit: number = 5, region?: string): Observable<Models.CoachingReportDetailResponse> {
+    let params = new HttpParams().set('limit', limit.toString());
+    if (region) params = params.set('region', region);
     return this.http.post<Models.CoachingReportDetailResponse>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/reports\`, {}, { params });
   }
 
-  getCoachingReport(gameName: string, tagLine: string, reportId: string): Observable<Models.CoachingReportDetailResponse> {
-    return this.http.get<Models.CoachingReportDetailResponse>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/reports/\${reportId}\`);
+  getCoachingReport(gameName: string, tagLine: string, reportId: string, region: string): Observable<Models.CoachingReportDetailResponse> {
+    const params = new HttpParams().set('region', region);
+    return this.http.get<Models.CoachingReportDetailResponse>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/reports/\${encodeURIComponent(reportId)}\`, { params });
   }
 
-  getPlayerProgression(gameName: string, tagLine: string): Observable<Models.PlayerProgressionResponse> {
-    return this.http.get<Models.PlayerProgressionResponse>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/progression\`);
+  getPlayerProgression(gameName: string, tagLine: string, region?: string): Observable<Models.PlayerProgressionResponse> {
+    let params = new HttpParams();
+    if (region) params = params.set('region', region);
+    return this.http.get<Models.PlayerProgressionResponse>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/progression\`, { params });
   }
 
-  syncPlayer(gameName: string, tagLine: string): Observable<{ status: string, new_report_generated: boolean, report_id?: string }> {
-    return this.http.post<{ status: string, new_report_generated: boolean, report_id?: string }>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/sync\`, {});
+  syncPlayer(gameName: string, tagLine: string, region?: string): Observable<{ status: string, new_report_generated: boolean, report_id?: string }> {
+    let params = new HttpParams();
+    if (region) params = params.set('region', region);
+    return this.http.post<{ status: string, new_report_generated: boolean, report_id?: string }>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/sync\`, {}, { params });
   }
 
   // 4. Timeline & Economy Analytics
@@ -237,6 +279,7 @@ export class ApiClientService {
 
   getCounterPicks(body: Models.CounterPickRequest): Observable<Models.CounterPickResponse> {
     return this.http.post<Models.CounterPickResponse>(\`\${this.baseUrl}/recommendations/counter-picks\`, body);
+  }
 
   // --- Compatibility wrappers for UI code ---
 
@@ -267,7 +310,7 @@ export class ApiClientService {
     );
   }
 }
-\`;
+`;
 
 fs.writeFileSync(path.join(outputDir, 'api-client.service.ts'), clientContent, 'utf-8');
 console.log(`Generated ApiClientService in ${path.join(outputDir, 'api-client.service.ts')}`);

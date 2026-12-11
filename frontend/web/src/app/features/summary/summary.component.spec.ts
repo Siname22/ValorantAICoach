@@ -5,6 +5,7 @@ import { SummaryComponent } from './summary.component';
 import { ApiClientService } from '../../core/api/api-client.service';
 import { of, Subject } from 'rxjs';
 import { PlayerProfile } from '../../core/api/api-models';
+import { TokenService } from '../../core/auth/token.service';
 
 describe('SummaryComponent', () => {
   let component: SummaryComponent;
@@ -374,5 +375,84 @@ describe('SummaryComponent', () => {
     fixture.detectChanges();
     const trendDesc = fixture.nativeElement.querySelector('#econ-trend-desc');
     expect(trendDesc.textContent).not.toContain('72.5%');
+  });
+
+  it('shows at most two plan priorities from the API when each has evidence', () => {
+    component.searchQuery = 'Alpha#TAG';
+    apiSpy.getPlayer.and.returnValue(of({ game_name: 'Alpha', tag_line: 'TAG', region: 'eu' }));
+    apiSpy.getPlayerMatches.and.returnValue(of({ matches: [], count: 0 }));
+    apiSpy.getCoachingReports.and.returnValue(of({ reports: [{
+      id: 'report-a', payload: {
+        grounded_priorities: [
+          { area: 'combat', conclusion: 'K/D observado: 0.8', evidence: [{ metric: 'kd_ratio', value: 0.8 }], exercise: 'práctica de duelos' },
+          { area: 'economy', conclusion: 'Compra forzada registrada', evidence: [{ type: 'force_buy_risk', remaining: 200 }], exercise: 'revisión de compra' },
+          { area: 'role', conclusion: 'Rol: revisar apoyo', evidence: [{ role: 'Initiator', role_score: 60 }] },
+        ],
+      },
+      evidence: [
+        { metric: 'kd_ratio', value: 0.8 },
+        { economy_rating: 55, force_buys: 2 },
+        { role: 'Initiator', role_score: 60 },
+      ],
+    }], count: 1 }));
+    component.onSearch();
+    fixture.detectChanges();
+    const plan = fixture.nativeElement.querySelector('.plan-list') as HTMLElement;
+    expect(plan.querySelectorAll('li').length).toBe(2);
+    expect(plan.textContent).toContain('K/D: 0.8');
+    expect(plan.textContent).toContain('práctica de duelos');
+    expect(plan.textContent).not.toContain('Rol: revisar apoyo');
+    expect(component.economyTrendSummary()).toContain('Compra forzada registrada');
+  });
+
+  it('withholds report advice when the API supplies no measurable evidence', () => {
+    component.searchQuery = 'Alpha#TAG';
+    apiSpy.getPlayer.and.returnValue(of({ game_name: 'Alpha', tag_line: 'TAG', region: 'eu' }));
+    apiSpy.getPlayerMatches.and.returnValue(of({ matches: [], count: 0 }));
+    apiSpy.getCoachingReports.and.returnValue(of({ reports: [{
+      id: 'report-b', payload: {
+        critical_flaws: ['Economía: afirmación sin soporte'],
+        training_plan: ['Finanzas: consejo sin soporte'],
+      }, evidence: [],
+    }], count: 1 }));
+    component.onSearch();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.plan-list')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('evidencia suficiente');
+    expect(fixture.nativeElement.textContent).not.toContain('consejo sin soporte');
+  });
+
+  it('clears a previous account plan when the session ends', () => {
+    const token = TestBed.inject(TokenService);
+    token.setToken('account-a');
+    fixture.detectChanges();
+    component.latestReport.set({ id: 'private', payload: {} });
+    component.latestPlanItems.set([{ title: 'Private', description: 'Previous plan' }]);
+    fixture.detectChanges();
+
+    token.clearToken();
+    fixture.detectChanges();
+
+    expect(component.latestReport()).toBeNull();
+    expect(component.latestPlanItems()).toEqual([]);
+    expect(fixture.nativeElement.textContent).not.toContain('Previous plan');
+  });
+
+  it('ignores a late report from an earlier account with the same player selected', () => {
+    const pending = new Subject<{ reports: import('../../core/api/api-models').CoachingReportSummary[]; count: number }>();
+    const token = TestBed.inject(TokenService);
+    token.setToken('account-a');
+    component.searchQuery = 'Alpha#TAG';
+    apiSpy.getPlayer.and.returnValue(of({ game_name: 'Alpha', tag_line: 'TAG', region: 'eu' }));
+    apiSpy.getPlayerMatches.and.returnValue(of({ matches: [], count: 0 }));
+    apiSpy.getCoachingReports.and.returnValue(pending);
+    component.onSearch();
+    token.setToken('account-b');
+    fixture.detectChanges();
+    pending.next({ reports: [{ id: 'old', payload: {
+      grounded_priorities: [{ area: 'combat', conclusion: 'Old', evidence: [{ metric: 'kd_ratio', value: 0.7 }] }],
+    } }], count: 1 });
+    expect(component.latestReport()).toBeNull();
+    expect(component.latestPlanItems()).toEqual([]);
   });
 });

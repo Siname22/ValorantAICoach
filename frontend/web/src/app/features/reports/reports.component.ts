@@ -1,11 +1,13 @@
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { FormsModule } from '@angular/forms';
 import { BentoCardComponent } from '../../shared/ui/bento-card/bento-card.component';
 import { I18N_ES } from '../../core/i18n/es';
 import { ApiClientService } from '../../core/api/api-client.service';
 import { ActivePlayerService } from '../../core/player/active-player.service';
+import { TokenService } from '../../core/auth/token.service';
+import { timeout } from 'rxjs';
+import { ReportDetailComponent } from './report-detail.component';
 import {
   CoachingReportDetailResponse,
   CoachingReportSummary,
@@ -13,17 +15,18 @@ import {
 } from '../../core/api/api-models';
 
 /** Normalizes a stored report (flat fields or orchestrator payload) into a list item. */
-type ReportLike = Pick<CoachingReportSummary, 'id' | 'created_at' | 'summary' | 'strengths' | 'weaknesses' | 'payload'>;
+type ReportLike = Pick<CoachingReportSummary, 'id' | 'summary' | 'strengths' | 'weaknesses' | 'payload'>
+  & { created_at?: string | null };
 
 export function toReportSummary(rep: ReportLike): CoachingReportSummary {
   const payload = rep.payload || {};
-  const join = (v: unknown): string => (Array.isArray(v) ? v.join('. ') : v ? String(v) : '');
+  const join = (v: unknown): string => (Array.isArray(v) ? v.filter((item): item is string => typeof item === 'string').join('. ') : typeof v === 'string' ? v : '');
+  const summary = [rep.summary, payload['executive_summary'], payload['summary']]
+    .find((value): value is string => typeof value === 'string' && !!value.trim());
   return {
     id: rep.id,
-    created_at: rep.created_at,
-    summary: String(
-      rep.summary || payload['executive_summary'] || payload['summary'] || 'Informe táctico'
-    ),
+    created_at: rep.created_at ?? undefined,
+    summary: summary || 'Informe sin resumen disponible',
     strengths: rep.strengths || join(payload['key_strengths'] ?? payload['strengths']),
     weaknesses: rep.weaknesses || join(payload['critical_flaws'] ?? payload['weaknesses']),
   };
@@ -32,7 +35,7 @@ export function toReportSummary(rep: ReportLike): CoachingReportSummary {
 @Component({
   selector: 'app-reports',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, BentoCardComponent],
+  imports: [CommonModule, RouterLink, BentoCardComponent, ReportDetailComponent],
   template: `
     <div class="reports-page">
       <app-bento-card span="full" customId="reports-heading">
@@ -40,7 +43,7 @@ export function toReportSummary(rep: ReportLike): CoachingReportSummary {
           <div>
             <h1 id="reports-heading" class="page-title">{{ i18n.nav.reports }}</h1>
             <p class="page-subtitle">
-              Evaluación táctica multi-agente basada en Match Analyst, Economy Coach, Role Coach y Report Writer.
+              Informe de partidas competitivas con métricas verificables y límites explícitos.
             </p>
             @if (player(); as p) {
               <p class="active-player" data-testid="active-player">
@@ -56,7 +59,7 @@ export function toReportSummary(rep: ReportLike): CoachingReportSummary {
               (click)="onGenerateReport()"
               [disabled]="generating() || !player()"
             >
-              {{ generating() ? 'Generando análisis IA...' : '⚡ Generar Nuevo Informe' }}
+              {{ generating() ? 'Generando informe...' : '⚡ Generar Nuevo Informe' }}
             </button>
           </div>
         </div>
@@ -68,36 +71,20 @@ export function toReportSummary(rep: ReportLike): CoachingReportSummary {
         }
       </app-bento-card>
 
-      <!-- 4 Specialized Agents Overview Cards Grid -->
-      <div class="agents-grid">
-        <!-- Match Analyst -->
-        <app-bento-card title="Match Analyst" subtitle="Patrones tácticos y duelismo">
-          <p class="agent-desc">
-            Describe aperturas de sitio, primeros intercambios (First Bloods) y retomas post-plant cuando hay datos suficientes.
-          </p>
-        </app-bento-card>
-
-        <!-- Economy Coach -->
-        <app-bento-card title="Economy Coach" subtitle="Gestión de banca y compras de equipo">
-          <p class="agent-desc">
-            Supervisa la disciplina en rondas semi-eco, fuerza compras sincronizadas y minimiza pérdidas innecesarias de créditos.
-          </p>
-        </app-bento-card>
-
-        <!-- Role Coach -->
-        <app-bento-card title="Role Coach" subtitle="Alineación al rol del agente">
-          <p class="agent-desc">
-            Optimiza el uso de utilidad táctica, posicionamiento de ancla en defensa y timing de apoyo en ataques coordinados.
-          </p>
-        </app-bento-card>
-
-        <!-- Report Writer -->
-        <app-bento-card title="Report Writer" subtitle="Síntesis estratégica ejecutable">
-          <p class="agent-desc">
-            Consolida las métricas de todos los agentes en recomendaciones accionables para tu próxima partida.
-          </p>
-        </app-bento-card>
-      </div>
+      <app-bento-card span="full" title="Conclusiones y plan" subtitle="Contenido del informe guardado">
+        @if (loadingDetail()) {
+          <p role="status" data-testid="detail-loading">Cargando informe...</p>
+        } @else if (detailError()) {
+          <div role="alert" data-testid="detail-error">
+            <p>{{ detailError() }}</p>
+            <button type="button" class="btn-primary" (click)="retryDetail()">Reintentar</button>
+          </div>
+        } @else if (selectedReport()) {
+          <app-report-detail [report]="selectedReport()!" />
+        } @else {
+          <p data-testid="detail-empty">Selecciona un informe del historial o genera uno nuevo.</p>
+        }
+      </app-bento-card>
 
       <!-- Progression Overview -->
       @if (progression()) {
@@ -129,15 +116,8 @@ export function toReportSummary(rep: ReportLike): CoachingReportSummary {
             <li class="report-item">
               <div class="report-info">
                 <span class="report-date">{{ r.created_at | date:'dd/MM/yyyy HH:mm' }}</span>
-                <h2 class="report-summary-title">{{ r.summary }}</h2>
-                <div class="report-points">
-                  @if (r.strengths) {
-                    <span class="tag-strength">Fortalezas: {{ r.strengths }}</span>
-                  }
-                  @if (r.weaknesses) {
-                    <span class="tag-weakness">A mejorar: {{ r.weaknesses }}</span>
-                  }
-                </div>
+                <h2 class="report-summary-title">Informe guardado</h2>
+                <button type="button" class="btn-primary" (click)="openReport(r.id)">Abrir informe</button>
               </div>
             </li>
           } @empty {
@@ -263,11 +243,13 @@ export function toReportSummary(rep: ReportLike): CoachingReportSummary {
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ReportsComponent implements OnInit {
+export class ReportsComponent {
   private readonly api = inject(ApiClientService);
   private readonly activePlayer = inject(ActivePlayerService);
+  private readonly token = inject(TokenService);
   private historyRequestVersion = 0;
   private progressionRequestVersion = 0;
+  private detailRequestVersion = 0;
   readonly i18n = I18N_ES;
 
   readonly player = this.activePlayer.player;
@@ -277,31 +259,49 @@ export class ReportsComponent implements OnInit {
   readonly loadingHistory = signal(false);
   readonly historyError = signal<string | null>(null);
   readonly progression = signal<PlayerProgressionResponse | null>(null);
+  readonly selectedReport = signal<CoachingReportDetailResponse | null>(null);
+  readonly selectedReportId = signal<string | null>(null);
+  readonly loadingDetail = signal(false);
+  readonly detailError = signal<string | null>(null);
 
-  ngOnInit(): void {
-    this.loadHistory();
+  constructor() {
+    effect(() => {
+      this.activePlayer.version();
+      this.token.currentToken();
+      untracked(() => this.loadHistory());
+    });
   }
 
   loadHistory(): void {
     const requestVersion = ++this.historyRequestVersion;
     const p = this.activePlayer.player();
     const version = this.activePlayer.version();
+    const token = this.token.getToken();
     this.reports.set([]);
     this.progression.set(null);
     this.historyError.set(null);
+    this.statusMessage.set('');
+    this.generating.set(false);
+    ++this.detailRequestVersion;
+    this.selectedReport.set(null);
+    this.selectedReportId.set(null);
+    this.detailError.set(null);
+    this.loadingDetail.set(false);
+    this.loadingHistory.set(false);
     if (!p) return;
 
     this.loadingHistory.set(true);
     this.api.getCoachingReports(p.gameName, p.tagLine, 20, p.region).subscribe({
       next: (res: { reports: CoachingReportSummary[]; count: number }) => {
-        if (requestVersion !== this.historyRequestVersion ||
+        if (requestVersion !== this.historyRequestVersion || token !== this.token.getToken() ||
             !this.activePlayer.isCurrent(p.gameName, p.tagLine, p.region, version)) return;
         this.reports.set((res.reports || []).map(toReportSummary));
         this.loadingHistory.set(false);
         this.loadProgression(version);
+        if (this.reports().length) this.openReport(this.reports()[0].id);
       },
       error: () => {
-        if (requestVersion !== this.historyRequestVersion ||
+        if (requestVersion !== this.historyRequestVersion || token !== this.token.getToken() ||
             !this.activePlayer.isCurrent(p.gameName, p.tagLine, p.region, version)) return;
         this.loadingHistory.set(false);
         this.historyError.set(
@@ -312,13 +312,46 @@ export class ReportsComponent implements OnInit {
     });
   }
 
+  openReport(reportId: string): void {
+    const p = this.activePlayer.player();
+    if (!p) return;
+    const requestVersion = ++this.detailRequestVersion;
+    const version = this.activePlayer.version();
+    const token = this.token.getToken();
+    this.selectedReportId.set(reportId);
+    this.selectedReport.set(null);
+    this.detailError.set(null);
+    this.loadingDetail.set(true);
+    this.api.getCoachingReport(p.gameName, p.tagLine, reportId, p.region).pipe(timeout(15_000)).subscribe({
+      next: (report) => {
+        if (requestVersion !== this.detailRequestVersion || token !== this.token.getToken() ||
+            !this.activePlayer.isCurrent(p.gameName, p.tagLine, p.region, version)) return;
+        this.loadingDetail.set(false);
+        this.selectedReport.set(report?.id === reportId ? report : null);
+        if (!this.selectedReport()) this.detailError.set('El servidor no devolvió el informe solicitado.');
+      },
+      error: () => {
+        if (requestVersion !== this.detailRequestVersion || token !== this.token.getToken() ||
+            !this.activePlayer.isCurrent(p.gameName, p.tagLine, p.region, version)) return;
+        this.loadingDetail.set(false);
+        this.detailError.set('No se pudo recuperar el informe para este jugador y región.');
+      },
+    });
+  }
+
+  retryDetail(): void {
+    const id = this.selectedReportId();
+    if (id) this.openReport(id);
+  }
+
   loadProgression(version = this.activePlayer.version()): void {
     const requestVersion = ++this.progressionRequestVersion;
     const p = this.activePlayer.player();
     if (!p) return;
+    const token = this.token.getToken();
     this.api.getPlayerProgression(p.gameName, p.tagLine, p.region).subscribe({
       next: (prog: PlayerProgressionResponse) => {
-        if (requestVersion === this.progressionRequestVersion &&
+        if (requestVersion === this.progressionRequestVersion && token === this.token.getToken() &&
             this.activePlayer.isCurrent(p.gameName, p.tagLine, p.region, version)) this.progression.set(prog);
       },
       error: () => {
@@ -331,25 +364,55 @@ export class ReportsComponent implements OnInit {
     const p = this.activePlayer.player();
     if (!p) return;
     const version = this.activePlayer.version();
+    const token = this.token.getToken();
+    const selectionAtStart = this.detailRequestVersion;
     this.generating.set(true);
     this.statusMessage.set('Iniciando orquestación de agentes especializados...');
 
     this.api.generateCoachingReport(p.gameName, p.tagLine, 5, p.region).subscribe({
       next: (detail: CoachingReportDetailResponse) => {
-        if (!this.activePlayer.isCurrent(p.gameName, p.tagLine, p.region, version)) return;
+        if (token !== this.token.getToken() || !this.activePlayer.isCurrent(p.gameName, p.tagLine, p.region, version)) return;
         this.generating.set(false);
         if (detail && detail.id && detail.payload) {
-          ++this.historyRequestVersion;
-          this.statusMessage.set('¡Informe de coaching generado con éxito!');
-          const item = toReportSummary(detail);
-          this.reports.update((list) => [item, ...list.filter((r) => r.id !== item.id)]);
-          this.loadProgression(version);
+          const autoSelect = selectionAtStart === this.detailRequestVersion;
+          const selectedVersion = autoSelect ? ++this.detailRequestVersion : null;
+          if (autoSelect) {
+            this.selectedReportId.set(detail.id);
+            this.selectedReport.set(detail);
+            this.detailError.set(null);
+            this.loadingDetail.set(true);
+          }
+          const readbackFailed = () => {
+            if (token !== this.token.getToken() || !this.activePlayer.isCurrent(p.gameName, p.tagLine, p.region, version)) return;
+            if (autoSelect && selectedVersion === this.detailRequestVersion) {
+              this.selectedReport.set(detail);
+              this.loadingDetail.set(false);
+            }
+            this.statusMessage.set('Informe generado, pero no se pudo confirmar que esté guardado.');
+          };
+          this.api.getCoachingReport(p.gameName, p.tagLine, detail.id, p.region)
+            .pipe(timeout(15_000)).subscribe({
+              next: (saved) => {
+                if (token !== this.token.getToken() || !this.activePlayer.isCurrent(p.gameName, p.tagLine, p.region, version)) return;
+                if (saved?.id !== detail.id) { readbackFailed(); return; }
+                ++this.historyRequestVersion;
+                const item = toReportSummary(saved);
+                this.reports.update((list) => [item, ...list.filter((r) => r.id !== item.id)]);
+                if (autoSelect && selectedVersion === this.detailRequestVersion) {
+                  this.selectedReport.set(saved);
+                  this.loadingDetail.set(false);
+                }
+                this.statusMessage.set('¡Informe de coaching generado con éxito!');
+                this.loadProgression(version);
+              },
+              error: readbackFailed,
+            });
         } else {
           this.statusMessage.set('El servidor no devolvió un informe. No hay datos suficientes todavía.');
         }
       },
       error: (err: { error?: { detail?: string } }) => {
-        if (!this.activePlayer.isCurrent(p.gameName, p.tagLine, p.region, version)) return;
+        if (token !== this.token.getToken() || !this.activePlayer.isCurrent(p.gameName, p.tagLine, p.region, version)) return;
         this.generating.set(false);
         this.statusMessage.set(
           err?.error?.detail || 'Error al conectar con los agentes de coaching.'

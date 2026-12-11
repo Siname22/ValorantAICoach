@@ -133,9 +133,65 @@ async def test_report_writer_synthesis(agent_context):
     assert "AcePlayer#VAL" in result.title
     assert "Platinum 2" in result.title
     assert len(result.key_strengths) >= 1
-    assert len(result.critical_flaws) >= 3
-    assert len(result.training_plan) >= 3
+    assert result.critical_flaws == []
+    assert result.training_plan == []
     assert len(result.evidence) >= 3
+    assert result.grounded_priorities == []
+
+
+@pytest.mark.asyncio
+async def test_report_writer_links_each_priority_to_its_own_observation(agent_context):
+    result = await ReportWriterAgent().run(
+        ReportWriterInput(
+            player_name="Sample",
+            player_tag="TAG",
+            match_analysis={
+                "main_mistake": "Déficit en el balance de bajas/muertes.",
+                "drill": "Practicar duelos coordinados.",
+                "evidence": [{"metric": "kd_ratio", "value": 0.7}],
+            },
+            economy_analysis={
+                "main_mistake": "Compras forzadas arriesgadas.",
+                "drill": "Revisar la compra.",
+                "evidence": [{"type": "force_buy_risk", "round": 2, "remaining": 200}],
+            },
+            role_analysis={
+                "main_mistake": "Uso deficiente de utilidad.",
+                "drill": "Practicar utilidad.",
+                "evidence": [{"role_score": 50.0}],
+            },
+        ),
+        agent_context,
+    )
+    assert len(result.grounded_priorities) == 2
+    assert result.grounded_priorities[0]["area"] == "combat"
+    assert result.grounded_priorities[0]["evidence"] == [
+        {"metric": "kd_ratio", "value": 0.7}
+    ]
+    assert result.grounded_priorities[1]["area"] == "economy"
+    assert result.grounded_priorities[1]["evidence"][0]["remaining"] == 200
+
+
+@pytest.mark.asyncio
+async def test_report_writer_does_not_drop_quantified_flaw_with_telemetry_limit(
+    agent_context,
+):
+    """Catches a disclaimer silencing a measured low K/D priority."""
+    result = await ReportWriterAgent().run(
+        ReportWriterInput(
+            player_name="Fixture",
+            player_tag="T04",
+            match_analysis={
+                "metrics": {"kd_ratio": 0.8},
+                "main_mistake": "K/D bajo. Sin telemetría de eventos por ronda.",
+                "drill": "Revisar el marcador.",
+                "evidence": [{"metric": "kd_ratio", "value": 0.8}],
+            },
+        ),
+        agent_context,
+    )
+    assert result.critical_flaws == [result.grounded_priorities[0]["conclusion"]]
+    assert result.training_plan == ["Revisar el marcador."]
 
 
 @pytest.mark.asyncio
@@ -148,6 +204,11 @@ async def test_orchestrator_multi_agent_flow(agent_context):
         matches=[
             {
                 "match_id": "match-test-1",
+                "timestamp": "2026-12-01T10:00:00Z",
+                "mode": "Competitive",
+                "map_name": "Ascent",
+                "provider": "henrik",
+                "result": "Victory",
                 "agent_name": "Jett",
                 "kills": 24,
                 "deaths": 14,
@@ -164,12 +225,13 @@ async def test_orchestrator_multi_agent_flow(agent_context):
     result = await orchestrator.run(input_data, agent_context)
 
     assert "match_analyst" in result.requested_agents
-    assert "economy_coach" in result.requested_agents
-    assert "role_coach" in result.requested_agents
+    assert "economy_coach" not in result.requested_agents
+    assert "role_coach" not in result.requested_agents
     assert "report_writer" in result.requested_agents
     assert result.report is not None
     assert "TenZ#NA1" in result.report["title"]
-    assert len(result.report["training_plan"]) >= 1
+    assert result.report["sample_matches"] == 1
+    assert result.report["economy_status"] == "insufficient_data"
 
 
 @pytest.mark.asyncio
