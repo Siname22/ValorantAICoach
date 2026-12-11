@@ -9,12 +9,12 @@
 - Head revisado originalmente: `5278b889acca472615a5d8f8d177b91c8164e641`.
 - [CI posterior al merge](https://github.com/Siname22/ValorantAICoach/actions/runs/48872151509): correcta, seis controles. El workflow integrado anterior no se dispara por push a main; no atribuirle una ejecución posterior al merge.
 - Rama exclusiva: `codex/t08-sourcery-fixes`, worktree `D:/Programas/Repos_GitHub/ValorantAICoach-t08-sourcery-fixes`.
-- SHA de implementación: `b2c4c58e6037da60b19088074d1262b27afce3cc`. Los resultados remotos se vincularán al SHA final, sin repetir la integración de #20.
+- SHA de implementación: `b2c4c58e6037da60b19088074d1262b27afce3cc`. Candidato funcional verificado: `4ddeb07ee7ead04e44ac9565a4fbf1b559ba466c`. El commit de cierre solo añade este registro documental; su SHA y sus controles se consultan en PR #21, sin repetir la integración de #20.
 - Herdr: ayuda y estado consultados; sin instalación, reparación ni auxiliares. Codex es el único escritor.
 
 ## Matriz individual
 
-La columna SHA se refiere al SHA de implementación registrado arriba. «Corregido en candidato» no significa que la corrección ya esté en main. No se descarta la revisión fallida original. La resolución remota se registra después de aportar evidencia, no para silenciar un control fallido.
+La columna SHA se refiere al SHA de implementación registrado arriba. «Corregido en candidato» no significa que la corrección ya esté en main. No se descarta la revisión fallida original. Los 14 hilos se respondieron con evidencia y quedaron resueltos en GitHub el 11 de diciembre, a las 23:06 de Madrid. GitHub permitió resolverlos pese a estar fusionada #20. La corrección sigue en el candidato, no en main.
 
 | Hilo GraphQL / comentario | Hallazgo | Aplicabilidad / gravedad original | Corrección o justificación | Prueba | SHA | Estado del candidato |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -61,8 +61,8 @@ El `npm audit` solicitado devuelve **53 entradas de paquetes: 3 críticas, 15 al
 
 - Backend local: **616 passed, 7 skipped** (los siete requieren PostgreSQL aislado). Ruff y Black correctos.
 - Puerta HenrikDev: 16 pruebas focalizadas junto con rate limiting; caso nuevo con store funcional y recreación. La mutación solo en un proceso de prueba falla al intentar construir el proveedor; cero peticiones reales.
-- Angular: instalación limpia con npm 10.9.2; 121 casos Karma correctos; generación desde exportación FastAPI repetida sin diferencias. ESLint, build y 26 casos Playwright/axe (escritorio y móvil) correctos. Los resultados remotos se completan en el cierre de esta misión.
-- Compose: validación estática local; el motor Docker no está disponible. PostgreSQL, proxy Nginx real y recorrido integrado se ejecutan en CI. No se afirma prueba local de contenedores.
+- Angular: instalación limpia con npm 10.9.2; 121 casos Karma correctos; generación desde exportación FastAPI repetida sin diferencias. ESLint, build y 26 casos Playwright/axe (escritorio y móvil) correctos. CI general del candidato funcional: seis controles correctos, incluidas Python 3.12/3.13, PostgreSQL 16, frontend E2E y ambos contenedores.
+- Compose: validación estática local; el motor Docker no está disponible. PostgreSQL, proxy Nginx real y recorrido integrado pasaron en CI. No se afirma prueba local de contenedores.
 - CI integrada ampliada solo a esta rama: usa imágenes construidas desde el candidato y pruebas sintéticas; conserva `proxy-hsts.txt`, `backup-alembic.txt`, tablas restauradas y evidencias del recorrido.
 - HTTPS real y dominio definitivo no disponibles: se prueba la condición de cabecera en los saltos HTTP internos, no un certificado público. La guía exige validar el borde antes de abrir tráfico.
 - La guía de producción contiene la cadena de confianza, condiciones del host, política HSTS obligatoria, mantenimiento, recuperación sin downgrade destructivo y revisión Alembic derivada del dump.
@@ -73,4 +73,15 @@ No se ejecuta merge, despliegue ni cambio de infraestructura. HenrikDev sigue ce
 
 Se preservan la copia principal con sus cambios previos, DEMO-02, memoria académica, demás worktrees y volúmenes. La ejecución solo escribe en el worktree de esta misión; los recursos de CI son efímeros y sintéticos.
 
-Dictamen y enlaces de PR/CI: pendientes de verificar el SHA publicado. Un CI técnico verde no elimina los avisos de dependencias descritos arriba.
+## Cierre verificado
+
+- [PR #21](https://github.com/Siname22/ValorantAICoach/pull/21): abierta en borrador contra main, sin merge.
+- [CI general 6/6](https://github.com/Siname22/ValorantAICoach/actions/runs/48881138993) y [CI integrada](https://github.com/Siname22/ValorantAICoach/actions/runs/48881139006): correctas para `4ddeb07ee7ead04e44ac9565a4fbf1b559ba466c`.
+- [Artefacto integrado](https://github.com/Siname22/ValorantAICoach/actions/runs/48881139006/artifacts/16572422578): 18 archivos; SHA-256 del ZIP `85d047a5454fad7f74dc8efc29a272f55e2ae35f718250a86d34a16792056d23`. Retención 14 días. Incluye resultado proxy/HSTS, revisión del backup restaurado y recorrido completo correcto.
+- Segunda instalación limpia con el lockfile final: correcta. Las versiones resueltas y hashes de integridad coinciden exactamente con la base; solo cambian las restricciones raíz a versiones explícitas.
+- Verificación negativa: Compose rechaza la referencia si falta `VAC_HSTS_POLICY_FILE`.
+- Todos los 14 hilos originales respondidos y resueltos; ocho por falta documentada de aplicabilidad actual y seis por corrección verificada en esta PR. La revisión original fallida permanece visible. No hay un resultado nuevo de Sourcery en la PR en borrador al registrar este cierre.
+- Los HEAD de los otros cinco worktrees permanecen iguales a los observados al iniciar. Conservan sus cambios preexistentes; no se limpiaron, eliminaron ni sobrescribieron. Esta misión no atribuye a sus cambios ajenos una validación de integridad de contenido que no se haya hecho.
+- Tiempo transcurrido hasta este cierre: aproximadamente 45 minutos, incluidos espera y pausa entre turnos; no equivale a tiempo de CPU. La comprobación de CI del commit documental final se informa en la entrega.
+
+**T08 — HALLAZGOS DE REVISIÓN RESUELTOS Y CANDIDATO VERIFICADO**, limitado a los 14 hilos de #20 y a la arquitectura actual. Un CI técnico verde no elimina los 53 avisos de paquetes ni sustituye la validación del dominio/TLS final. La decisión sobre esos avisos adicionales y cualquier migración mayor requiere un alcance separado; no se declara preparada la beta pública.
