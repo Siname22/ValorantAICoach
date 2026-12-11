@@ -14,6 +14,7 @@ from backend.app.domain.models import (
     PlayerProfile,
     PlayerRank,
     PlayerServiceError,
+    PlayerServiceRateLimitError,
     PlayerServiceUnavailableError,
     PlayerStatsOverview,
 )
@@ -22,7 +23,11 @@ from backend.app.schemas.timeline_schemas import (
     PlayerTimelineAnalyticsResponse,
 )
 from backend.app.services.timeline_service import TimelineService
-from backend.providers.base.exceptions import InvalidResponseError, NotFoundError
+from backend.providers.base.exceptions import (
+    InvalidResponseError,
+    NotFoundError,
+    RateLimitError,
+)
 from backend.providers.base.models import ProviderStatus
 from backend.providers.henrik.provider import HenrikProvider
 from backend.providers.riot.provider import RiotProvider
@@ -68,9 +73,31 @@ class PlayerService:
         logger.warning("%s provider failed: %s", name, type(error).__name__)
 
     @staticmethod
+    def _ceil_retry_after(value: float | None) -> int | None:
+        if (
+            isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and math.isfinite(value)
+            and value > 0
+        ):
+            return max(1, math.ceil(value))
+        return None
+
+    @staticmethod
     def _raise_failure(errors: list[Exception], resource: str) -> NoReturn:
         if errors and all(isinstance(error, NotFoundError) for error in errors):
             raise PlayerNotFoundError(f"{resource} not found.")
+        rate_limits = [error for error in errors if isinstance(error, RateLimitError)]
+        if rate_limits:
+            retry_candidates = [
+                PlayerService._ceil_retry_after(getattr(err, "retry_after", None))
+                for err in rate_limits
+            ]
+            valid_retries = [val for val in retry_candidates if val is not None]
+            raise PlayerServiceRateLimitError(
+                f"{resource} rate limit exceeded. Retry later.",
+                retry_after=max(valid_retries) if valid_retries else None,
+            )
         if any(
             isinstance(error, (InvalidResponseError, ValidationError))
             for error in errors
@@ -100,6 +127,11 @@ class PlayerService:
             raise PlayerNotFoundError(
                 "Player not found in the selected region."
             ) from error
+        except RateLimitError as error:
+            raise PlayerServiceRateLimitError(
+                "Provider rate limit exceeded while verifying region.",
+                retry_after=self._ceil_retry_after(getattr(error, "retry_after", None)),
+            ) from None
         except Exception as error:
             logger.warning("Region verification failed: %s", type(error).__name__)
             raise PlayerServiceUnavailableError(
@@ -123,6 +155,8 @@ class PlayerService:
                 )
                 profile.rank_name = rank.tier_name
                 profile.rank_icon_url = rank.rank_icon_url
+            except PlayerServiceRateLimitError:
+                raise
             except PlayerServiceError:
                 logger.debug("Rank enrichment unavailable")
         return profile
@@ -259,6 +293,8 @@ class PlayerService:
         for name, result in zip(
             ("rank", "stats", "recent_matches"), results, strict=True
         ):
+            if isinstance(result, PlayerServiceRateLimitError):
+                raise result
             if isinstance(result, PlayerServiceError):
                 unavailable.append(name)
             elif isinstance(result, BaseException):
@@ -353,8 +389,11 @@ class PlayerService:
     ) -> tuple[list[PlayerMatch], str]:
         if not 1 <= limit <= 20:
             raise ValueError("Match limit must be between 1 and 20")
-        if region:
+        verified_account = (
             await self._verified_account_region(game_name, tag_line, region, puuid)
+            if region
+            else None
+        )
         errors: list[Exception] = []
         if self.tracker is not None and region is None:
             try:
@@ -383,7 +422,11 @@ class PlayerService:
 
         if self.henrik is not None:
             try:
-                account_region = await self._henrik_region(game_name, tag_line, region)
+                account_region = (
+                    verified_account.region
+                    if verified_account is not None
+                    else await self._henrik_region(game_name, tag_line, region)
+                )
                 matches = await self.henrik.get_matches(
                     account_region, game_name, tag_line
                 )
@@ -639,6 +682,8 @@ class PlayerService:
                 matches = await self.get_recent_matches(
                     game_name, tag_line, region=region, limit=20
                 )
+        except PlayerServiceRateLimitError:
+            raise
         except PlayerServiceError:
             if region:
                 raise
@@ -1119,6 +1164,8 @@ class PlayerService:
             matches = await self.get_recent_matches(
                 game_name, tag_line, region=region, limit=20
             )
+        except PlayerServiceRateLimitError:
+            raise
         except PlayerServiceError:
             if region:
                 raise

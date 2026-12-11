@@ -6,6 +6,7 @@ import { BentoCardComponent } from '../../shared/ui/bento-card/bento-card.compon
 import { ScrollableTableDirective } from '../../shared/ui/scrollable-table.directive';
 import { I18N_ES } from '../../core/i18n/es';
 import { ApiClientService } from '../../core/api/api-client.service';
+import { formatRateLimitMessage } from '../../core/api/api-error.util';
 import { TokenService } from '../../core/auth/token.service';
 import { ActivePlayerService } from '../../core/player/active-player.service';
 import { MatchTimelineResponse, PlayerMatch } from '../../core/api/api-models';
@@ -361,7 +362,7 @@ export class MatchesComponent implements OnInit {
         this.loading.set(false);
         if (err?.status === 429) {
           this.loadError.set(
-            'Has alcanzado el límite de solicitudes temporalmente (429). Espera unos segundos antes de reintentar.'
+            formatRateLimitMessage(err, 'Espera unos segundos antes de reintentar.')
           );
           return;
         }

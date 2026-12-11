@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { BentoCardComponent } from '../../shared/ui/bento-card/bento-card.component';
 import { I18N_ES } from '../../core/i18n/es';
 import { ApiClientService } from '../../core/api/api-client.service';
+import { formatRateLimitMessage } from '../../core/api/api-error.util';
 import { ActivePlayerService } from '../../core/player/active-player.service';
 import { TokenService } from '../../core/auth/token.service';
 import { timeout } from 'rxjs';
@@ -306,7 +307,7 @@ export class ReportsComponent {
         this.loadingHistory.set(false);
         if (err?.status === 429) {
           this.historyError.set(
-            'Límite de solicitudes alcanzado (429). Espera unos segundos antes de recargar el historial.'
+            formatRateLimitMessage(err, 'Espera unos segundos antes de recargar el historial.')
           );
           return;
         }
@@ -428,8 +429,7 @@ export class ReportsComponent {
         this.generating.set(false);
         if (err?.status === 429) {
           this.statusMessage.set(
-            err?.error?.detail ||
-              'Límite de solicitudes alcanzado (429). Espera unos segundos antes de generar otro informe.'
+            formatRateLimitMessage(err, 'Espera unos segundos antes de generar otro informe.')
           );
           return;
         }

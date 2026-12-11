@@ -35,6 +35,7 @@ from backend.app.services.player_service import (
     PlayerNotFoundError,
     PlayerService,
     PlayerServiceError,
+    PlayerServiceRateLimitError,
     PlayerServiceUnavailableError,
 )
 
@@ -212,12 +213,22 @@ async def handle_player_service_error(
     request: Request, error: PlayerServiceError
 ) -> JSONResponse:
     if isinstance(error, PlayerNotFoundError):
-        status_code, detail = 404, str(error)
-    elif isinstance(error, PlayerServiceUnavailableError):
-        status_code, detail = 503, str(error)
-    else:
-        status_code, detail = 502, "Unable to retrieve player data."
-    return JSONResponse(status_code=status_code, content={"detail": detail})
+        return JSONResponse(status_code=404, content={"detail": str(error)})
+    if isinstance(error, PlayerServiceRateLimitError):
+        headers = (
+            {"Retry-After": str(error.retry_after)}
+            if error.retry_after is not None
+            else None
+        )
+        content: dict[str, Any] = {"detail": str(error)}
+        if error.retry_after is not None:
+            content["retry_after"] = error.retry_after
+        return JSONResponse(status_code=429, content=content, headers=headers)
+    if isinstance(error, PlayerServiceUnavailableError):
+        return JSONResponse(status_code=503, content={"detail": str(error)})
+    return JSONResponse(
+        status_code=502, content={"detail": "Unable to retrieve player data."}
+    )
 
 
 @app.get(

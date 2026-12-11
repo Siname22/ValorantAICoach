@@ -37,7 +37,15 @@ class AuthenticationError(HTTPProviderError):
 class RateLimitError(HTTPProviderError):
     """Raised when the provider rate limit is exceeded (429)."""
 
-    pass
+    def __init__(
+        self,
+        message: str,
+        status_code: int | None = None,
+        response_body: str | None = None,
+        retry_after: float | None = None,
+    ) -> None:
+        super().__init__(message, status_code, response_body)
+        self.retry_after = retry_after
 
 
 class NotFoundError(HTTPProviderError):

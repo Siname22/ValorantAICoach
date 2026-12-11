@@ -91,3 +91,11 @@ class PlayerNotFoundError(PlayerServiceError):
 
 class PlayerServiceUnavailableError(PlayerServiceError):
     """No configured provider could reliably serve the requested data."""
+
+
+class PlayerServiceRateLimitError(PlayerServiceError):
+    """Upstream provider or local outbound rate limiter rejected the request (429)."""
+
+    def __init__(self, message: str, *, retry_after: int | None = None) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
