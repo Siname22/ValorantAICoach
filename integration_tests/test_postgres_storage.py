@@ -28,7 +28,11 @@ from backend.app.storage.models import (
     PlayerRecord,
     PlayerSnapshot,
 )
-from backend.app.storage.repository import SQLPlayerStore, request_key
+from backend.app.storage.repository import (
+    SQLPlayerStore,
+    request_key,
+    sanitize_match_detail,
+)
 from fastapi.testclient import TestClient
 from sqlalchemy import DateTime, create_engine, func, inspect, select, text
 from sqlalchemy.engine import URL, make_url
@@ -430,7 +434,10 @@ def test_real_match_upserts_isolate_players_and_providers(postgres_database):
         store.put(detail_key, "match_detail", detail_parameters, detail, ["riot"])
         assert store.get(ada_key) == updated_ada
         assert store.get(bob_key) == [bob_match]
-        assert store.get(detail_key) == detail
+        minimized = store.get(detail_key)
+        assert minimized["players"][0]["puuid"].startswith("anon-")
+        assert "detail-player" not in minimized["players"][0].values()
+        assert minimized == sanitize_match_detail(detail)
     finally:
         store.close()
     latest = datetime.now(UTC)
@@ -448,7 +455,7 @@ def test_real_match_upserts_isolate_players_and_providers(postgres_database):
         assert matches_by_provider["henrik"].detail is None
         assert matches_by_provider["henrik"].map_name == "Ascent"
         assert matches_by_provider["riot"].provider_timestamp == 1704067200000
-        assert matches_by_provider["riot"].detail == detail
+        assert matches_by_provider["riot"].detail == minimized
         assert matches_by_provider["riot"].map_name == "Haven"
         for match in matches:
             assert match.match_id == "shared-match"

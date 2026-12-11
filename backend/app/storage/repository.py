@@ -316,18 +316,6 @@ class SQLPlayerStore:
     ) -> tuple[set[str], set[tuple[str, str]]]:
         consented_puuids: set[str] = set()
         consented_riot_ids: set[tuple[str, str]] = set()
-        if user_id is None:
-            for gname, tag, puuid in session.execute(
-                select(
-                    PlayerRecord.game_name,
-                    PlayerRecord.tag_line,
-                    PlayerRecord.puuid,
-                )
-            ).all():
-                if gname and tag:
-                    consented_riot_ids.add((gname, tag))
-                if puuid:
-                    consented_puuids.add(puuid)
         statement = select(
             LinkedAccountRecord.game_name,
             LinkedAccountRecord.tag_line,

@@ -1048,3 +1048,34 @@ async def test_ingress_capacity_retains_unreplenished_budget(monkeypatch):
     allowed, retry = await limiter.acquire("new")
     assert not allowed and retry > 0
     assert limiter._buckets["existing"] == (0.0, now)
+
+
+def test_cached_profile_without_a_link_is_minimized_on_new_match_writes(sqlite_db):
+    _, engine, url = sqlite_db
+    store = SQLPlayerStore(url, ttl_seconds=3600, test_mode=True)
+    identity = {"game_name": "Former", "tag_line": "EU"}
+    detail = {
+        "matchInfo": {"matchId": "synthetic-prior-profile"},
+        "players": [{"gameName": "Former", "tagLine": "EU", "puuid": "former-id"}],
+    }
+    try:
+        store.put(
+            "prior-profile",
+            "profile",
+            identity,
+            {**identity, "region": "eu", "puuid": "former-id"},
+            ["riot"],
+        )
+        store.put(
+            "detail",
+            "match_detail",
+            {"match_id": "synthetic-prior-profile"},
+            detail,
+            ["riot"],
+        )
+        with Session(engine) as session:
+            row = session.get(MatchRecord, ("riot", "synthetic-prior-profile"))
+            assert row.detail["players"][0]["puuid"].startswith("anon-")
+            assert row.detail["players"][0]["tagLine"] == "ANON"
+    finally:
+        store.close()
