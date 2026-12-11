@@ -176,3 +176,6 @@ $RECYCLE.BIN/
 
 
 *.diff
+
+# Local T08 test-runner dependencies and downloads
+.t08-tmp/

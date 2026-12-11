@@ -1,0 +1,4 @@
+NAME                                     IMAGE                             COMMAND                  SERVICE    CREATED              STATUS                        PORTS
+vac-t08-local-20261211-1413-backend-1    vac-t08-local-20261211-backend    "uv run --no-sync uv…"   backend    About a minute ago   Up 17 seconds                 8000/tcp
+vac-t08-local-20261211-1413-frontend-1   vac-t08-local-20261211-frontend   "/docker-entrypoint.…"   frontend   About a minute ago   Up About a minute (healthy)   127.0.0.1:18088->8080/tcp
+vac-t08-local-20261211-1413-postgres-1   postgres:16-alpine                "docker-entrypoint.s…"   postgres   About a minute ago   Up About a minute (healthy)   5432/tcp

@@ -1,0 +1,394 @@
+{
+  "id": "c3cf54b0-66b5-431a-8268-9e3fffb4a8f1",
+  "player_id": "e5c2e35f6a534bf2898723e8c4e7b38616ab52cecd09ef8ebe9d520784f952fb",
+  "schema_version": 2,
+  "provider": "orchestrator",
+  "payload": {
+    "schema_version": 2,
+    "report_id": "c3cf54b0-66b5-431a-8268-9e3fffb4a8f1",
+    "title": "Informe de rendimiento: Alpha#T08",
+    "executive_summary": "Se analizaron 3 partidas con K/D agregado 0.9 (43/48 = 0.8958 sin redondear) (43 bajas y 48 muertes). No hay telemetría de rondas para evaluar la economía.",
+    "key_strengths": [],
+    "critical_flaws": [
+      "K/D agregado 0.90 (43/48 = 0.8958 sin redondear) en 3 partidas seleccionadas."
+    ],
+    "training_plan": [
+      "Anota en una revisión de partidas las bajas y muertes y el contexto de cada enfrentamiento."
+    ],
+    "evidence": [
+      {
+        "id": "sample.aggregate_kd",
+        "kind": "calculated_metric",
+        "metric": "kd_ratio",
+        "value": 0.9,
+        "numerator": 43,
+        "denominator": 48,
+        "benchmark": null,
+        "provenance": [
+          {
+            "match_id": "t08-Alpha-0",
+            "agent_name": "Sova",
+            "mode": "Competitive",
+            "timestamp": "2026-12-09T18:00:00Z",
+            "map_name": "Ascent",
+            "provider": "henrik",
+            "role": "Initiator",
+            "kills": 14,
+            "deaths": 16,
+            "assists": 5
+          },
+          {
+            "match_id": "t08-Alpha-1",
+            "agent_name": "Sova",
+            "mode": "Competitive",
+            "timestamp": "2026-12-08T18:00:00Z",
+            "map_name": "Ascent",
+            "provider": "henrik",
+            "role": "Initiator",
+            "kills": 14,
+            "deaths": 16,
+            "assists": 5
+          },
+          {
+            "match_id": "t08-Alpha-2",
+            "agent_name": "Sova",
+            "mode": "Competitive",
+            "timestamp": "2026-12-07T18:00:00Z",
+            "map_name": "Ascent",
+            "provider": "henrik",
+            "role": "Initiator",
+            "kills": 15,
+            "deaths": 16,
+            "assists": 5
+          }
+        ],
+        "scope": "player_sample"
+      },
+      {
+        "id": "match.t08-Alpha-0.kd",
+        "kind": "calculated_metric",
+        "metric": "kd_ratio",
+        "value": 0.88,
+        "numerator": 14,
+        "denominator": 16,
+        "provenance": [
+          {
+            "match_id": "t08-Alpha-0",
+            "agent_name": "Sova",
+            "mode": "Competitive",
+            "timestamp": "2026-12-09T18:00:00Z",
+            "map_name": "Ascent",
+            "provider": "henrik",
+            "role": "Initiator",
+            "kills": 14,
+            "deaths": 16,
+            "assists": 5
+          }
+        ],
+        "scope": "match"
+      },
+      {
+        "id": "match.t08-Alpha-1.kd",
+        "kind": "calculated_metric",
+        "metric": "kd_ratio",
+        "value": 0.88,
+        "numerator": 14,
+        "denominator": 16,
+        "provenance": [
+          {
+            "match_id": "t08-Alpha-1",
+            "agent_name": "Sova",
+            "mode": "Competitive",
+            "timestamp": "2026-12-08T18:00:00Z",
+            "map_name": "Ascent",
+            "provider": "henrik",
+            "role": "Initiator",
+            "kills": 14,
+            "deaths": 16,
+            "assists": 5
+          }
+        ],
+        "scope": "match"
+      },
+      {
+        "id": "match.t08-Alpha-2.kd",
+        "kind": "calculated_metric",
+        "metric": "kd_ratio",
+        "value": 0.94,
+        "numerator": 15,
+        "denominator": 16,
+        "provenance": [
+          {
+            "match_id": "t08-Alpha-2",
+            "agent_name": "Sova",
+            "mode": "Competitive",
+            "timestamp": "2026-12-07T18:00:00Z",
+            "map_name": "Ascent",
+            "provider": "henrik",
+            "role": "Initiator",
+            "kills": 15,
+            "deaths": 16,
+            "assists": 5
+          }
+        ],
+        "scope": "match"
+      },
+      {
+        "status": "insufficient_data",
+        "area": "economy",
+        "reason": "round_data_unavailable"
+      }
+    ],
+    "grounded_priorities": [
+      {
+        "id": "combat.low_kd",
+        "area": "combat",
+        "conclusion": "K/D agregado 0.90 (43/48 = 0.8958 sin redondear) en 3 partidas seleccionadas.",
+        "evidence": [
+          {
+            "id": "combat.aggregate_kd",
+            "kind": "calculated_metric",
+            "metric": "kd_ratio",
+            "value": 0.9,
+            "numerator": 43,
+            "denominator": 48,
+            "benchmark": 0.9,
+            "provenance": [
+              {
+                "match_id": "t08-Alpha-0",
+                "agent_name": "Sova",
+                "mode": "Competitive",
+                "timestamp": "2026-12-09T18:00:00Z",
+                "map_name": "Ascent",
+                "provider": "henrik",
+                "role": "Initiator",
+                "kills": 14,
+                "deaths": 16,
+                "assists": 5
+              },
+              {
+                "match_id": "t08-Alpha-1",
+                "agent_name": "Sova",
+                "mode": "Competitive",
+                "timestamp": "2026-12-08T18:00:00Z",
+                "map_name": "Ascent",
+                "provider": "henrik",
+                "role": "Initiator",
+                "kills": 14,
+                "deaths": 16,
+                "assists": 5
+              },
+              {
+                "match_id": "t08-Alpha-2",
+                "agent_name": "Sova",
+                "mode": "Competitive",
+                "timestamp": "2026-12-07T18:00:00Z",
+                "map_name": "Ascent",
+                "provider": "henrik",
+                "role": "Initiator",
+                "kills": 15,
+                "deaths": 16,
+                "assists": 5
+              }
+            ],
+            "scope": "player_sample"
+          }
+        ],
+        "recommendation": "Orientación general: revisa las partidas seleccionadas para identificar situaciones concretas antes de cambiar tu juego.",
+        "exercise": "Anota en una revisión de partidas las bajas y muertes y el contexto de cada enfrentamiento.",
+        "limitations": [
+          "El marcador no demuestra puntería, posicionamiento, tradeos ni uso de habilidades.",
+          "El umbral K/D 0,90 es una heurística, no un diagnóstico universal."
+        ],
+        "scope": "player_sample",
+        "heuristic": "kd_below_0.90"
+      }
+    ],
+    "sample_matches": 3,
+    "sample_metadata": {
+      "fetched_matches": 3,
+      "eligible_matches": 3,
+      "analyzed_matches": 3,
+      "excluded_matches": [],
+      "modes_included": [
+        "Competitive"
+      ],
+      "window_start": "2026-12-07T18:00:00+00:00",
+      "window_end": "2026-12-09T18:00:00+00:00",
+      "matches": [
+        {
+          "match_id": "t08-Alpha-0",
+          "agent_name": "Sova",
+          "mode": "Competitive",
+          "timestamp": "2026-12-09T18:00:00Z",
+          "map_name": "Ascent",
+          "provider": "henrik",
+          "role": "Initiator",
+          "kills": 14,
+          "deaths": 16,
+          "assists": 5
+        },
+        {
+          "match_id": "t08-Alpha-1",
+          "agent_name": "Sova",
+          "mode": "Competitive",
+          "timestamp": "2026-12-08T18:00:00Z",
+          "map_name": "Ascent",
+          "provider": "henrik",
+          "role": "Initiator",
+          "kills": 14,
+          "deaths": 16,
+          "assists": 5
+        },
+        {
+          "match_id": "t08-Alpha-2",
+          "agent_name": "Sova",
+          "mode": "Competitive",
+          "timestamp": "2026-12-07T18:00:00Z",
+          "map_name": "Ascent",
+          "provider": "henrik",
+          "role": "Initiator",
+          "kills": 15,
+          "deaths": 16,
+          "assists": 5
+        }
+      ],
+      "abstention_reason": null
+    },
+    "aggregate_metrics": {
+      "kills": 43,
+      "deaths": 48,
+      "assists": 15,
+      "kd_ratio": 0.9
+    },
+    "economy_status": "insufficient_data",
+    "role_status": "not_evaluable",
+    "region": "eu",
+    "created_at": "2026-12-11T13:12:57.309591+00:00"
+  },
+  "evidence": [
+    {
+      "id": "sample.aggregate_kd",
+      "kind": "calculated_metric",
+      "metric": "kd_ratio",
+      "value": 0.9,
+      "numerator": 43,
+      "denominator": 48,
+      "benchmark": null,
+      "provenance": [
+        {
+          "match_id": "t08-Alpha-0",
+          "agent_name": "Sova",
+          "mode": "Competitive",
+          "timestamp": "2026-12-09T18:00:00Z",
+          "map_name": "Ascent",
+          "provider": "henrik",
+          "role": "Initiator",
+          "kills": 14,
+          "deaths": 16,
+          "assists": 5
+        },
+        {
+          "match_id": "t08-Alpha-1",
+          "agent_name": "Sova",
+          "mode": "Competitive",
+          "timestamp": "2026-12-08T18:00:00Z",
+          "map_name": "Ascent",
+          "provider": "henrik",
+          "role": "Initiator",
+          "kills": 14,
+          "deaths": 16,
+          "assists": 5
+        },
+        {
+          "match_id": "t08-Alpha-2",
+          "agent_name": "Sova",
+          "mode": "Competitive",
+          "timestamp": "2026-12-07T18:00:00Z",
+          "map_name": "Ascent",
+          "provider": "henrik",
+          "role": "Initiator",
+          "kills": 15,
+          "deaths": 16,
+          "assists": 5
+        }
+      ],
+      "scope": "player_sample"
+    },
+    {
+      "id": "match.t08-Alpha-0.kd",
+      "kind": "calculated_metric",
+      "metric": "kd_ratio",
+      "value": 0.88,
+      "numerator": 14,
+      "denominator": 16,
+      "provenance": [
+        {
+          "match_id": "t08-Alpha-0",
+          "agent_name": "Sova",
+          "mode": "Competitive",
+          "timestamp": "2026-12-09T18:00:00Z",
+          "map_name": "Ascent",
+          "provider": "henrik",
+          "role": "Initiator",
+          "kills": 14,
+          "deaths": 16,
+          "assists": 5
+        }
+      ],
+      "scope": "match"
+    },
+    {
+      "id": "match.t08-Alpha-1.kd",
+      "kind": "calculated_metric",
+      "metric": "kd_ratio",
+      "value": 0.88,
+      "numerator": 14,
+      "denominator": 16,
+      "provenance": [
+        {
+          "match_id": "t08-Alpha-1",
+          "agent_name": "Sova",
+          "mode": "Competitive",
+          "timestamp": "2026-12-08T18:00:00Z",
+          "map_name": "Ascent",
+          "provider": "henrik",
+          "role": "Initiator",
+          "kills": 14,
+          "deaths": 16,
+          "assists": 5
+        }
+      ],
+      "scope": "match"
+    },
+    {
+      "id": "match.t08-Alpha-2.kd",
+      "kind": "calculated_metric",
+      "metric": "kd_ratio",
+      "value": 0.94,
+      "numerator": 15,
+      "denominator": 16,
+      "provenance": [
+        {
+          "match_id": "t08-Alpha-2",
+          "agent_name": "Sova",
+          "mode": "Competitive",
+          "timestamp": "2026-12-07T18:00:00Z",
+          "map_name": "Ascent",
+          "provider": "henrik",
+          "role": "Initiator",
+          "kills": 15,
+          "deaths": 16,
+          "assists": 5
+        }
+      ],
+      "scope": "match"
+    },
+    {
+      "status": "insufficient_data",
+      "area": "economy",
+      "reason": "round_data_unavailable"
+    }
+  ],
+  "created_at": "2026-12-11T13:12:57.309591+00:00"
+}

@@ -52,6 +52,7 @@ async function api(page,url,method='GET',data) {
   return page.request.fetch(base+'/v1'+url,{method,headers:{Authorization:'Bearer '+await token(page)},data});
 }
 const a=await newPage(), b=await newPage();
+await expect.poll(async()=>{try{return (await a.request.get(base+'/v1/health/live')).status();}catch{return 0;}},{timeout:45000}).toBe(200);
 try {
   for(const [page,name,email] of [[a,'Alpha','t08-a@example.test'],[b,'Bravo','t08-b@example.test']]) {
     await register(page,email); passed(name+' register/login');
