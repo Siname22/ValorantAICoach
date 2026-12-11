@@ -1,11 +1,13 @@
 # Multi-stage Dockerfile for Angular HUD Bento SPA
 # Build Stage
-FROM node:22-alpine AS builder
+ARG NODE_IMAGE=node:22-alpine
+ARG NGINX_IMAGE=nginx:1.27-alpine
+FROM ${NODE_IMAGE} AS builder
 
 WORKDIR /app
 
-COPY frontend/web/package*.json ./
-RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
+COPY frontend/web/package.json frontend/web/package-lock.json ./
+RUN npm ci --no-audit --no-fund
 
 COPY frontend/web ./
 RUN npm run build && \
@@ -16,7 +18,7 @@ RUN npm run build && \
     fi
 
 # Production Stage with unprivileged Nginx
-FROM nginx:1.27-alpine
+FROM ${NGINX_IMAGE}
 
 # Remove default nginx website
 RUN rm -rf /usr/share/nginx/html/*

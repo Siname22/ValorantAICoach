@@ -77,8 +77,8 @@ describe('SummaryComponent', () => {
 
   it('should not indicate victory or defeat using color alone', () => {
     component.matches.set([
-      { match_id: 'm-win', map_name: 'Ascent', agent_name: 'Jett', result: 'Victory', kills: 1, deaths: 0, assists: 1 },
-      { match_id: 'm-loss', map_name: 'Bind', agent_name: 'Sova', result: 'Defeat', kills: 0, deaths: 1, assists: 0 },
+      { match_id: 'm-win', mode: 'Competitive', timestamp: 0, map_name: 'Ascent', agent_name: 'Jett', result: 'Victory', kills: 1, deaths: 0, assists: 1 },
+      { match_id: 'm-loss', mode: 'Competitive', timestamp: 0, map_name: 'Bind', agent_name: 'Sova', result: 'Defeat', kills: 0, deaths: 1, assists: 0 },
     ]);
     fixture.detectChanges();
     const victorySpan: HTMLElement = fixture.nativeElement.querySelector('.text-victory');
@@ -181,7 +181,7 @@ describe('SummaryComponent', () => {
   it('does not let an earlier match response replace post-sync matches', () => {
     const pending = new Subject<{ matches: import('../../core/api/api-models').PlayerMatch[]; count: number }>();
     const freshMatch = {
-      match_id: 'fresh', map_name: 'Ascent', result: 'Victory',
+      match_id: 'fresh', mode: 'Competitive', timestamp: 0, map_name: 'Ascent', result: 'Victory',
       kills: 2, deaths: 1, assists: 1, agent_name: 'Sova',
     };
     const oldMatch = { ...freshMatch, match_id: 'old' };
@@ -206,6 +206,8 @@ describe('SummaryComponent', () => {
     component.matches.set([
       {
         match_id: 'm1',
+        mode: 'Competitive',
+        timestamp: 0,
         map_name: 'Ascent',
         result: 'Victory',
         kills: 20,
@@ -217,6 +219,8 @@ describe('SummaryComponent', () => {
       },
       {
         match_id: 'm2',
+        mode: 'Competitive',
+        timestamp: 0,
         map_name: 'Bind',
         result: 'Defeat',
         kills: 15,
@@ -233,6 +237,8 @@ describe('SummaryComponent', () => {
     component.matches.set([
       {
         match_id: 'm-low-score',
+        mode: 'Competitive',
+        timestamp: 0,
         map_name: 'Ascent',
         result: 'Defeat',
         kills: 2,
@@ -249,6 +255,8 @@ describe('SummaryComponent', () => {
     component.matches.set([
       {
         match_id: 'm-no-rounds-low',
+        mode: 'Competitive',
+        timestamp: 0,
         map_name: 'Ascent',
         result: 'Defeat',
         kills: 2,
@@ -264,6 +272,8 @@ describe('SummaryComponent', () => {
     component.matches.set([
       {
         match_id: 'm-vision',
+        mode: 'Competitive',
+        timestamp: 0,
         map_name: 'Split',
         result: 'Victory',
         kills: 22,
@@ -282,6 +292,8 @@ describe('SummaryComponent', () => {
     component.matches.set([
       {
         match_id: 'm-zero',
+        mode: 'Competitive',
+        timestamp: 0,
         map_name: 'Ascent',
         result: 'Defeat',
         kills: 0,
@@ -293,6 +305,8 @@ describe('SummaryComponent', () => {
       },
       {
         match_id: 'm-250',
+        mode: 'Competitive',
+        timestamp: 0,
         map_name: 'Bind',
         result: 'Victory',
         kills: 20,
@@ -309,6 +323,8 @@ describe('SummaryComponent', () => {
     component.matches.set([
       {
         match_id: 'm-high',
+        mode: 'Competitive',
+        timestamp: 0,
         map_name: 'Haven',
         result: 'Victory',
         kills: 25,
@@ -324,6 +340,8 @@ describe('SummaryComponent', () => {
     component.matches.set([
       {
         match_id: 'm-high-rounds',
+        mode: 'Competitive',
+        timestamp: 0,
         map_name: 'Haven',
         result: 'Victory',
         kills: 25,
@@ -342,6 +360,8 @@ describe('SummaryComponent', () => {
     component.matches.set([
       {
         match_id: 'm1',
+        mode: 'Competitive',
+        timestamp: 0,
         map_name: 'Split',
         result: 'Victory',
         kills: 18,
@@ -353,6 +373,8 @@ describe('SummaryComponent', () => {
       },
       {
         match_id: 'm2',
+        mode: 'Competitive',
+        timestamp: 0,
         map_name: 'Lotus',
         result: 'Defeat',
         kills: 10,

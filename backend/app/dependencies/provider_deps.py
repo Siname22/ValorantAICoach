@@ -16,6 +16,10 @@ from pydantic_settings import SettingsError
 
 logger = logging.getLogger(__name__)
 
+# Keep the application's live provider closed until durable quota accounting
+# and recovery of interrupted attempts have been verified.
+_HENRIK_ACTIVATION_ALLOWED = False
+
 
 def create_player_service() -> PlayerService:
     """Build the application service using only configured, enabled providers."""
@@ -44,6 +48,10 @@ def create_player_service() -> PlayerService:
             continue
         if not config.enabled or not config.api_key or not config.api_key.strip():
             disabled[name] = "disabled"
+            continue
+        if name == "henrik" and not _HENRIK_ACTIVATION_ALLOWED:
+            disabled[name] = "disabled"
+            logger.warning("HenrikDev activation blocked by the quota safety gate")
             continue
         providers[f"{name}_provider"] = provider_type(config)
     if store is not None:

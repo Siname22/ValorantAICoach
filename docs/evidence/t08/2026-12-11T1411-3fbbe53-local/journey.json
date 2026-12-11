@@ -1,0 +1,54 @@
+[
+  {
+    "step": "Alpha register/login"
+  },
+  {
+    "step": "Alpha linked"
+  },
+  {
+    "step": "Alpha region/matches"
+  },
+  {
+    "step": "Alpha report v2/evidence/exercise/reopen",
+    "id": "9bb38181-7561-4679-9ef1-046783f534ff"
+  },
+  {
+    "step": "Bravo register/login"
+  },
+  {
+    "step": "Bravo linked"
+  },
+  {
+    "step": "Bravo region/matches"
+  },
+  {
+    "step": "Bravo report v2/evidence/exercise/reopen",
+    "id": "4662926c-ffdc-4ba7-863d-8e5bd54c3c31"
+  },
+  {
+    "step": "two-user report isolation"
+  },
+  {
+    "step": "backend restart and identical report recovery"
+  },
+  {
+    "step": "backup/restore all tables, identical API reports and owners",
+    "tables": 8
+  },
+  {
+    "step": "no data abstention"
+  },
+  {
+    "step": "controlled HTTP 429"
+  },
+  {
+    "step": "controlled HTTP 503"
+  },
+  {
+    "step": "expired signed session rejected by API and Angular"
+  },
+  {
+    "step": "FAIL",
+    "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByText('t08-a@example.test')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"to.be.visible\" with timeout 5000ms\n  - waiting for getByText('t08-a@example.test')\n"
+  }
+]

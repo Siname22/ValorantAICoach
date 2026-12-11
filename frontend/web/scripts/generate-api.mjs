@@ -83,10 +83,8 @@ function resolveType(prop) {
 // Generate DTO interfaces from components.schemas
 let modelsContent = `/**
  * AUTO-GENERATED FILE FROM openapi.json. DO NOT EDIT DIRECTLY.
- * Generated on: ${new Date().toISOString()}
  */
 
-/* eslint-disable @typescript-eslint/no-empty-interface */
 `;
 
 const schemas = (spec.components && spec.components.schemas) || {};
@@ -149,7 +147,6 @@ console.log(`Generated ${Object.keys(schemas).length} API models in ${path.join(
 // Generate ApiClientService
 let clientContent = `/**
  * AUTO-GENERATED API CLIENT FROM openapi.json. DO NOT EDIT DIRECTLY.
- * Generated on: ${new Date().toISOString()}
  */
 
 import { Injectable, inject } from '@angular/core';
@@ -210,7 +207,7 @@ export class ApiClientService {
     return this.http.get<Models.PlayerRank>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/rank\`, { params });
   }
 
-  getPlayerMatches(gameName: string, tagLine: string, limit: number = 5, region?: string): Observable<{ matches: Models.PlayerMatch[], count: number }> {
+  getPlayerMatches(gameName: string, tagLine: string, limit = 5, region?: string): Observable<{ matches: Models.PlayerMatch[], count: number }> {
     let params = new HttpParams().set('limit', limit.toString());
     if (region) params = params.set('region', region);
     return this.http.get<{ matches: Models.PlayerMatch[], count: number }>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/matches\`, { params });
@@ -220,20 +217,20 @@ export class ApiClientService {
     return this.http.get<Models.PlayerStatsOverview>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/stats\`);
   }
 
-  getPlayerOverview(gameName: string, tagLine: string, region?: string, limit: number = 10): Observable<Models.CompletePlayerProfile> {
+  getPlayerOverview(gameName: string, tagLine: string, region?: string, limit = 10): Observable<Models.CompletePlayerProfile> {
     let params = new HttpParams().set('limit', limit.toString());
     if (region) params = params.set('region', region);
     return this.http.get<Models.CompletePlayerProfile>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/overview\`, { params });
   }
 
   // 3. Coaching Reports & Progression
-  getCoachingReports(gameName: string, tagLine: string, limit: number = 5, region?: string): Observable<{ reports: Models.CoachingReportSummary[], count: number }> {
+  getCoachingReports(gameName: string, tagLine: string, limit = 5, region?: string): Observable<{ reports: Models.CoachingReportSummary[], count: number }> {
     let params = new HttpParams().set('limit', limit.toString());
     if (region) params = params.set('region', region);
     return this.http.get<{ reports: Models.CoachingReportSummary[], count: number }>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/reports\`, { params });
   }
 
-  generateCoachingReport(gameName: string, tagLine: string, limit: number = 5, region?: string): Observable<Models.CoachingReportDetailResponse> {
+  generateCoachingReport(gameName: string, tagLine: string, limit = 5, region?: string): Observable<Models.CoachingReportDetailResponse> {
     let params = new HttpParams().set('limit', limit.toString());
     if (region) params = params.set('region', region);
     return this.http.post<Models.CoachingReportDetailResponse>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/reports\`, {}, { params });
@@ -257,7 +254,7 @@ export class ApiClientService {
   }
 
   // 4. Timeline & Economy Analytics
-  getPlayerTimelineAnalytics(gameName: string, tagLine: string, limit: number = 5): Observable<Models.PlayerTimelineAnalyticsResponse> {
+  getPlayerTimelineAnalytics(gameName: string, tagLine: string, limit = 5): Observable<Models.PlayerTimelineAnalyticsResponse> {
     const params = new HttpParams().set('limit', limit.toString());
     return this.http.get<Models.PlayerTimelineAnalyticsResponse>(\`\${this.baseUrl}/players/\${encodeURIComponent(gameName)}/\${encodeURIComponent(tagLine)}/timeline-analytics\`, { params });
   }
@@ -267,7 +264,7 @@ export class ApiClientService {
   }
 
   // 5. Vision / Scoreboard OCR Ingestion
-  uploadScoreboardFile(file: File, gameName?: string, tagLine?: string, saveToHistory: boolean = false): Observable<Models.ScoreboardAnalysisResponse> {
+  uploadScoreboardFile(file: File, gameName?: string, tagLine?: string, saveToHistory = false): Observable<Models.ScoreboardAnalysisResponse> {
     const formData = new FormData();
     formData.append('file', file);
     if (gameName) formData.append('game_name', gameName);

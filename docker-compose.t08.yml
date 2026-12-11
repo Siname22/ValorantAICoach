@@ -1,0 +1,64 @@
+name: vac-t08-local-20261211
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:-postgres:16-alpine}
+    environment:
+      POSTGRES_USER: t08
+      POSTGRES_PASSWORD: synthetic-local-only
+      POSTGRES_DB: t08_local
+    ports: ["127.0.0.1:55458:5432"]
+    volumes: ["t08_data:/var/lib/postgresql/data"]
+    networks: [isolated]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U t08 -d t08_local"]
+      interval: 3s
+      retries: 20
+  backend:
+    image: vac-t08-local-20261211-backend
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+      args:
+        PYTHON_IMAGE: ${PYTHON_IMAGE:-python:3.12-slim}
+        UV_IMAGE: ${UV_IMAGE:-ghcr.io/astral-sh/uv:0.11.32}
+    command: ["uv", "run", "--no-sync", "uvicorn", "provider_app:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--no-access-log"]
+    environment:
+      APP_ENV: test
+      T08_SYNTHETIC: "1"
+      PYTHONPATH: /app:/t08
+      DATABASE_ENABLED: "true"
+      DATABASE_URL: postgresql+psycopg://t08:synthetic-local-only@postgres:5432/t08_local
+      JWT_SECRET_KEY: t08-synthetic-signing-key-never-use-in-production
+      RIOT_ENABLED: "false"
+      HENRIK_ENABLED: "false"
+      TRACKER_ENABLED: "false"
+      RIOT_API_KEY: ""
+      HENRIK_API_KEY: ""
+      TRACKER_API_KEY: ""
+      GEMINI_API_KEY: ""
+      CORS_ALLOWED_ORIGINS: '["http://127.0.0.1:18088"]'
+      DATABASE_AUTO_SYNC_INTERVAL_SECONDS: "0"
+      DATABASE_AUTO_PRUNE_INTERVAL_SECONDS: "0"
+    ports: ["127.0.0.1:18008:8000"]
+    volumes: ["./scripts/t08:/t08:ro"]
+    networks: [isolated]
+    depends_on:
+      postgres:
+        condition: service_healthy
+  frontend:
+    image: vac-t08-local-20261211-frontend
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:22-alpine}
+        NGINX_IMAGE: ${NGINX_IMAGE:-nginx:1.27-alpine}
+    ports: ["127.0.0.1:18088:8080"]
+    networks: [isolated, browser]
+    depends_on: [backend]
+networks:
+  browser: {}
+  isolated:
+    internal: true
+volumes:
+  t08_data:

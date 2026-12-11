@@ -78,7 +78,7 @@ describe('ChatSessionService', () => {
     api.chat.and.returnValue(of({ reply: 'Respuesta', model: 'primary', fallback_used: false }));
     for (let i = 0; i < 22; i++) expect(chat.send(`Pregunta ${i}`)).toBeTrue();
     expect(chat.messages().length).toBe(40);
-    expect(api.chat.calls.mostRecent().args[0].history.length).toBe(40);
+    expect(api.chat.calls.mostRecent().args[0].history?.length).toBe(40);
     expect(chat.messages()[0].content).toBe('Pregunta 2');
   });
 });

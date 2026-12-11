@@ -1,0 +1,98 @@
+[
+  {
+    "path": "D:/Programas/Repos_GitHub/ValorantAICoach",
+    "available": true,
+    "headUnchanged": true,
+    "statusUnchanged": true
+  },
+  {
+    "path": "C:/Users/rayug/.codex/worktrees/backend-report-integrity/ValorantAICoach",
+    "available": true,
+    "headUnchanged": true,
+    "statusUnchanged": true
+  },
+  {
+    "path": "C:/Users/rayug/.codex/worktrees/economy-observed-balances/ValorantAICoach",
+    "available": false,
+    "headUnchanged": null,
+    "statusUnchanged": null
+  },
+  {
+    "path": "C:/Users/rayug/.codex/worktrees/postmerge-chat-compat/ValorantAICoach",
+    "available": false,
+    "headUnchanged": null,
+    "statusUnchanged": null
+  },
+  {
+    "path": "C:/Users/rayug/.codex/worktrees/pr12-sourcery-fixes/ValorantAICoach-t03-integration",
+    "available": false,
+    "headUnchanged": null,
+    "statusUnchanged": null
+  },
+  {
+    "path": "C:/Users/rayug/.codex/worktrees/rate-limit-proxy-chain/ValorantAICoach",
+    "available": false,
+    "headUnchanged": null,
+    "statusUnchanged": null
+  },
+  {
+    "path": "C:/Users/rayug/.codex/worktrees/riot-demo-01/ValorantAICoach-t03-integration",
+    "available": false,
+    "headUnchanged": null,
+    "statusUnchanged": null
+  },
+  {
+    "path": "C:/Users/rayug/.codex/worktrees/t04-report-presentation/ValorantAICoach-t03-integration",
+    "available": false,
+    "headUnchanged": null,
+    "statusUnchanged": null
+  },
+  {
+    "path": "C:/Users/rayug/.codex/worktrees/t05-persistence-integrity/ValorantAICoach-t03-integration",
+    "available": false,
+    "headUnchanged": null,
+    "statusUnchanged": null
+  },
+  {
+    "path": "C:/Users/rayug/.codex/worktrees/vac-doc-001/ValorantAICoach",
+    "available": true,
+    "headUnchanged": true,
+    "statusUnchanged": true
+  },
+  {
+    "path": "C:/Users/rayug/.codex/worktrees/vac-herdr-protocol/ValorantAICoach-t03-integration",
+    "available": true,
+    "headUnchanged": true,
+    "statusUnchanged": true
+  },
+  {
+    "path": "D:/Programas/Repos_GitHub/ValorantAICoach-t03",
+    "available": false,
+    "headUnchanged": null,
+    "statusUnchanged": null
+  },
+  {
+    "path": "D:/Programas/Repos_GitHub/ValorantAICoach-t03-integration",
+    "available": false,
+    "headUnchanged": null,
+    "statusUnchanged": null
+  },
+  {
+    "path": "D:/Programas/Repos_GitHub/ValorantAICoach-t06-henrik-limits",
+    "available": false,
+    "headUnchanged": null,
+    "statusUnchanged": null
+  },
+  {
+    "path": "D:/Programas/Repos_GitHub/ValorantAICoach-t06-security",
+    "available": false,
+    "headUnchanged": null,
+    "statusUnchanged": null
+  },
+  {
+    "path": "D:/Programas/Repos_GitHub/ValorantAICoach-t07-e2e-accessibility",
+    "available": false,
+    "headUnchanged": null,
+    "statusUnchanged": null
+  }
+]

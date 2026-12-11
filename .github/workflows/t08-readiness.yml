@@ -1,0 +1,80 @@
+name: T08 isolated integrated readiness
+on:
+  push:
+    branches: [codex/t08-local-readiness, codex/t08-production-readiness]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integrated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Evidence identity
+        run: |
+          mkdir -p evidence
+          date -u +%FT%TZ > evidence/start.txt
+          git rev-parse HEAD > evidence/sha.txt
+      - name: Resolve and record immutable image inputs
+        run: |
+          set -euo pipefail
+          pin() {
+            local key="$1" image="$2" digest
+            digest="$(docker buildx imagetools inspect "$image" | awk '$1 == "Digest:" && !found { print $2; found=1 }')"
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            printf '%s=%s@%s\n' "$key" "$image" "$digest" | tee -a evidence/base-images.env "$GITHUB_ENV"
+          }
+          pin PYTHON_IMAGE docker.io/library/python:3.12-slim
+          pin UV_IMAGE ghcr.io/astral-sh/uv:0.11.32
+          pin NODE_IMAGE docker.io/library/node:22-alpine
+          pin NGINX_IMAGE docker.io/library/nginx:1.27-alpine
+          pin POSTGRES_IMAGE docker.io/library/postgres:16-alpine
+      - name: Validate production reference without starting it
+        env:
+          VAC_POSTGRES_PASSWORD: synthetic-config-only
+          VAC_JWT_SECRET_KEY: synthetic-config-validation-key-only
+          VAC_CORS_ALLOWED_ORIGINS: '["https://coach.example.invalid"]'
+        run: |
+          export VAC_POSTGRES_IMAGE="$POSTGRES_IMAGE"
+          export VAC_BACKEND_IMAGE="example.invalid/vac/backend@sha256:${GITHUB_SHA}000000000000000000000000"
+          export VAC_FRONTEND_IMAGE="example.invalid/vac/frontend@sha256:${GITHUB_SHA}000000000000000000000000"
+          docker compose -f docker-compose.production.yml config --quiet
+      - name: Build exact application and isolated services
+        run: |
+          docker compose -f docker-compose.t08.yml build backend
+          docker compose -f docker-compose.t08.yml build frontend
+          docker compose -f docker-compose.t08.yml up -d postgres
+          docker compose -f docker-compose.t08.yml run --rm backend uv run --no-sync alembic upgrade head
+          docker compose -f docker-compose.t08.yml run --rm backend uv run --no-sync alembic upgrade head
+          docker compose -f docker-compose.t08.yml up -d backend frontend
+          curl --fail --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:18088/v1/health/live
+      - name: Install browser test runner
+        working-directory: frontend/web
+        run: npm ci
+      - name: Real browser, FastAPI, PostgreSQL, restart and restore
+        env:
+          T08_EVIDENCE_DIR: evidence
+        run: node scripts/t08/journey.mjs
+      - name: Runtime evidence
+        if: always()
+        run: |
+          docker compose -f docker-compose.t08.yml ps -a > evidence/containers.txt
+          docker compose -f docker-compose.t08.yml logs --no-color > evidence/services.log
+          docker image inspect vac-t08-local-20261211-backend vac-t08-local-20261211-frontend "$POSTGRES_IMAGE" --format '{{.Id}} {{json .RepoDigests}}' > evidence/images.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: t08-integrated-${{ github.sha }}-${{ github.run_attempt }}
+          path: evidence/
+          retention-days: 14
+      - name: Stop only dedicated resources
+        if: always()
+        run: |
+          docker rm -f vac-t08-restore-check || true
+          docker compose -f docker-compose.t08.yml down

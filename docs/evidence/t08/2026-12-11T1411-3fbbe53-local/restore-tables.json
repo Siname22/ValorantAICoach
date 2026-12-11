@@ -1,0 +1,42 @@
+[
+  {
+    "table": "alembic_version",
+    "before": "1|719f95dd3bb6cc717084f4c27784172c",
+    "after": "1|719f95dd3bb6cc717084f4c27784172c"
+  },
+  {
+    "table": "coaching_reports",
+    "before": "2|b6db14ad14ae641be93514ec4db5c62e",
+    "after": "2|b6db14ad14ae641be93514ec4db5c62e"
+  },
+  {
+    "table": "linked_player_accounts",
+    "before": "2|23e22a77fd8def1433097211f74d8824",
+    "after": "2|23e22a77fd8def1433097211f74d8824"
+  },
+  {
+    "table": "matches",
+    "before": "6|672a1a929ce5731760326236b62eee91",
+    "after": "6|672a1a929ce5731760326236b62eee91"
+  },
+  {
+    "table": "player_match_history",
+    "before": "6|e5bff7a845d0560e5724bc9b9cdeba1a",
+    "after": "6|e5bff7a845d0560e5724bc9b9cdeba1a"
+  },
+  {
+    "table": "player_snapshots",
+    "before": "10|0b1d693d174ebf773f163b78b5a569c3",
+    "after": "10|0b1d693d174ebf773f163b78b5a569c3"
+  },
+  {
+    "table": "players",
+    "before": "2|93f8d3b037e822db593671e18d275c84",
+    "after": "2|93f8d3b037e822db593671e18d275c84"
+  },
+  {
+    "table": "users",
+    "before": "2|2e257bd96a8d7d0c7e29ca9f31d88549",
+    "after": "2|2e257bd96a8d7d0c7e29ca9f31d88549"
+  }
+]

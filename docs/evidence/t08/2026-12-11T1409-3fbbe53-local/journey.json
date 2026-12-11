@@ -1,0 +1,6 @@
+[
+  {
+    "step": "FAIL",
+    "error": "Error: expect(locator).toBeVisible() failed\n\nLocator: getByText('t08-a@example.test', { exact: true })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"to.be.visible\" with timeout 5000ms\n  - waiting for getByText('t08-a@example.test', { exact: true })\n"
+  }
+]

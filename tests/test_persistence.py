@@ -11,6 +11,7 @@ from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from backend.app.core.config import get_settings
+from backend.app.dependencies import provider_deps
 from backend.app.dependencies.auth_deps import get_current_user
 from backend.app.dependencies.provider_deps import create_player_service
 from backend.app.storage.models import (
@@ -72,6 +73,7 @@ def test_real_migration_creates_storage_tables(storage_database):
 
 @pytest.fixture
 def storage_providers(monkeypatch):
+    monkeypatch.setattr(provider_deps, "_HENRIK_ACTIVATION_ALLOWED", True)
     # These tests cover provider/cache behavior, not account authorization.
     app.dependency_overrides[get_current_user] = lambda: {"id": "storage-test-user"}
     monkeypatch.setattr(

@@ -1,0 +1,62 @@
+[
+  {
+    "step": "Alpha register/login"
+  },
+  {
+    "step": "Alpha linked"
+  },
+  {
+    "step": "Alpha region/matches"
+  },
+  {
+    "step": "Alpha report v2/evidence/exercise/reopen",
+    "id": "c3cf54b0-66b5-431a-8268-9e3fffb4a8f1"
+  },
+  {
+    "step": "Bravo register/login"
+  },
+  {
+    "step": "Bravo linked"
+  },
+  {
+    "step": "Bravo region/matches"
+  },
+  {
+    "step": "Bravo report v2/evidence/exercise/reopen",
+    "id": "3f57efe3-f276-49f6-b5a6-9f033614aaec"
+  },
+  {
+    "step": "two-user report isolation"
+  },
+  {
+    "step": "backend restart and identical report recovery"
+  },
+  {
+    "step": "backup/restore all tables, identical API reports and owners",
+    "tables": 8
+  },
+  {
+    "step": "no data abstention"
+  },
+  {
+    "step": "controlled HTTP 429"
+  },
+  {
+    "step": "controlled HTTP 503"
+  },
+  {
+    "step": "expired signed session rejected by API and Angular"
+  },
+  {
+    "step": "unlink blocks new acquisition"
+  },
+  {
+    "step": "delete A invalidates JWT and preserves B"
+  },
+  {
+    "step": "PASS",
+    "externalBrowserRequests": 0,
+    "auth": "real JWT/Argon2/PostgreSQL",
+    "apiMocks": 0
+  }
+]
