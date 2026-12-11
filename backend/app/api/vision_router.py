@@ -11,6 +11,7 @@ from backend.app.schemas.vision_schemas import (
 )
 from backend.app.services.player_service import PlayerService
 from backend.app.services.vision_service import (
+    MAX_IMAGE_SIZE_BYTES,
     InvalidImageError,
     ScoreboardVisionService,
     VisionExtractionError,
@@ -33,6 +34,9 @@ router = APIRouter(tags=["vision"])
 
 GameName = Annotated[str, Path(min_length=1, max_length=64, pattern=r".*\S.*")]
 TagLine = Annotated[str, Path(min_length=1, max_length=16, pattern=r".*\S.*")]
+ALLOWED_UPLOAD_CONTENT_TYPES = frozenset(
+    {"image/png", "image/jpeg", "image/webp", "application/octet-stream"}
+)
 
 VISION_RESPONSES = {
     400: {"description": "Invalid or unsupported image"},
@@ -59,7 +63,18 @@ async def _analyze_and_maybe_save(
     game_name: str | None,
     tag_line: str | None,
     save_to_history: bool,
+    user_id: str,
+    require_link: bool = False,
 ) -> ScoreboardAnalysisResponse:
+    if (require_link or (save_to_history and game_name and tag_line)) and (
+        not (game_name and tag_line)
+        or not await player_service.has_active_link(user_id, game_name, tag_line, None)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Linked player account not found.",
+        )
+
     try:
         analysis = await vision_service.extract_scoreboard(
             image, target_game_name=game_name, target_tag_line=tag_line
@@ -125,6 +140,7 @@ async def analyze_scoreboard(
         game_name=request.game_name,
         tag_line=request.tag_line,
         save_to_history=request.save_to_history,
+        user_id=_user["id"],
     )
 
 
@@ -143,15 +159,35 @@ async def upload_scoreboard_file(
     tag_line: Annotated[str | None, Form()] = None,
     save_to_history: Annotated[bool, Form()] = True,
 ) -> ScoreboardAnalysisResponse:
-    file_bytes = await file.read()
-    return await _analyze_and_maybe_save(
-        file_bytes,
-        vision_service,
-        player_service,
-        game_name=game_name,
-        tag_line=tag_line,
-        save_to_history=save_to_history,
-    )
+    try:
+        content_type = (file.content_type or "").split(";", 1)[0].strip().lower()
+        if content_type and content_type not in ALLOWED_UPLOAD_CONTENT_TYPES:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    "Unsupported image content type. Allowed formats: PNG, JPEG, WebP."
+                ),
+            )
+        file_bytes = await file.read(MAX_IMAGE_SIZE_BYTES + 1)
+        if len(file_bytes) > MAX_IMAGE_SIZE_BYTES:
+            raise HTTPException(
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                detail=(
+                    f"Image exceeds maximum supported size of "
+                    f"{MAX_IMAGE_SIZE_BYTES // (1024 * 1024)}MB"
+                ),
+            )
+        return await _analyze_and_maybe_save(
+            file_bytes,
+            vision_service,
+            player_service,
+            game_name=game_name,
+            tag_line=tag_line,
+            save_to_history=save_to_history,
+            user_id=_user["id"],
+        )
+    finally:
+        await file.close()
 
 
 @router.post(
@@ -175,4 +211,6 @@ async def ingest_player_scoreboard(
         game_name=game_name,
         tag_line=tag_line,
         save_to_history=request.save_to_history,
+        user_id=_user["id"],
+        require_link=True,
     )

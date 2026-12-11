@@ -1,6 +1,6 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 EmailType = Annotated[
     str,
@@ -17,7 +17,10 @@ class UserRegisterRequest(BaseModel):
 
     email: EmailType = Field(..., description="User's unique email address")
     password: str = Field(
-        ..., min_length=8, description="User's password (minimum 8 characters)"
+        ...,
+        min_length=8,
+        max_length=128,
+        description="User's password (8-128 characters)",
     )
 
 
@@ -25,7 +28,12 @@ class UserLoginRequest(BaseModel):
     """Payload for authenticating a user."""
 
     email: EmailType = Field(..., description="User email address")
-    password: str = Field(..., description="User password")
+    password: str = Field(
+        ...,
+        min_length=1,
+        max_length=128,
+        description="User password",
+    )
 
 
 class TokenResponse(BaseModel):
@@ -56,12 +64,20 @@ class LinkPlayerAccountRequest(BaseModel):
     tag_line: str = Field(
         ..., min_length=1, max_length=16, description="Tag line (e.g. EU1)"
     )
-    region: str | None = Field(
-        None, max_length=16, description="Optional region (e.g. eu, na, latam)"
+    region: Literal["eu", "na", "ap", "kr", "br", "latam"] | None = Field(
+        None, description="Optional region (eu, na, ap, kr, br, latam)"
     )
     is_primary: bool = Field(
         False, description="Whether this should be set as the user's primary identity"
     )
+
+    @field_validator("region", mode="before")
+    @classmethod
+    def normalize_region(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip().lower()
+        return cleaned or None
 
 
 class LinkedPlayerAccountResponse(BaseModel):

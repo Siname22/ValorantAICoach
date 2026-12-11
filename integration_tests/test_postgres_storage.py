@@ -28,7 +28,11 @@ from backend.app.storage.models import (
     PlayerRecord,
     PlayerSnapshot,
 )
-from backend.app.storage.repository import SQLPlayerStore, request_key
+from backend.app.storage.repository import (
+    SQLPlayerStore,
+    request_key,
+    sanitize_match_detail,
+)
 from fastapi.testclient import TestClient
 from sqlalchemy import DateTime, create_engine, func, inspect, select, text
 from sqlalchemy.engine import URL, make_url
@@ -285,9 +289,24 @@ def test_real_rest_profile_survives_restart_with_utc_provenance(
                 },
             },
         )
+        from backend.app.dependencies.auth_deps import get_current_user
+
         with TestClient(app) as client:
             first_service = app.state.player_service
-            first = client.get("/players/Test/EU1")
+            owner = first_service.store.create_user(
+                "profile@test.com", "synthetic-hash"
+            )
+            first_service.store.link_player_account(owner["id"], "Test", "EU1")
+            app.dependency_overrides[get_current_user] = lambda: {
+                "id": owner["id"],
+                "email": "profile@test.com",
+                "is_active": True,
+                "is_admin": False,
+            }
+            try:
+                first = client.get("/players/Test/EU1")
+            finally:
+                app.dependency_overrides.pop(get_current_user, None)
             assert first.status_code == 200, first.text
             assert first.json() == {
                 "puuid": "postgres-player-one",
@@ -309,7 +328,16 @@ def test_real_rest_profile_survives_restart_with_utc_provenance(
         with TestClient(app) as client:
             assert app.state.player_service is not first_service
             assert app.state.player_service.store is not first_service.store
-            second = client.get("/players/Test/EU1")
+            app.dependency_overrides[get_current_user] = lambda: {
+                "id": owner["id"],
+                "email": "profile@test.com",
+                "is_active": True,
+                "is_admin": False,
+            }
+            try:
+                second = client.get("/players/Test/EU1")
+            finally:
+                app.dependency_overrides.pop(get_current_user, None)
             assert second.status_code == 200, second.text
             assert second.json() == first.json()
         assert account.call_count == first_account_calls
@@ -406,7 +434,10 @@ def test_real_match_upserts_isolate_players_and_providers(postgres_database):
         store.put(detail_key, "match_detail", detail_parameters, detail, ["riot"])
         assert store.get(ada_key) == updated_ada
         assert store.get(bob_key) == [bob_match]
-        assert store.get(detail_key) == detail
+        minimized = store.get(detail_key)
+        assert minimized["players"][0]["puuid"].startswith("anon-")
+        assert "detail-player" not in minimized["players"][0].values()
+        assert minimized == sanitize_match_detail(detail)
     finally:
         store.close()
     latest = datetime.now(UTC)
@@ -424,7 +455,7 @@ def test_real_match_upserts_isolate_players_and_providers(postgres_database):
         assert matches_by_provider["henrik"].detail is None
         assert matches_by_provider["henrik"].map_name == "Ascent"
         assert matches_by_provider["riot"].provider_timestamp == 1704067200000
-        assert matches_by_provider["riot"].detail == detail
+        assert matches_by_provider["riot"].detail == minimized
         assert matches_by_provider["riot"].map_name == "Haven"
         for match in matches:
             assert match.match_id == "shared-match"
@@ -609,8 +640,10 @@ def test_real_coaching_report_read_back_fallback_and_rest(
             side_effect=Exception("No stats available")
         )
 
+        owner = service.store.create_user("coach@test.com", "synthetic-hash")
+        service.store.link_player_account(owner["id"], "Chronicle", "FNC")
         app.dependency_overrides[get_current_user] = lambda: {
-            "id": "postgres-user-1",
+            "id": owner["id"],
             "email": "coach@test.com",
             "is_active": True,
             "is_admin": False,

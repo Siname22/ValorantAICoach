@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { BentoCardComponent } from '../../shared/ui/bento-card/bento-card.component';
 import { I18N_ES } from '../../core/i18n/es';
 import { ApiClientService } from '../../core/api/api-client.service';
+import { formatRateLimitMessage } from '../../core/api/api-error.util';
 import { ActivePlayerService } from '../../core/player/active-player.service';
 import { TokenService } from '../../core/auth/token.service';
 import { timeout } from 'rxjs';
@@ -300,10 +301,22 @@ export class ReportsComponent {
         this.loadProgression(version);
         if (this.reports().length) this.openReport(this.reports()[0].id);
       },
-      error: () => {
+      error: (err: { status?: number }) => {
         if (requestVersion !== this.historyRequestVersion || token !== this.token.getToken() ||
             !this.activePlayer.isCurrent(p.gameName, p.tagLine, p.region, version)) return;
         this.loadingHistory.set(false);
+        if (err?.status === 429) {
+          this.historyError.set(
+            formatRateLimitMessage(err, 'Espera unos segundos antes de recargar el historial.')
+          );
+          return;
+        }
+        if (err?.status === 503) {
+          this.historyError.set(
+            'El servicio de informes no está disponible temporalmente (503). No se muestran informes de ejemplo.'
+          );
+          return;
+        }
         this.historyError.set(
           'No se pudo cargar el historial de informes de ' +
             p.gameName + '#' + p.tagLine + '. No se muestran informes de ejemplo.'
@@ -411,9 +424,22 @@ export class ReportsComponent {
           this.statusMessage.set('El servidor no devolvió un informe. No hay datos suficientes todavía.');
         }
       },
-      error: (err: { error?: { detail?: string } }) => {
+      error: (err: { status?: number; error?: { detail?: string } }) => {
         if (token !== this.token.getToken() || !this.activePlayer.isCurrent(p.gameName, p.tagLine, p.region, version)) return;
         this.generating.set(false);
+        if (err?.status === 429) {
+          this.statusMessage.set(
+            formatRateLimitMessage(err, 'Espera unos segundos antes de generar otro informe.')
+          );
+          return;
+        }
+        if (err?.status === 503) {
+          this.statusMessage.set(
+            err?.error?.detail ||
+              'Servicio temporalmente no disponible (503). Inténtalo más tarde.'
+          );
+          return;
+        }
         this.statusMessage.set(
           err?.error?.detail || 'Error al conectar con los agentes de coaching.'
         );

@@ -1,9 +1,12 @@
 import asyncio
 import logging
+import math
 import time
+from collections import OrderedDict
 from collections.abc import Awaitable, Callable
 from ipaddress import ip_address
 
+from backend.app.core.security import decode_access_token
 from fastapi import Request, Response, status
 from starlette.middleware.base import BaseHTTPMiddleware
 
@@ -13,25 +16,34 @@ logger = logging.getLogger(__name__)
 class TokenBucketRateLimiter:
     """Thread-safe in-memory token bucket rate limiter per client key."""
 
-    def __init__(self, rate_per_minute: int = 120, burst: int = 30) -> None:
+    def __init__(
+        self,
+        rate_per_minute: int = 120,
+        burst: int = 30,
+        max_buckets: int = 10000,
+    ) -> None:
         self.rate_per_second = rate_per_minute / 60.0
         self.capacity = float(burst or rate_per_minute)
-        self._buckets: dict[str, tuple[float, float]] = {}  # key -> (tokens, last_time)
+        self.max_buckets = max_buckets
+        self._buckets: OrderedDict[str, tuple[float, float]] = OrderedDict()
         self._lock = asyncio.Lock()
 
     async def acquire(self, key: str) -> tuple[bool, int]:
         """Try to acquire 1 token. Returns (allowed, retry_after_seconds)."""
         now = time.monotonic()
         async with self._lock:
-            # Periodic cleanup if cache gets very large (>10,000 keys)
-            if len(self._buckets) > 10000:
-                expired = [
-                    k for k, (tokens, last) in self._buckets.items() if now - last > 300
-                ]
-                for k in expired:
-                    del self._buckets[k]
+            if len(self._buckets) >= self.max_buckets and key not in self._buckets:
+                oldest, (balance, last) = next(iter(self._buckets.items()))
+                refill_in = (self.capacity - balance) / self.rate_per_second - (
+                    now - last
+                )
+                if refill_in > 0:
+                    return False, math.ceil(refill_in)
+                del self._buckets[oldest]
 
             tokens, last_time = self._buckets.get(key, (self.capacity, now))
+            if key in self._buckets:
+                self._buckets.move_to_end(key)
             # Replenish tokens based on elapsed time
             elapsed = now - last_time
             tokens = min(self.capacity, tokens + (elapsed * self.rate_per_second))
@@ -48,7 +60,7 @@ class TokenBucketRateLimiter:
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
-    """Enforce request rate limiting per IP to protect backend resources."""
+    """Enforce request rate limiting per user/IP to protect backend resources."""
 
     EXEMPT_PATHS = frozenset(
         {
@@ -63,6 +75,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             "/favicon.ico",
         }
     )
+    AUTH_PATHS = frozenset({"/auth/login", "/auth/register"})
 
     def __init__(
         self,
@@ -71,12 +84,17 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         enabled: bool = True,
         requests_per_minute: int = 120,
         burst: int = 30,
+        auth_requests_per_minute: int = 20,
+        auth_burst: int = 10,
         trusted_proxies: frozenset[str] | None = None,
     ) -> None:
         super().__init__(app)
         self.enabled = enabled
         self.limiter = TokenBucketRateLimiter(
             rate_per_minute=requests_per_minute, burst=burst
+        )
+        self.auth_limiter = TokenBucketRateLimiter(
+            rate_per_minute=auth_requests_per_minute, burst=auth_burst
         )
         self.trusted_proxies = trusted_proxies
 
@@ -109,14 +127,24 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 return candidate
         return peer_ip
 
+    @staticmethod
+    def _authenticated_user_id(request: Request) -> str | None:
+        auth_header = request.headers.get("authorization") or ""
+        if not auth_header.lower().startswith("bearer "):
+            return None
+        token = auth_header[7:].strip()
+        if not token:
+            return None
+        claims = decode_access_token(token)
+        if claims and isinstance(claims.get("sub"), str) and claims["sub"]:
+            return claims["sub"]
+        return None
+
     async def dispatch(
         self, request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        if (
-            not self.enabled
-            or request.url.path in self.EXEMPT_PATHS
-            or request.url.path.startswith("/health/")
-        ):
+        path = request.url.path
+        if not self.enabled or path in self.EXEMPT_PATHS or path.startswith("/health/"):
             return await call_next(request)
 
         trusted_proxies = self.trusted_proxies
@@ -125,14 +153,23 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
             trusted_proxies = get_settings().trusted_proxy_set
 
-        client_key = self._get_client_key(request, trusted_proxies)
-        allowed, retry_after = await self.limiter.acquire(client_key)
+        ip_key = self._get_client_key(request, trusted_proxies)
+        if path in self.AUTH_PATHS:
+            limiter = self.auth_limiter
+            bucket_key = f"auth:{ip_key}"
+            scope_label = path
+        else:
+            limiter = self.limiter
+            user_id = self._authenticated_user_id(request)
+            bucket_key = f"user:{user_id}" if user_id else f"ip:{ip_key}"
+            scope_label = f"/{path.strip('/').split('/', 1)[0]}" if path != "/" else "/"
+
+        allowed, retry_after = await limiter.acquire(bucket_key)
 
         if not allowed:
             logger.warning(
-                "Rate limit exceeded for client %s on %s (retry_after=%ds)",
-                client_key,
-                request.url.path,
+                "Rate limit exceeded on %s (retry_after=%ds)",
+                scope_label,
                 retry_after,
             )
             return Response(

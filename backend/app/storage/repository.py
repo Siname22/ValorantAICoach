@@ -1,5 +1,7 @@
+import copy
 import hashlib
 import json
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -38,6 +40,116 @@ def provider_datetime(value: int | str | None) -> datetime | None:
     except (ValueError, OverflowError, OSError):
         pass
     return None
+
+
+def _pseudonym_digest(raw_identifier: str, match_id: str | None = None) -> str:
+    scope = f"{match_id}:{raw_identifier}" if match_id else raw_identifier
+    return hashlib.sha256(f"valorant-ai-coach:gdpr:{scope}".encode()).hexdigest()[:12]
+
+
+def sanitize_match_detail(
+    detail: dict[str, Any],
+    *,
+    consented_puuids: set[str] | None = None,
+    consented_riot_ids: set[tuple[str, str]] | None = None,
+    match_id: str | None = None,
+) -> dict[str, Any]:
+    """Pseudonymize third-party player identifiers in a match detail payload.
+
+    Preserves full tactical telemetry (roundResults, weapons, economies, teams,
+    characters, timestamps) and retains identifiers for consented/linked players
+    while replacing third-party Riot IDs and PUUIDs with deterministic per-match
+    pseudonyms so timeline cross-references remain intact.
+    Note: This is data minimization / pseudonymization, not legal anonymization.
+    """
+    if not isinstance(detail, dict):
+        return detail
+
+    effective_match_id = match_id
+    if not effective_match_id:
+        info = detail.get("matchInfo")
+        if isinstance(info, dict) and isinstance(info.get("matchId"), str):
+            effective_match_id = info["matchId"]
+
+    norm_puuids = {
+        p.strip().lower() for p in (consented_puuids or set()) if p and p.strip()
+    }
+    norm_riot_ids = {
+        (g.strip().lower(), t.strip().lower())
+        for g, t in (consented_riot_ids or set())
+        if g and t
+    }
+
+    sanitized = copy.deepcopy(detail)
+    aliases: dict[str, str] = {}
+
+    def player_ref(value: Any) -> Any:
+        if (
+            not isinstance(value, str)
+            or not value
+            or value.strip().lower() in norm_puuids
+        ):
+            return value
+        if re.fullmatch(r"anon-[a-f0-9]{12}", value):
+            return value
+        if value not in aliases:
+            aliases[value] = "anon-" + _pseudonym_digest(value, effective_match_id)
+        return aliases[value]
+
+    for player in sanitized.get("players") or []:
+        if not isinstance(player, dict):
+            continue
+        name = str(player.get("gameName") or "").strip()
+        tag = str(player.get("tagLine") or "").strip()
+        puuid = str(player.get("puuid") or "").strip()
+        if (puuid and puuid.lower() in norm_puuids) or (
+            name.lower(),
+            tag.lower(),
+        ) in norm_riot_ids:
+            if puuid:
+                norm_puuids.add(puuid.lower())
+            continue
+        player.pop("partyId", None)
+        if not (puuid or name or tag):
+            continue
+        if puuid:
+            alias = player_ref(puuid)
+            player["puuid"] = alias
+            digest = alias.removeprefix("anon-")
+        else:
+            if tag == "ANON" and re.fullmatch(r"Player-[a-f0-9]{6}", name):
+                continue
+            digest = _pseudonym_digest(f"{name}#{tag}", effective_match_id)
+        player["gameName"] = f"Player-{digest[:6]}"
+        player["tagLine"] = "ANON"
+
+    # Riot round events may reference participants absent from the roster.
+    # Restrict replacement to identity fields so counts, equipment and teams survive.
+    reference_fields = {
+        "puuid",
+        "bombPlanter",
+        "bombDefuser",
+        "killer",
+        "victim",
+        "receiver",
+    }
+
+    def minimize_references(node: Any) -> None:
+        if isinstance(node, list):
+            for entry in node:
+                minimize_references(entry)
+        elif isinstance(node, dict):
+            for key, value in node.items():
+                if key in reference_fields:
+                    node[key] = player_ref(value)
+                elif key == "assistants" and isinstance(value, list):
+                    node[key] = [player_ref(entry) for entry in value]
+                else:
+                    minimize_references(value)
+
+    minimize_references(sanitized.get("roundResults"))
+    minimize_references(sanitized.get("coaches"))
+    return sanitized
 
 
 class SQLPlayerStore:
@@ -167,6 +279,7 @@ class SQLPlayerStore:
                         },
                     )
             elif operation == "match_detail":
+                payload = self._sanitize_match_detail_in_session(session, payload)
                 info = payload["matchInfo"]
                 values = {
                     "provider": "riot",
@@ -197,6 +310,41 @@ class SQLPlayerStore:
                     "expires_at": now + timedelta(seconds=self.ttl_seconds),
                 },
             )
+
+    def _consented_identities(
+        self, session: Session, user_id: str | None = None
+    ) -> tuple[set[str], set[tuple[str, str]]]:
+        consented_puuids: set[str] = set()
+        consented_riot_ids: set[tuple[str, str]] = set()
+        statement = select(
+            LinkedAccountRecord.game_name,
+            LinkedAccountRecord.tag_line,
+            LinkedAccountRecord.puuid,
+        )
+        if user_id is not None:
+            statement = statement.where(LinkedAccountRecord.user_id == user_id)
+        for gname, tag, puuid in session.execute(statement).all():
+            if gname and tag:
+                consented_riot_ids.add((gname, tag))
+            if puuid:
+                consented_puuids.add(puuid)
+        return consented_puuids, consented_riot_ids
+
+    def _sanitize_match_detail_in_session(
+        self, session: Session, payload: dict[str, Any]
+    ) -> dict[str, Any]:
+        consented_puuids, consented_riot_ids = self._consented_identities(session)
+        return sanitize_match_detail(
+            payload,
+            consented_puuids=consented_puuids,
+            consented_riot_ids=consented_riot_ids,
+        )
+
+    def get_user_linked_identities(
+        self, user_id: str
+    ) -> tuple[set[str], set[tuple[str, str]]]:
+        with Session(self.engine) as session:
+            return self._consented_identities(session, user_id=user_id)
 
     def save_coaching_report(
         self,
@@ -289,6 +437,32 @@ class SQLPlayerStore:
             if record is None or record.detail is None:
                 return None
             return record.detail
+
+    def user_has_match_history(self, user_id: str, match_id: str) -> bool:
+        """Authorize stored match detail through an active linked history."""
+        with Session(self.engine) as session:
+            statement = (
+                select(PlayerMatchHistory.player_id)
+                .join(PlayerRecord, PlayerRecord.id == PlayerMatchHistory.player_id)
+                .join(
+                    LinkedAccountRecord,
+                    (
+                        func.lower(LinkedAccountRecord.game_name)
+                        == func.lower(PlayerRecord.game_name)
+                    )
+                    & (
+                        func.lower(LinkedAccountRecord.tag_line)
+                        == func.lower(PlayerRecord.tag_line)
+                    ),
+                )
+                .where(
+                    LinkedAccountRecord.user_id == user_id,
+                    PlayerMatchHistory.provider == "riot",
+                    PlayerMatchHistory.match_id == match_id,
+                )
+                .limit(1)
+            )
+            return session.scalar(statement) is not None
 
     def get_player_puuid(self, player_id: str) -> str | None:
         with Session(self.engine) as session:
@@ -489,6 +663,47 @@ class SQLPlayerStore:
         link_id = str(uuid.uuid4())
         now = datetime.now(UTC)
         with Session(self.engine) as session, session.begin():
+            # Serialize links for one user, including concurrent retries.
+            session.execute(
+                select(UserRecord.id).where(UserRecord.id == user_id).with_for_update()
+            ).scalar_one()
+            existing_query = select(LinkedAccountRecord).where(
+                LinkedAccountRecord.user_id == user_id,
+                func.lower(LinkedAccountRecord.game_name) == game_name.lower(),
+                func.lower(LinkedAccountRecord.tag_line) == tag_line.lower(),
+            )
+            if region is None:
+                existing_query = existing_query.where(
+                    LinkedAccountRecord.region.is_(None)
+                )
+            else:
+                existing_query = existing_query.where(
+                    func.lower(LinkedAccountRecord.region) == region.lower()
+                )
+            existing = session.scalar(existing_query)
+            if existing is not None:
+                if is_primary and not existing.is_primary:
+                    session.execute(
+                        update(LinkedAccountRecord)
+                        .where(LinkedAccountRecord.user_id == user_id)
+                        .values(is_primary=False)
+                    )
+                    existing.is_primary = True
+                return {
+                    "id": existing.id,
+                    "user_id": existing.user_id,
+                    "game_name": existing.game_name,
+                    "tag_line": existing.tag_line,
+                    "puuid": existing.puuid,
+                    "region": existing.region,
+                    "is_primary": existing.is_primary,
+                    "linked_at": existing.linked_at.isoformat(),
+                    "last_synced_at": (
+                        existing.last_synced_at.isoformat()
+                        if existing.last_synced_at
+                        else None
+                    ),
+                }
             if is_primary:
                 session.execute(
                     update(LinkedAccountRecord)
@@ -546,6 +761,21 @@ class SQLPlayerStore:
                 for acc in accounts
             ]
 
+    def has_active_link(
+        self, user_id: str, game_name: str, tag_line: str, region: str | None
+    ) -> bool:
+        with Session(self.engine) as session:
+            statement = select(LinkedAccountRecord.id).where(
+                LinkedAccountRecord.user_id == user_id,
+                func.lower(LinkedAccountRecord.game_name) == game_name.lower(),
+                func.lower(LinkedAccountRecord.tag_line) == tag_line.lower(),
+            )
+            if region is not None:
+                statement = statement.where(
+                    func.lower(LinkedAccountRecord.region) == region.lower()
+                )
+            return session.scalar(statement.limit(1)) is not None
+
     def get_linked_account(
         self, account_id: str, user_id: str
     ) -> dict[str, Any] | None:
@@ -581,6 +811,78 @@ class SQLPlayerStore:
                 )
             )
             return bool(result.rowcount and result.rowcount > 0)
+
+    def delete_user(self, user_id: str) -> bool:
+        """Purge owned reports and accounts, retaining profiles used by others."""
+        with Session(self.engine) as session, session.begin():
+            user = session.get(UserRecord, user_id)
+            if user is None:
+                return False
+            accounts = session.scalars(
+                select(LinkedAccountRecord).where(
+                    LinkedAccountRecord.user_id == user_id
+                )
+            ).all()
+            session.execute(
+                delete(CoachingReportRecord).where(
+                    CoachingReportRecord.owner_user_id == user_id
+                )
+            )
+            orphan_candidates: set[tuple[str, str]] = set()
+            for account in accounts:
+                other_link = session.scalar(
+                    select(LinkedAccountRecord.id).where(
+                        LinkedAccountRecord.user_id != user_id,
+                        func.lower(LinkedAccountRecord.game_name)
+                        == account.game_name.lower(),
+                        func.lower(LinkedAccountRecord.tag_line)
+                        == account.tag_line.lower(),
+                    )
+                )
+                if other_link is not None:
+                    continue
+                player_id = request_key(
+                    "identity",
+                    {"game_name": account.game_name, "tag_line": account.tag_line},
+                )
+                other_report = session.scalar(
+                    select(CoachingReportRecord.id).where(
+                        CoachingReportRecord.player_id == player_id
+                    )
+                )
+                if other_report is None:
+                    player = session.get(PlayerRecord, player_id)
+                    if player is not None:
+                        orphan_candidates.update(
+                            session.execute(
+                                select(
+                                    PlayerMatchHistory.provider,
+                                    PlayerMatchHistory.match_id,
+                                ).where(PlayerMatchHistory.player_id == player_id)
+                            ).all()
+                        )
+                        session.delete(player)
+            session.flush()
+            for provider, match_id in orphan_candidates:
+                still_used = session.scalar(
+                    select(PlayerMatchHistory.player_id).where(
+                        PlayerMatchHistory.provider == provider,
+                        PlayerMatchHistory.match_id == match_id,
+                    )
+                )
+                if still_used is None:
+                    match = session.get(MatchRecord, (provider, match_id))
+                    if match is not None:
+                        session.delete(match)
+                    session.execute(
+                        delete(PlayerSnapshot).where(
+                            PlayerSnapshot.key
+                            == request_key("match_detail", {"match_id": match_id}),
+                            PlayerSnapshot.operation == "match_detail",
+                        )
+                    )
+            session.delete(user)
+            return True
 
     def get_tracked_accounts(self) -> list[dict[str, Any]]:
         with Session(self.engine) as session:

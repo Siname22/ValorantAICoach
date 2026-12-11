@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, develop, 'codex/**', 'feature/**']
+    branches: [main, develop, 'codex/**', 'feature/**', 'antigravity/**']
   pull_request:
     branches: [main, develop]
   workflow_dispatch:
@@ -53,7 +53,7 @@ jobs:
           POSTGRES_PASSWORD: synthetic-ci-only
           POSTGRES_DB: coach_storage_test_control
         ports:
-          - 5432/tcp
+          - 127.0.0.1:55455:5432
         options: >-
           --health-cmd "pg_isready -U coach_test -d coach_storage_test_control"
           --health-interval 5s
@@ -79,10 +79,42 @@ jobs:
           enable-cache: true
       - name: Install locked dependencies
         run: uv sync --locked
-      - name: Real PostgreSQL migrations and persistent REST storage
+      - name: Real PostgreSQL migrations, storage, and T06 two-user security
         env:
           TEST_POSTGRES_URL: postgresql+psycopg://coach_test:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/coach_storage_test_control
-        run: uv run --no-sync pytest -q integration_tests/test_postgres_storage.py
+        run: uv run --no-sync pytest -q integration_tests/test_postgres_storage.py integration_tests/test_t06_postgres_security.py
+
+      - name: Run the seven original T05 cases on a fresh PostgreSQL 16 database
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+          T05_TEST_DATABASE_URL: postgresql+psycopg://coach_test:synthetic-ci-only@127.0.0.1:55455/t05_test
+          JWT_SECRET_KEY: candidate-test-only-synthetic-signing-key
+        run: |
+          docker exec "$PG_CONTAINER" createdb -U coach_test t05_test
+          export DATABASE_URL="$T05_TEST_DATABASE_URL"
+          uv run --no-sync alembic upgrade head
+          uv run --no-sync alembic upgrade head
+          uv run --no-sync pytest -v tests/test_t05_postgres_integrity.py --junitxml="$RUNNER_TEMP/t05.xml"
+          python - <<'PY'
+          import os
+          from xml.etree import ElementTree
+          suite = ElementTree.parse(os.environ["RUNNER_TEMP"] + "/t05.xml").find("testsuite")
+          assert suite is not None and suite.get("tests") == "7" and suite.get("skipped") == "0"
+          PY
+          counts() {
+            docker exec "$PG_CONTAINER" psql -XAt -U coach_test -d t05_test -v ON_ERROR_STOP=1 -c \
+              'SELECT (SELECT count(*) FROM users), (SELECT count(*) FROM linked_player_accounts),
+                      (SELECT count(*) FROM coaching_reports), (SELECT count(*) FROM player_match_history);'
+          }
+          before="$(counts)"
+          docker restart "$PG_CONTAINER"
+          for attempt in {1..30}; do
+            if docker exec "$PG_CONTAINER" pg_isready -U coach_test -d t05_test; then break; fi
+            sleep 1
+          done
+          after="$(counts)"
+          test "$before" = "$after"
+          echo "T05 persisted before/after restart: $before / $after"
 
   backend-image:
     name: Backend container
@@ -104,7 +136,7 @@ jobs:
           docker run -d --name coach-smoke -p 127.0.0.1:8000:8000 valorant-coach:test
           trap 'docker logs coach-smoke; docker rm -f coach-smoke' EXIT
           curl --fail --retry 20 --retry-delay 1 --retry-all-errors --connect-timeout 1 --max-time 3 --retry-max-time 30 http://127.0.0.1:8000/health/live
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/players/Test/EU1)" = 503
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/players/Test/EU1)" = 401
           # Verify vision endpoint is wired up and protected (returns 401 Unauthorized, not 500)
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8000/vision/scoreboard/analyze -H 'Content-Type: application/json' -d '{}')" = 401
 
@@ -135,4 +167,38 @@ jobs:
           curl --fail --retry 20 --retry-delay 1 --retry-all-errors -s http://127.0.0.1:8080/ | grep -q 'Mejora tu próxima partida'
           curl --fail -sSI http://127.0.0.1:8080/ | grep -iq '^Cache-Control: no-cache'
           curl --fail -sSI http://127.0.0.1:8080/coach | grep -iq '^Cache-Control: no-cache'
+
+  frontend-web-ci:
+    name: Frontend Web CI & E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend/web
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Install frontend dependencies
+        run: npm install
+      - name: Lint Angular sources
+        run: npm run lint
+      - name: Run Angular unit tests
+        run: npm run test
+      - name: Build production Angular bundle
+        run: npm run build
+      - name: Install Playwright Chromium browser
+        run: npx playwright install chromium
+      - name: Run Playwright E2E and WCAG 2.2 AA accessibility suite
+        run: npm run e2e
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: playwright-report
+          path: frontend/web/playwright-report
+          retention-days: 7
 

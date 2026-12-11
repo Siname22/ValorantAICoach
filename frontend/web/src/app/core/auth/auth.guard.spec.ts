@@ -16,6 +16,7 @@ describe('authGuard', () => {
     tokenServiceSpy = jasmine.createSpyObj('TokenService', [
       'hasToken',
       'isExpired',
+      'clearToken',
     ]);
     routerSpy = jasmine.createSpyObj('Router', ['createUrlTree']);
 
@@ -50,6 +51,23 @@ describe('authGuard', () => {
 
     expect(routerSpy.createUrlTree).toHaveBeenCalledWith(['/cuenta'], {
       queryParams: { returnUrl: '/partidas' },
+    });
+    expect(result).toBe(mockTree);
+  });
+
+  it('should clear expired token and active player before redirecting to /cuenta', () => {
+    tokenServiceSpy.hasToken.and.returnValue(true);
+    tokenServiceSpy.isExpired.and.returnValue(true);
+    const mockTree = {} as UrlTree;
+    routerSpy.createUrlTree.and.returnValue(mockTree);
+
+    const result = TestBed.runInInjectionContext(() =>
+      authGuard({} as ActivatedRouteSnapshot, { url: '/informes' } as RouterStateSnapshot)
+    );
+
+    expect(tokenServiceSpy.clearToken).toHaveBeenCalled();
+    expect(routerSpy.createUrlTree).toHaveBeenCalledWith(['/cuenta'], {
+      queryParams: { returnUrl: '/informes' },
     });
     expect(result).toBe(mockTree);
   });

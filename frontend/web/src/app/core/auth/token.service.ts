@@ -26,6 +26,12 @@ export class TokenService {
   private readonly activePlayer = inject(ActivePlayerService);
   private readonly tokenSignal = signal<string | null>(this.readInitialToken());
 
+  private revision = 0;
+
+  get sessionRevision(): number {
+    return this.revision;
+  }
+
   readonly currentToken = this.tokenSignal.asReadonly();
   readonly isAuthenticated = computed(() => Boolean(this.tokenSignal()));
 
@@ -40,6 +46,7 @@ export class TokenService {
   });
 
   setToken(token: string): void {
+    this.revision++;
     this.tokenSignal.set(token);
     try {
       sessionStorage.setItem(SESSION_TOKEN_KEY, token);
@@ -57,6 +64,7 @@ export class TokenService {
   }
 
   clearToken(): void {
+    this.revision++;
     this.tokenSignal.set(null);
     this.activePlayer.clear();
     try {

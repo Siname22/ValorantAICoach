@@ -110,6 +110,7 @@ interface NavItem {
 
     .sidebar-nav {
       flex: 1;
+      min-width: 0;
     }
 
     .nav-list {
@@ -176,20 +177,34 @@ interface NavItem {
     @media (max-width: 900px) {
       .sidebar-container {
         width: 100%;
+        min-width: 0;
         min-height: auto;
         border-right: none;
         border-bottom: 1px solid var(--color-border);
-        flex-direction: row;
-        align-items: center;
-        justify-content: space-between;
+        flex-direction: column;
+        align-items: stretch;
         padding: 16px;
-        gap: 16px;
+        gap: 12px;
+      }
+
+      .sidebar-nav {
+        width: 100%;
       }
 
       .nav-list {
-        flex-direction: row;
-        gap: 6px;
-        overflow-x: auto;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+        gap: 8px;
+      }
+
+      .nav-link {
+        min-width: 0;
+        height: 100%;
+        padding: 10px;
+      }
+
+      .nav-label {
+        min-width: 0;
       }
 
       .sidebar-footer {

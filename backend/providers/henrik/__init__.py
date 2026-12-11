@@ -1,3 +1,4 @@
+from .client import HenrikHTTPClient
 from .config import HenrikConfig
 from .exceptions import (
     HenrikAuthenticationError,
@@ -7,9 +8,16 @@ from .exceptions import (
 )
 from .models import HenrikMatch, HenrikPlayer, HenrikRank, HenrikResponse
 from .provider import HenrikProvider
+from .rate_limit import (
+    HenrikMetrics,
+    InMemoryHenrikRateLimiter,
+    OutboundRateLimiter,
+    reset_shared_henrik_state,
+)
 
 __all__ = [
     "HenrikProvider",
+    "HenrikHTTPClient",
     "HenrikConfig",
     "HenrikPlayer",
     "HenrikMatch",
@@ -19,4 +27,8 @@ __all__ = [
     "HenrikAuthenticationError",
     "HenrikRateLimitError",
     "HenrikNotFoundError",
+    "HenrikMetrics",
+    "InMemoryHenrikRateLimiter",
+    "OutboundRateLimiter",
+    "reset_shared_henrik_state",
 ]

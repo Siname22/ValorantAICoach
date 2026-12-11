@@ -1,7 +1,11 @@
+from unittest.mock import AsyncMock
+
 import httpx
 import pytest
 import respx
 from backend.app.core.config import get_settings
+from backend.app.dependencies.auth_deps import get_current_user
+from backend.app.services.player_service import PlayerService
 from backend.main import app
 from fastapi.testclient import TestClient
 
@@ -18,11 +22,21 @@ def provider_environment(monkeypatch):
     get_settings.cache_clear()
 
 
+@pytest.fixture
+def authorized_player(monkeypatch):
+    app.dependency_overrides[get_current_user] = lambda: {"id": "synthetic-owner"}
+    monkeypatch.setattr(PlayerService, "has_active_link", AsyncMock(return_value=True))
+    yield
+    app.dependency_overrides.pop(get_current_user, None)
+
+
 @pytest.mark.parametrize(
     "path", ["/players/Test/EU1", "/players/Test/EU1/rank", "/players/Test/EU1/matches"]
 )
 @respx.mock
-def test_missing_keys_return_service_unavailable(provider_environment, path):
+def test_missing_keys_return_service_unavailable(
+    provider_environment, authorized_player, path
+):
     with TestClient(app, raise_server_exceptions=False) as client:
         response = client.get(path)
     assert response.status_code == 503
@@ -53,7 +67,9 @@ def test_liveness_does_not_depend_on_external_apis(provider_environment):
 
 
 @respx.mock
-def test_single_provider_works_and_clients_close(provider_environment, monkeypatch):
+def test_single_provider_works_and_clients_close(
+    provider_environment, authorized_player, monkeypatch
+):
     monkeypatch.setenv("HENRIK_API_KEY", "test-key")
     monkeypatch.setenv("HENRIK_BASE_URL", "https://api.henrikdev.xyz/valorant/v1")
     respx.get("https://api.henrikdev.xyz/valorant/v1/account/Test/EU1").mock(
@@ -98,7 +114,7 @@ def test_invalid_provider_config_is_reported_without_leaking_key(
 
 @respx.mock
 def test_henrik_history_pipeline_preserves_real_player_stats(
-    provider_environment, monkeypatch
+    provider_environment, authorized_player, monkeypatch
 ):
     monkeypatch.setenv("HENRIK_API_KEY", "test-key")
     monkeypatch.setenv("HENRIK_BASE_URL", "https://api.henrikdev.xyz/valorant/v1")
@@ -169,7 +185,7 @@ def test_henrik_history_pipeline_preserves_real_player_stats(
 @pytest.mark.parametrize("provider", ["RIOT", "HENRIK", "TRACKER"])
 @respx.mock
 def test_malformed_upstream_data_returns_502(
-    provider_environment, monkeypatch, provider
+    provider_environment, authorized_player, monkeypatch, provider
 ):
     monkeypatch.setenv(f"{provider}_API_KEY", "test-key")
     monkeypatch.setenv("RIOT_ACCOUNT_BASE_URL", "https://europe.api.riotgames.com")
@@ -209,7 +225,7 @@ def test_invalid_provider_url_is_misconfigured(provider_environment, monkeypatch
 )
 @respx.mock
 def test_tracker_invalid_nested_data_returns_502(
-    provider_environment, monkeypatch, suffix, payload
+    provider_environment, authorized_player, monkeypatch, suffix, payload
 ):
     monkeypatch.setenv("TRACKER_API_KEY", "test-key")
     monkeypatch.setenv("TRACKER_BASE_URL", "https://tracker.test")

@@ -281,4 +281,22 @@ describe('ReportsComponent', () => {
     expect(f.componentInstance.generating()).toBeFalse();
     expect(f.nativeElement.textContent).not.toContain('Stale');
   });
+
+  it('shows explicit HTTP 429 and 503 messages for history and generation failures', () => {
+    apiSpy.getCoachingReports.and.returnValue(throwError(() => ({ status: 429 })));
+    const f = create();
+    expect(f.componentInstance.historyError()).toContain('429');
+
+    apiSpy.getCoachingReports.and.returnValue(throwError(() => ({ status: 503 })));
+    f.componentInstance.loadHistory();
+    expect(f.componentInstance.historyError()).toContain('503');
+
+    apiSpy.generateCoachingReport.and.returnValue(throwError(() => ({ status: 429 })));
+    f.componentInstance.onGenerateReport();
+    expect(f.componentInstance.statusMessage()).toContain('429');
+
+    apiSpy.generateCoachingReport.and.returnValue(throwError(() => ({ status: 503 })));
+    f.componentInstance.onGenerateReport();
+    expect(f.componentInstance.statusMessage()).toContain('503');
+  });
 });

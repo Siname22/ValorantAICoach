@@ -18,6 +18,10 @@ export const authGuard: CanActivateFn = (
     return true;
   }
 
+  if (tokenService.hasToken()) {
+    tokenService.clearToken();
+  }
+
   // Not authenticated or token expired: redirect to /cuenta
   return router.createUrlTree(['/cuenta'], {
     queryParams: { returnUrl: state.url },

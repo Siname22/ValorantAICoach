@@ -1,5 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const baseURL = process.env['PLAYWRIGHT_BASE_URL'] || 'http://127.0.0.1:4200';
+const channel = process.env['PLAYWRIGHT_CHANNEL'] || undefined;
+
 export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
@@ -8,13 +11,17 @@ export default defineConfig({
   workers: process.env['CI'] ? 1 : undefined,
   reporter: 'html',
   use: {
-    baseURL: 'http://localhost:4200',
+    baseURL,
     trace: 'on-first-retry',
+    ...(channel ? { channel } : {}),
   },
   projects: [
     {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      name: 'Desktop Chrome',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1366, height: 768 },
+      },
     },
     {
       name: 'Mobile Chrome',
@@ -22,8 +29,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm run start',
-    url: 'http://localhost:4200',
+    command: 'npm run start -- --host 127.0.0.1 --port 4200',
+    url: 'http://127.0.0.1:4200',
     reuseExistingServer: !process.env['CI'],
     timeout: 120 * 1000,
   },

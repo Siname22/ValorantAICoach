@@ -28,6 +28,8 @@ from pydantic import BaseModel, Field, NonNegativeInt, ValidationError
 logger = logging.getLogger(__name__)
 
 MAX_IMAGE_SIZE_BYTES = 15 * 1024 * 1024  # 15 MB
+MAX_IMAGE_BASE64_CHARS = ((MAX_IMAGE_SIZE_BYTES + 2) // 3) * 4 + 64
+MAX_IMAGE_DIMENSION = 16384
 MAX_SCOREBOARD_ROWS = 10
 
 
@@ -47,6 +49,119 @@ class VisionExtractionError(VisionError):
     """Raised when the model output cannot be trusted as a scoreboard reading."""
 
 
+def _validate_png_structure(raw_bytes: bytes) -> None:
+    if len(raw_bytes) < 33 or not raw_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise InvalidImageError("Corrupted or truncated PNG image")
+    offset = 8
+    saw_ihdr = False
+    saw_iend = False
+    while offset + 12 <= len(raw_bytes):
+        length = int.from_bytes(raw_bytes[offset : offset + 4], "big")
+        chunk_type = raw_bytes[offset + 4 : offset + 8]
+        chunk_end = offset + 12 + length
+        if chunk_end > len(raw_bytes):
+            raise InvalidImageError("Corrupted or truncated PNG image")
+        if offset == 8:
+            if chunk_type != b"IHDR" or length != 13:
+                raise InvalidImageError("Invalid PNG IHDR header")
+            width = int.from_bytes(raw_bytes[offset + 8 : offset + 12], "big")
+            height = int.from_bytes(raw_bytes[offset + 12 : offset + 16], "big")
+            if not (
+                1 <= width <= MAX_IMAGE_DIMENSION and 1 <= height <= MAX_IMAGE_DIMENSION
+            ):
+                raise InvalidImageError("Invalid PNG dimensions")
+            saw_ihdr = True
+        if chunk_type == b"IEND":
+            if length != 0:
+                raise InvalidImageError("Invalid PNG IEND trailer")
+            saw_iend = True
+            break
+        offset = chunk_end
+    if not (saw_ihdr and saw_iend):
+        raise InvalidImageError("Corrupted or truncated PNG image")
+
+
+def _validate_jpeg_structure(raw_bytes: bytes) -> None:
+    if len(raw_bytes) < 12 or not raw_bytes.startswith(b"\xff\xd8"):
+        raise InvalidImageError("Corrupted or truncated JPEG image")
+    sof_markers = frozenset(
+        {
+            0xC0,
+            0xC1,
+            0xC2,
+            0xC3,
+            0xC5,
+            0xC6,
+            0xC7,
+            0xC9,
+            0xCA,
+            0xCB,
+            0xCD,
+            0xCE,
+            0xCF,
+        }
+    )
+    pos = 2
+    saw_sof = False
+    saw_sos = False
+    while pos < len(raw_bytes):
+        if raw_bytes[pos] != 0xFF:
+            raise InvalidImageError("Corrupted or truncated JPEG image")
+        while pos < len(raw_bytes) and raw_bytes[pos] == 0xFF:
+            pos += 1
+        if pos >= len(raw_bytes):
+            raise InvalidImageError("Corrupted or truncated JPEG image")
+        marker = raw_bytes[pos]
+        pos += 1
+        if marker == 0xD9:
+            if saw_sof and saw_sos:
+                return
+            raise InvalidImageError("Corrupted or truncated JPEG image")
+        if marker in (0x00, 0x01) or 0xD0 <= marker <= 0xD7:
+            continue
+        if pos + 2 > len(raw_bytes):
+            raise InvalidImageError("Corrupted or truncated JPEG image")
+        seg_len = int.from_bytes(raw_bytes[pos : pos + 2], "big")
+        if seg_len < 2 or pos + seg_len > len(raw_bytes):
+            raise InvalidImageError("Corrupted or truncated JPEG image")
+        if marker in sof_markers:
+            if seg_len < 8:
+                raise InvalidImageError("Invalid JPEG frame header")
+            height = int.from_bytes(raw_bytes[pos + 3 : pos + 5], "big")
+            width = int.from_bytes(raw_bytes[pos + 5 : pos + 7], "big")
+            if not (
+                1 <= width <= MAX_IMAGE_DIMENSION and 1 <= height <= MAX_IMAGE_DIMENSION
+            ):
+                raise InvalidImageError("Invalid JPEG dimensions")
+            saw_sof = True
+        pos += seg_len
+        if marker == 0xDA:
+            saw_sos = True
+            eoi_idx = raw_bytes.rfind(b"\xff\xd9", pos)
+            if eoi_idx == -1 or not saw_sof:
+                raise InvalidImageError("Corrupted or truncated JPEG image")
+            return
+    raise InvalidImageError("Corrupted or truncated JPEG image")
+
+
+def _validate_webp_structure(raw_bytes: bytes) -> None:
+    if (
+        len(raw_bytes) < 20
+        or not raw_bytes.startswith(b"RIFF")
+        or raw_bytes[8:12] != b"WEBP"
+    ):
+        raise InvalidImageError("Corrupted or truncated WebP image")
+    riff_size = int.from_bytes(raw_bytes[4:8], "little")
+    if riff_size < 12 or riff_size + 8 > len(raw_bytes):
+        raise InvalidImageError("Corrupted or truncated WebP image")
+    chunk_type = raw_bytes[12:16]
+    chunk_size = int.from_bytes(raw_bytes[16:20], "little")
+    if chunk_type not in (b"VP8 ", b"VP8L", b"VP8X"):
+        raise InvalidImageError("Unsupported WebP container chunk")
+    if chunk_size == 0 or 20 + chunk_size > len(raw_bytes):
+        raise InvalidImageError("Corrupted or truncated WebP image")
+
+
 def decode_and_validate_image(image_input: str | bytes) -> tuple[bytes, str]:
     """Decode base64 or accept raw bytes, validating image format and size."""
     if isinstance(image_input, str):
@@ -54,6 +169,11 @@ def decode_and_validate_image(image_input: str | bytes) -> tuple[bytes, str]:
         clean_base64 = image_input.strip()
         if "," in clean_base64 and clean_base64.startswith("data:"):
             clean_base64 = clean_base64.split(",", 1)[1]
+        if len(clean_base64) > MAX_IMAGE_BASE64_CHARS:
+            raise InvalidImageError(
+                f"Image exceeds maximum supported size of "
+                f"{MAX_IMAGE_SIZE_BYTES // (1024 * 1024)}MB"
+            )
         try:
             raw_bytes = base64.b64decode(clean_base64, validate=True)
         except Exception as exc:
@@ -72,16 +192,19 @@ def decode_and_validate_image(image_input: str | bytes) -> tuple[bytes, str]:
             f"{MAX_IMAGE_SIZE_BYTES // (1024 * 1024)}MB"
         )
 
-    # Magic byte inspection for PNG, JPEG, WebP
+    # Magic byte and container structure inspection for PNG, JPEG, WebP
     if raw_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+        _validate_png_structure(raw_bytes)
         mime_type = "image/png"
     elif raw_bytes.startswith(b"\xff\xd8\xff"):
+        _validate_jpeg_structure(raw_bytes)
         mime_type = "image/jpeg"
     elif (
         raw_bytes.startswith(b"RIFF")
         and len(raw_bytes) >= 12
         and raw_bytes[8:12] == b"WEBP"
     ):
+        _validate_webp_structure(raw_bytes)
         mime_type = "image/webp"
     else:
         raise InvalidImageError(

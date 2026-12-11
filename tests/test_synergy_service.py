@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock
 
+from backend.app.dependencies.auth_deps import get_current_user
 from backend.app.dependencies.provider_deps import get_player_service
 from backend.app.schemas.synergy_schemas import (
     CompositionSynergyRequest,
@@ -162,6 +163,7 @@ def test_api_counter_picks_endpoint():
 
 def test_api_player_counter_picks_endpoint():
     mock_player_service = AsyncMock(spec=PlayerService)
+    mock_player_service.has_active_link.return_value = True
     mock_player_service.get_recent_matches.return_value = [
         PlayerMatch(
             match_id="m1",
@@ -190,6 +192,12 @@ def test_api_player_counter_picks_endpoint():
     ]
 
     app.dependency_overrides[get_player_service] = lambda: mock_player_service
+    app.dependency_overrides[get_current_user] = lambda: {
+        "id": "synthetic-synergy-user",
+        "email": "synergy@example.test",
+        "is_active": True,
+        "is_admin": False,
+    }
     try:
         with TestClient(app) as client:
             url = (

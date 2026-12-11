@@ -63,4 +63,17 @@ describe('TokenService', () => {
     expect(activePlayer.player()).toBeNull();
     expect(new ActivePlayerService().player()).toBeNull();
   });
+
+  it('clears the selected player when signing out between user sessions', () => {
+    const activePlayer = TestBed.inject(ActivePlayerService);
+    service.setToken('token-user-a');
+    activePlayer.set({ gameName: 'Alpha', tagLine: 'EU1', region: 'eu' });
+    expect(activePlayer.player()?.gameName).toBe('Alpha');
+
+    service.clearToken();
+    service.setToken('token-user-b');
+    expect(service.getToken()).toBe('token-user-b');
+    expect(activePlayer.player()).toBeNull();
+    expect(sessionStorage.getItem('val_coach_active_player')).toBeNull();
+  });
 });
