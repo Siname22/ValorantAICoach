@@ -1,0 +1,57 @@
+name: T08 isolated integrated readiness
+on:
+  push:
+    branches: [codex/t08-local-readiness]
+    paths: ['scripts/t08/**', docker-compose.t08.yml, .github/workflows/t08-readiness.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integrated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Evidence identity
+        run: |
+          mkdir -p evidence
+          date -u +%FT%TZ > evidence/start.txt
+          git rev-parse HEAD > evidence/sha.txt
+      - name: Build exact application and isolated services
+        run: |
+          docker compose -f docker-compose.t08.yml build backend
+          docker compose -f docker-compose.t08.yml build frontend
+          docker compose -f docker-compose.t08.yml up -d postgres
+          docker compose -f docker-compose.t08.yml run --rm backend uv run --no-sync alembic upgrade head
+          docker compose -f docker-compose.t08.yml run --rm backend uv run --no-sync alembic upgrade head
+          docker compose -f docker-compose.t08.yml up -d backend frontend
+          curl --fail --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:18088/v1/health/live
+      - name: Install browser test runner
+        working-directory: frontend/web
+        run: npm install
+      - name: Real browser, FastAPI, PostgreSQL, restart and restore
+        env:
+          T08_EVIDENCE_DIR: evidence
+        run: node scripts/t08/journey.mjs
+      - name: Runtime evidence
+        if: always()
+        run: |
+          docker compose -f docker-compose.t08.yml ps -a > evidence/containers.txt
+          docker compose -f docker-compose.t08.yml logs --no-color > evidence/services.log
+          docker image inspect vac-t08-local-20261211-backend vac-t08-local-20261211-frontend postgres:16-alpine --format '{{.Id}} {{json .RepoDigests}}' > evidence/images.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: t08-integrated-${{ github.sha }}-${{ github.run_attempt }}
+          path: evidence/
+          retention-days: 14
+      - name: Stop only dedicated resources
+        if: always()
+        run: |
+          docker rm -f vac-t08-restore-check || true
+          docker compose -f docker-compose.t08.yml down
