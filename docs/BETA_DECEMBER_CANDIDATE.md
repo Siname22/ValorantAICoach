@@ -8,7 +8,8 @@ El candidato integra la cadena acumulada T04, T05, T07, T06-A y T06-B y las corr
 
 | Referencia | SHA |
 | --- | --- |
-| main remoto verificado | `0165c58799455d00127c1fdd85d8822d4616c301` |
+| main remoto al inicio | `0165c58799455d00127c1fdd85d8822d4616c301` |
+| main remoto al cierre | `71025d89cb19843e1678b805bc969a3426ab1671` |
 | T04, PR #15 | `bdec29ba78dae31d5ac47e9b4d81ec5408f61876` |
 | T05, PR #16 | `fad53aa61dd02e479a5ae6e2c4aedfb6ae087d2c` |
 | T07 | `8b665098ca53ae4b5fc88f46c15fd1762094a660` |
@@ -21,19 +22,23 @@ Las cinco comprobaciones consecutivas con `git merge-base --is-ancestor` devolvi
 
 La rama publicada es `codex/beta-december-candidate`. El worktree exclusivo está en `C:/Users/rayug/AppData/Local/Temp/vac-december-candidate-20261210/candidate`. Su almacén Git independiente está en el directorio hermano `candidate-store.git`. Se utilizó un bundle local para conservar la historia ante las restricciones de acceso del entorno al Git original y al transporte Git de red. Las publicaciones se hicieron mediante el conector del mismo repositorio y se verificó la coincidencia del hash de cada árbol local y remoto.
 
-La referencia local main del repositorio original conserva el SHA anterior `6756f3a00dc426492b89393de0771f46010746af`. La referencia remota main usada como base es la indicada en la tabla.
+La referencia local main del repositorio original conserva el SHA anterior `6756f3a00dc426492b89393de0771f46010746af`. La referencia remota main inicial y la actual figuran por separado en la tabla.
 
 El SHA de entrega es el commit que contiene este documento y la evidencia asociada. Se obtiene con `git rev-parse HEAD` en la rama candidata y con `head.sha` en la PR consolidada. El SHA de código anterior permite identificar los resultados registrados sin introducir una referencia circular al propio commit documental.
 
 ## Estado de las PR apiladas
 
-| PR | Estado observado | Base |
+| PR | Estado inicial | Estado actual y destino del merge |
 | --- | --- | --- |
-| #15 | Abierta, fuera de borrador, nueve conversaciones resueltas | main |
-| #16 | Abierta, borrador, sin conversaciones pendientes | codex/t04-report-presentation |
-| #17 | Abierta, borrador, sin conversaciones pendientes | antigravity/t07-e2e-accessibility |
-| #18 | Abierta, borrador, sin conversaciones pendientes | antigravity/t06-security |
+| #15 | Abierta, fuera de borrador, nueve conversaciones resueltas | Fusionada externamente en main a las 08:01:32 UTC del 11/12 |
+| #16 | Abierta, borrador, sin conversaciones pendientes | Fusionada externamente en codex/t04-report-presentation a las 08:02:22 UTC |
+| #17 | Abierta, borrador, sin conversaciones pendientes | Fusionada externamente en antigravity/t07-e2e-accessibility a las 08:02:47 UTC |
+| #18 | Abierta, borrador, sin conversaciones pendientes | Fusionada externamente en antigravity/t06-security a las 08:03:15 UTC |
 | T07 | La búsqueda por rama no devolvió PR propia | Descendiente de T05 |
+
+Los cuatro merges aparecen atribuidos por GitHub a Siname22 y se observaron durante la comprobación de la PR candidata. Esta misión publicó únicamente su rama y su propia PR #19 en borrador. El cierre de las PR apiladas procede de esas operaciones externas.
+
+Main contiene el merge de T04. Su árbol `c733563c3216426bc745c6092eadec9ae22c92bf` coincide exactamente con el árbol original `bdec29b`. Las PR #16, #17 y #18 se fusionaron en sus bases de tarea y sus cierres no acreditan que sus cambios estén en main. La comparación de main con el candidato muestra una divergencia de un commit de merge y conserva `bdec29b` como ancestro común. GitHub confirma que la PR #19 puede fusionarse sin conflictos. El diff de esa PR contiene el trabajo posterior a T04 y las correcciones del candidato.
 
 La CI de push de los SHA finales originales de T04, T05, T07, T06-A y T06-B terminó correctamente. La ejecución inicial de T06-B fue `48516913511`, con seis trabajos superados. Su trabajo PostgreSQL ejecutaba 23 casos de integración y omitía las siete pruebas originales de T05 en la suite ordinaria.
 
@@ -161,9 +166,11 @@ El registro Riot Developer Portal, aprobación de Riot Games, RSO y acreditació
 
 ## Estrategia de integración
 
-La PR consolidada en borrador contra main contiene los commits de #15, #16, T07, #17 y #18 por ascendencia, seguidos de las correcciones de esta revisión. Cada cambio acumulado aparece una vez en la historia.
+La [PR #19](https://github.com/Siname22/ValorantAICoach/pull/19) en borrador contra main contiene el trabajo T05, T07, T06-A y T06-B y las correcciones de esta revisión. T04 permanece en la ascendencia y ya está integrado en main por el merge externo #15. La comparación de árboles confirma que ese avance de main aporta el mismo contenido T04 que el candidato ya contiene.
 
-La decisión del propietario puede integrar la rama candidata completa tras revisar su CI y aceptación. Un merge que conserve la historia mantiene la genealogía de las ramas apiladas. Si se elige squash, debe tratarse la PR consolidada como la integración del conjunto y reconciliar después las referencias de las PR anteriores. La decisión sobre cierre de las PR apiladas queda para el propietario. La publicación del candidato prepara esa decisión.
+Se conserva la genealogía original del candidato. La PR presenta una vez los cambios posteriores a T04. El avance externo de main requiere registrar la diferencia de historia, y GitHub calcula el merge sin conflictos a partir del ancestro común. Las futuras decisiones de integración deben usar el estado actual de main y la CI final de #19.
+
+Las PR #15–#18 ya figuran fusionadas por las operaciones externas descritas. La integración pendiente del candidato corresponde a #19. Un merge que conserve la historia mantiene la genealogía revisada. Si el propietario elige squash, debe usar esa PR como entrega del conjunto pendiente y reconciliar después las referencias de las ramas de tarea.
 
 La acción siguiente recomendada es revisar el candidato técnicamente verificado y resolver T02 y la aceptación real de T04 antes de habilitar T08.
 
