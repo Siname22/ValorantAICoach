@@ -23,7 +23,7 @@ describe('ChatSessionService', () => {
     token.setToken(jwt('user-a'));
     active.set({ gameName: 'Alpha', tagLine: 'TAG', region: 'eu' });
     chat = TestBed.inject(ChatSessionService);
-    TestBed.flushEffects();
+    TestBed.tick();
   });
 
   afterEach(() => sessionStorage.clear());
@@ -47,12 +47,12 @@ describe('ChatSessionService', () => {
     api.chat.and.returnValues(first, second);
     chat.send('Primera pregunta');
     active.set({ gameName: 'Beta', tagLine: 'TAG', region: 'na' });
-    TestBed.flushEffects();
+    TestBed.tick();
     first.next({ reply: 'Respuesta anterior', model: 'primary', fallback_used: false });
     expect(chat.messages()).toEqual([]);
     chat.send('Segunda pregunta');
     token.clearToken();
-    TestBed.flushEffects();
+    TestBed.tick();
     second.next({ reply: 'Respuesta privada', model: 'primary', fallback_used: false });
     expect(chat.messages()).toEqual([]);
   });
