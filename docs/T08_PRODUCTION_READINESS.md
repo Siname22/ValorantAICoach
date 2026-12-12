@@ -2,10 +2,9 @@
 
 11 de diciembre de 2026 · Base `ef5040871e46daa39777233a784661c7bd913fc9`.
 
-La referencia productiva mantiene cerradas las integraciones externas. La beta que
-requiere consultas reales a HenrikDev queda pendiente de persistencia de cuota y de
-un ensayo de recuperación con PostgreSQL. El perfil sintético de T08 se ejecuta
-en un proyecto Compose independiente y con datos ficticios.
+La referencia productiva mantiene cerradas las integraciones externas. La
+[recuperación de cuota](T08_HENRIK_DURABILITY.md) se prueba con PostgreSQL 16
+y tráfico sintético. Sigue pendiente cualquier activación real.
 
 | OPS | Entrega |
 | --- | --- |
@@ -21,10 +20,10 @@ en un proyecto Compose independiente y con datos ficticios.
 
 ## OPS-001 · Condición de apertura de HenrikDev
 
-El limitador de T06 registra intentos, tiempos de espera y concurrencia en memoria.
-Una caída puede perder la reserva de una petición en vuelo o un `Retry-After` que
-el proceso todavía no ha guardado. Un reinicio con una espera fija es insuficiente
-cuando se desconoce el plazo original.
+El limitador de T06 se complementa con reservas PostgreSQL antes de cada envío.
+Una reserva sin resultado confirmado permanece bloqueada incluso tras reiniciar.
+El procedimiento de [recuperación de cuota](T08_HENRIK_DURABILITY.md) exige
+conservar la huella independiente fuera de cualquier restauración del dump.
 
 `create_player_service()` rechaza la activación aunque estén presentes
 `HENRIK_ENABLED=true` y la clave. Compose declara `HENRIK_ENABLED=false` y la red
@@ -34,15 +33,8 @@ que no se construye el proveedor. También comprueba un fallo de inicialización
 PostgreSQL simulado. Las pruebas de T06 y persistencia que necesitan HenrikDev
 usan mocks en el proceso de test.
 
-Para abrirla en otra misión, usar una reserva transaccional confirmada en PostgreSQL
-antes de **cada** intento, incluidos reintentos y probes. Conservar reservas no
-resueltas sin devolución de cuota y guardar `Retry-After` íntegro como vencimiento
-absoluto. Si una caída impide conocer el resultado, o PostgreSQL falta o devuelve
-estado inconsistente, mantener el bloqueo hasta reconciliación verificable. Probar
-caídas antes y después de confirmar la reserva, con una petición en vuelo y al
-recibir un 429, además de caída y recuperación de PostgreSQL. Mantener una sola
-instancia, un worker y una clave de uso exclusivo. Esta entrega no acredita
-reanudación automática ni la persistencia avanzada.
+Una futura apertura requiere revisión separada, almacenamiento independiente
+verificado, hora fiable, una instancia, un worker y una clave exclusiva.
 
 ## Compilación y contrato
 
