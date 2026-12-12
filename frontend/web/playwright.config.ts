@@ -29,7 +29,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm run start -- --host 127.0.0.1 --port 4200',
+    command: 'npm run start -- --host 127.0.0.1',
+    env: { PORT: '4200' },
     url: 'http://127.0.0.1:4200',
     reuseExistingServer: !process.env['CI'],
     timeout: 120 * 1000,

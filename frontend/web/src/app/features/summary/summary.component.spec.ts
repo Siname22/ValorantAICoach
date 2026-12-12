@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { SummaryComponent } from './summary.component';
 import { ApiClientService } from '../../core/api/api-client.service';
@@ -26,7 +26,7 @@ describe('SummaryComponent', () => {
     await TestBed.configureTestingModule({
       imports: [SummaryComponent],
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         { provide: ApiClientService, useValue: apiSpy },
       ],
@@ -53,7 +53,9 @@ describe('SummaryComponent', () => {
     const searchForm: HTMLElement = fixture.nativeElement.querySelector('form[role="search"]');
     expect(searchForm).toBeTruthy();
 
-    const label: HTMLLabelElement = fixture.nativeElement.querySelector('label[for="riot-id-search"]');
+    const label: HTMLLabelElement = fixture.nativeElement.querySelector(
+      'label[for="riot-id-search"]'
+    );
     expect(label).toBeTruthy();
 
     const input: HTMLInputElement = fixture.nativeElement.querySelector('#riot-id-search');
@@ -77,8 +79,28 @@ describe('SummaryComponent', () => {
 
   it('should not indicate victory or defeat using color alone', () => {
     component.matches.set([
-      { match_id: 'm-win', mode: 'Competitive', timestamp: 0, map_name: 'Ascent', agent_name: 'Jett', result: 'Victory', kills: 1, deaths: 0, assists: 1 },
-      { match_id: 'm-loss', mode: 'Competitive', timestamp: 0, map_name: 'Bind', agent_name: 'Sova', result: 'Defeat', kills: 0, deaths: 1, assists: 0 },
+      {
+        match_id: 'm-win',
+        mode: 'Competitive',
+        timestamp: 0,
+        map_name: 'Ascent',
+        agent_name: 'Jett',
+        result: 'Victory',
+        kills: 1,
+        deaths: 0,
+        assists: 1,
+      },
+      {
+        match_id: 'm-loss',
+        mode: 'Competitive',
+        timestamp: 0,
+        map_name: 'Bind',
+        agent_name: 'Sova',
+        result: 'Defeat',
+        kills: 0,
+        deaths: 1,
+        assists: 0,
+      },
     ]);
     fixture.detectChanges();
     const victorySpan: HTMLElement = fixture.nativeElement.querySelector('.text-victory');
@@ -148,9 +170,16 @@ describe('SummaryComponent', () => {
     const third = new Subject<PlayerProfile>();
     apiSpy.getPlayer.and.returnValues(first, second, third);
     apiSpy.getPlayerMatches.and.returnValue(of({ matches: [], count: 0 }));
-    apiSpy.getPlayerStats.and.returnValue(of({
-      kills: 0, deaths: 0, assists: 0, kd_ratio: 0, win_pct: 0, headshot_pct: 0,
-    }));
+    apiSpy.getPlayerStats.and.returnValue(
+      of({
+        kills: 0,
+        deaths: 0,
+        assists: 0,
+        kd_ratio: 0,
+        win_pct: 0,
+        headshot_pct: 0,
+      })
+    );
     apiSpy.getCoachingReports.and.returnValue(of({ reports: [], count: 0 }));
 
     component.searchQuery = 'Alpha#EU1';
@@ -179,10 +208,20 @@ describe('SummaryComponent', () => {
   });
 
   it('does not let an earlier match response replace post-sync matches', () => {
-    const pending = new Subject<{ matches: import('../../core/api/api-models').PlayerMatch[]; count: number }>();
+    const pending = new Subject<{
+      matches: import('../../core/api/api-models').PlayerMatch[];
+      count: number;
+    }>();
     const freshMatch = {
-      match_id: 'fresh', mode: 'Competitive', timestamp: 0, map_name: 'Ascent', result: 'Victory',
-      kills: 2, deaths: 1, assists: 1, agent_name: 'Sova',
+      match_id: 'fresh',
+      mode: 'Competitive',
+      timestamp: 0,
+      map_name: 'Ascent',
+      result: 'Victory',
+      kills: 2,
+      deaths: 1,
+      assists: 1,
+      agent_name: 'Sova',
     };
     const oldMatch = { ...freshMatch, match_id: 'old' };
     apiSpy.getPlayer.and.returnValue(of({ game_name: 'Alpha', tag_line: 'TEST', region: 'eu' }));
@@ -353,7 +392,6 @@ describe('SummaryComponent', () => {
       },
     ]);
     expect(component.calculatedAcs()).toBe(250);
-
   });
 
   it('should render real match metrics and not display hardcoded 13 - 9 or fake 240', () => {
@@ -404,20 +442,42 @@ describe('SummaryComponent', () => {
     component.searchQuery = 'Alpha#TAG';
     apiSpy.getPlayer.and.returnValue(of({ game_name: 'Alpha', tag_line: 'TAG', region: 'eu' }));
     apiSpy.getPlayerMatches.and.returnValue(of({ matches: [], count: 0 }));
-    apiSpy.getCoachingReports.and.returnValue(of({ reports: [{
-      id: 'report-a', payload: {
-        grounded_priorities: [
-          { area: 'combat', conclusion: 'K/D observado: 0.8', evidence: [{ metric: 'kd_ratio', value: 0.8 }], exercise: 'práctica de duelos' },
-          { area: 'economy', conclusion: 'Compra forzada registrada', evidence: [{ type: 'force_buy_risk', remaining: 200 }], exercise: 'revisión de compra' },
-          { area: 'role', conclusion: 'Rol: revisar apoyo', evidence: [{ role: 'Initiator', role_score: 60 }] },
+    apiSpy.getCoachingReports.and.returnValue(
+      of({
+        reports: [
+          {
+            id: 'report-a',
+            payload: {
+              grounded_priorities: [
+                {
+                  area: 'combat',
+                  conclusion: 'K/D observado: 0.8',
+                  evidence: [{ metric: 'kd_ratio', value: 0.8 }],
+                  exercise: 'práctica de duelos',
+                },
+                {
+                  area: 'economy',
+                  conclusion: 'Compra forzada registrada',
+                  evidence: [{ type: 'force_buy_risk', remaining: 200 }],
+                  exercise: 'revisión de compra',
+                },
+                {
+                  area: 'role',
+                  conclusion: 'Rol: revisar apoyo',
+                  evidence: [{ role: 'Initiator', role_score: 60 }],
+                },
+              ],
+            },
+            evidence: [
+              { metric: 'kd_ratio', value: 0.8 },
+              { economy_rating: 55, force_buys: 2 },
+              { role: 'Initiator', role_score: 60 },
+            ],
+          },
         ],
-      },
-      evidence: [
-        { metric: 'kd_ratio', value: 0.8 },
-        { economy_rating: 55, force_buys: 2 },
-        { role: 'Initiator', role_score: 60 },
-      ],
-    }], count: 1 }));
+        count: 1,
+      })
+    );
     component.onSearch();
     fixture.detectChanges();
     const plan = fixture.nativeElement.querySelector('.plan-list') as HTMLElement;
@@ -432,12 +492,21 @@ describe('SummaryComponent', () => {
     component.searchQuery = 'Alpha#TAG';
     apiSpy.getPlayer.and.returnValue(of({ game_name: 'Alpha', tag_line: 'TAG', region: 'eu' }));
     apiSpy.getPlayerMatches.and.returnValue(of({ matches: [], count: 0 }));
-    apiSpy.getCoachingReports.and.returnValue(of({ reports: [{
-      id: 'report-b', payload: {
-        critical_flaws: ['Economía: afirmación sin soporte'],
-        training_plan: ['Finanzas: consejo sin soporte'],
-      }, evidence: [],
-    }], count: 1 }));
+    apiSpy.getCoachingReports.and.returnValue(
+      of({
+        reports: [
+          {
+            id: 'report-b',
+            payload: {
+              critical_flaws: ['Economía: afirmación sin soporte'],
+              training_plan: ['Finanzas: consejo sin soporte'],
+            },
+            evidence: [],
+          },
+        ],
+        count: 1,
+      })
+    );
     component.onSearch();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.plan-list')).toBeNull();
@@ -462,7 +531,10 @@ describe('SummaryComponent', () => {
   });
 
   it('ignores a late report from an earlier account with the same player selected', () => {
-    const pending = new Subject<{ reports: import('../../core/api/api-models').CoachingReportSummary[]; count: number }>();
+    const pending = new Subject<{
+      reports: import('../../core/api/api-models').CoachingReportSummary[];
+      count: number;
+    }>();
     const token = TestBed.inject(TokenService);
     token.setToken('account-a');
     component.searchQuery = 'Alpha#TAG';
@@ -472,9 +544,19 @@ describe('SummaryComponent', () => {
     component.onSearch();
     token.setToken('account-b');
     fixture.detectChanges();
-    pending.next({ reports: [{ id: 'old', payload: {
-      grounded_priorities: [{ area: 'combat', conclusion: 'Old', evidence: [{ metric: 'kd_ratio', value: 0.7 }] }],
-    } }], count: 1 });
+    pending.next({
+      reports: [
+        {
+          id: 'old',
+          payload: {
+            grounded_priorities: [
+              { area: 'combat', conclusion: 'Old', evidence: [{ metric: 'kd_ratio', value: 0.7 }] },
+            ],
+          },
+        },
+      ],
+      count: 1,
+    });
     expect(component.latestReport()).toBeNull();
     expect(component.latestPlanItems()).toEqual([]);
   });

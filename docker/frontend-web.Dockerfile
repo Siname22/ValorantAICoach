@@ -1,13 +1,13 @@
 # Multi-stage Dockerfile for Angular HUD Bento SPA
 # Build Stage
-ARG NODE_IMAGE=node:22-alpine
+ARG NODE_IMAGE=node:22.23.5-alpine
 ARG NGINX_IMAGE=nginx:1.27-alpine
 FROM ${NODE_IMAGE} AS builder
 
 WORKDIR /app
 
 COPY frontend/web/package.json frontend/web/package-lock.json ./
-RUN npm ci --no-audit --no-fund
+RUN node --version && npm --version && npm ci --no-audit --no-fund
 
 COPY frontend/web ./
 RUN npm run build && \

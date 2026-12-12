@@ -181,7 +181,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '22'
+          node-version: '22.23.5'
       - name: Install frontend dependencies
         run: npm ci
       - uses: astral-sh/setup-uv@1edb52594c857e2b5b13128931090f0640537287
@@ -197,6 +197,8 @@ jobs:
         run: |
           uv sync --locked --no-dev
           uv run --no-sync python -m scripts.export_openapi openapi.json
+          npm --prefix frontend/web run api:generate
+          git diff --exit-code -- frontend/web/src/app/core/api
           npm --prefix frontend/web run api:generate
           git diff --exit-code -- frontend/web/src/app/core/api
       - name: Lint Angular sources

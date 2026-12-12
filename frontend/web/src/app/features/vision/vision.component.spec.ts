@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { VisionComponent } from './vision.component';
 import { ApiClientService } from '../../core/api/api-client.service';
@@ -16,7 +16,7 @@ describe('VisionComponent', () => {
     await TestBed.configureTestingModule({
       imports: [VisionComponent],
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         { provide: ApiClientService, useValue: apiSpy },
       ],
