@@ -1,13 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import {
-  HttpClient,
-  provideHttpClient,
-  withInterceptors,
-} from '@angular/common/http';
-import {
-  HttpTestingController,
-  provideHttpClientTesting,
-} from '@angular/common/http/testing';
+import { HttpClient, provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router } from '@angular/router';
 import { authInterceptor } from './auth.interceptor';
 import { errorInterceptor } from './error.interceptor';
@@ -27,9 +20,7 @@ describe('Auth & Error Interceptors', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(
-          withInterceptors([authInterceptor, errorInterceptor])
-        ),
+        provideHttpClient(withXhr(), withInterceptors([authInterceptor, errorInterceptor])),
         provideHttpClientTesting(),
         { provide: Router, useValue: routerSpy },
       ],

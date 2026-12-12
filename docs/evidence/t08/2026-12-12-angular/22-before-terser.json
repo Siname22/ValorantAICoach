@@ -1,0 +1,171 @@
+{
+  "auditReportVersion": 2,
+  "vulnerabilities": {
+    "@angular/build": {
+      "name": "@angular/build",
+      "severity": "moderate",
+      "isDirect": true,
+      "via": [
+        "karma"
+      ],
+      "effects": [],
+      "range": ">=19.2.0-next.0",
+      "nodes": [
+        "node_modules/@angular/build"
+      ],
+      "fixAvailable": {
+        "name": "@angular/build",
+        "version": "19.1.9",
+        "isSemVerMajor": true
+      }
+    },
+    "glob": {
+      "name": "glob",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        {
+          "source": 1251594,
+          "name": "glob",
+          "dependency": "glob",
+          "title": "Glob: Absolute `ignore` pattern silently bypassed when `root`/`cwd` path contains braces",
+          "url": "https://github.com/advisories/GHSA-c6wh-w8c3-cv3g",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-20",
+            "CWE-693"
+          ],
+          "cvss": {
+            "score": 0,
+            "vectorString": null
+          },
+          "range": "<=14.0.5"
+        }
+      ],
+      "effects": [
+        "karma",
+        "rimraf"
+      ],
+      "range": "<=14.0.5",
+      "nodes": [
+        "node_modules/glob"
+      ],
+      "fixAvailable": false
+    },
+    "karma": {
+      "name": "karma",
+      "severity": "moderate",
+      "isDirect": true,
+      "via": [
+        "glob",
+        "rimraf"
+      ],
+      "effects": [
+        "@angular/build",
+        "karma-jasmine",
+        "karma-jasmine-html-reporter"
+      ],
+      "range": "*",
+      "nodes": [
+        "node_modules/karma"
+      ],
+      "fixAvailable": false
+    },
+    "karma-jasmine": {
+      "name": "karma-jasmine",
+      "severity": "moderate",
+      "isDirect": true,
+      "via": [
+        "karma"
+      ],
+      "effects": [],
+      "range": "<=0.3.5 || >=1.0.0",
+      "nodes": [
+        "node_modules/karma-jasmine"
+      ],
+      "fixAvailable": {
+        "name": "karma-jasmine",
+        "version": "0.3.8",
+        "isSemVerMajor": true
+      }
+    },
+    "karma-jasmine-html-reporter": {
+      "name": "karma-jasmine-html-reporter",
+      "severity": "moderate",
+      "isDirect": true,
+      "via": [
+        "karma",
+        "karma-jasmine"
+      ],
+      "effects": [],
+      "range": "*",
+      "nodes": [
+        "node_modules/karma-jasmine-html-reporter"
+      ],
+      "fixAvailable": false
+    },
+    "rimraf": {
+      "name": "rimraf",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        "glob"
+      ],
+      "effects": [
+        "karma"
+      ],
+      "range": "2.3.0 - 3.0.2 || 4.2.0 - 6.1.3",
+      "nodes": [
+        "node_modules/rimraf"
+      ],
+      "fixAvailable": false
+    },
+    "terser": {
+      "name": "terser",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        {
+          "source": 1251040,
+          "name": "terser",
+          "dependency": "terser",
+          "title": "Terser: Input sourcemap sourcesContent leaks, revealing input source code",
+          "url": "https://github.com/advisories/GHSA-6jpm-p5cq-9q44",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-540"
+          ],
+          "cvss": {
+            "score": 5.3,
+            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N"
+          },
+          "range": ">=5.0.0 <5.51.3"
+        }
+      ],
+      "effects": [],
+      "range": "5.0.0 - 5.51.2",
+      "nodes": [
+        "node_modules/terser"
+      ],
+      "fixAvailable": true
+    }
+  },
+  "metadata": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 0,
+      "moderate": 7,
+      "high": 0,
+      "critical": 0,
+      "total": 7
+    },
+    "dependencies": {
+      "prod": 12,
+      "dev": 760,
+      "optional": 195,
+      "peer": 21,
+      "peerOptional": 0,
+      "total": 772
+    }
+  }
+}

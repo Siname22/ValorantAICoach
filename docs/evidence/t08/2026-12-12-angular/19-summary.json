@@ -1,0 +1,840 @@
+{
+  "node": "v22.23.5",
+  "npm": "10.9.9",
+  "meta": {
+    "@angular-devkit/build-angular": {
+      "version": "19.2.27",
+      "peers": {
+        "@angular/compiler-cli": "^19.0.0 || ^19.2.0-next.0",
+        "@angular/localize": "^19.0.0 || ^19.2.0-next.0",
+        "@angular/platform-server": "^19.0.0 || ^19.2.0-next.0",
+        "@angular/service-worker": "^19.0.0 || ^19.2.0-next.0",
+        "@angular/ssr": "^19.2.27",
+        "@web/test-runner": "^0.20.0",
+        "browser-sync": "^3.0.2",
+        "jest": "^29.5.0",
+        "jest-environment-jsdom": "^29.5.0",
+        "karma": "^6.3.0",
+        "ng-packagr": "^19.0.0 || ^19.2.0-next.0",
+        "protractor": "^7.0.0",
+        "tailwindcss": "^2.0.0 || ^3.0.0 || ^4.0.0",
+        "typescript": ">=5.5 <5.9"
+      }
+    },
+    "@angular/animations": {
+      "version": "19.2.25",
+      "peers": {
+        "@angular/common": "19.2.25",
+        "@angular/core": "19.2.25"
+      }
+    },
+    "@angular/build": {
+      "version": "19.2.27",
+      "peers": {
+        "@angular/compiler": "^19.0.0 || ^19.2.0-next.0",
+        "@angular/compiler-cli": "^19.0.0 || ^19.2.0-next.0",
+        "@angular/localize": "^19.0.0 || ^19.2.0-next.0",
+        "@angular/platform-server": "^19.0.0 || ^19.2.0-next.0",
+        "@angular/service-worker": "^19.0.0 || ^19.2.0-next.0",
+        "@angular/ssr": "^19.2.27",
+        "karma": "^6.4.0",
+        "less": "^4.2.0",
+        "ng-packagr": "^19.0.0 || ^19.2.0-next.0",
+        "postcss": "^8.4.0",
+        "tailwindcss": "^2.0.0 || ^3.0.0 || ^4.0.0",
+        "typescript": ">=5.5 <5.9"
+      }
+    },
+    "@angular/cdk": {
+      "version": "19.2.19",
+      "peers": {
+        "@angular/common": "^19.0.0 || ^20.0.0",
+        "@angular/core": "^19.0.0 || ^20.0.0",
+        "rxjs": "^6.5.3 || ^7.4.0"
+      }
+    },
+    "@angular/cli": {
+      "version": "19.2.27"
+    },
+    "@angular/common": {
+      "version": "19.2.25",
+      "peers": {
+        "@angular/core": "19.2.25",
+        "rxjs": "^6.5.3 || ^7.4.0"
+      }
+    },
+    "@angular/compiler": {
+      "version": "19.2.25"
+    },
+    "@angular/compiler-cli": {
+      "version": "19.2.25",
+      "peers": {
+        "@angular/compiler": "19.2.25",
+        "typescript": ">=5.5 <5.9"
+      }
+    },
+    "@angular/core": {
+      "version": "19.2.25",
+      "peers": {
+        "rxjs": "^6.5.3 || ^7.4.0",
+        "zone.js": "~0.15.0"
+      }
+    },
+    "@angular/forms": {
+      "version": "19.2.25",
+      "peers": {
+        "@angular/common": "19.2.25",
+        "@angular/core": "19.2.25",
+        "@angular/platform-browser": "19.2.25",
+        "rxjs": "^6.5.3 || ^7.4.0"
+      }
+    },
+    "@angular/platform-browser": {
+      "version": "19.2.25",
+      "peers": {
+        "@angular/animations": "19.2.25",
+        "@angular/common": "19.2.25",
+        "@angular/core": "19.2.25"
+      }
+    },
+    "@angular/platform-browser-dynamic": {
+      "version": "19.2.25",
+      "peers": {
+        "@angular/common": "19.2.25",
+        "@angular/compiler": "19.2.25",
+        "@angular/core": "19.2.25",
+        "@angular/platform-browser": "19.2.25"
+      }
+    },
+    "@angular/router": {
+      "version": "19.2.25",
+      "peers": {
+        "@angular/common": "19.2.25",
+        "@angular/core": "19.2.25",
+        "@angular/platform-browser": "19.2.25",
+        "rxjs": "^6.5.3 || ^7.4.0"
+      }
+    },
+    "@axe-core/playwright": {
+      "version": "4.14.1",
+      "peers": {
+        "playwright-core": ">= 1.0.0"
+      }
+    },
+    "@playwright/test": {
+      "version": "1.65.2"
+    },
+    "angular-eslint": {
+      "version": "19.8.1",
+      "peers": {
+        "eslint": "^8.57.0 || ^9.0.0",
+        "typescript": "*",
+        "typescript-eslint": "^8.0.0"
+      }
+    },
+    "karma": {
+      "version": "6.4.4"
+    },
+    "rxjs": {
+      "version": "7.8.2"
+    },
+    "typescript": {
+      "version": "5.7.3"
+    },
+    "zone.js": {
+      "version": "0.15.1"
+    }
+  },
+  "counts": {
+    "info": 0,
+    "low": 2,
+    "moderate": 33,
+    "high": 15,
+    "critical": 3,
+    "total": 53
+  },
+  "unique": 90,
+  "removed": [],
+  "added": [],
+  "pending8": [
+    "GHSA-3g3m-2fjr-6pw4",
+    "GHSA-c6wh-w8c3-cv3g",
+    "GHSA-g3hv-75wg-m249",
+    "GHSA-c859-jr93-m5j4",
+    "GHSA-5c6j-r48x-rmvq",
+    "GHSA-qj8w-gfj5-8c6v",
+    "GHSA-m5mm-p8h7-m29v",
+    "GHSA-6jpm-p5cq-9q44"
+  ],
+  "propagated": [
+    "@angular-devkit/build-angular",
+    "@angular/animations",
+    "@angular/build",
+    "@angular/cli",
+    "@angular/compiler-cli",
+    "@angular/forms",
+    "@angular/platform-browser",
+    "@angular/platform-browser-dynamic",
+    "@ngtools/webpack",
+    "@npmcli/package-json",
+    "@npmcli/run-script",
+    "@sigstore/sign",
+    "@sigstore/tuf",
+    "@sigstore/verify",
+    "@tufjs/models",
+    "beasties",
+    "cacache",
+    "copy-webpack-plugin",
+    "css-select",
+    "ignore-walk",
+    "karma",
+    "karma-jasmine",
+    "karma-jasmine-html-reporter",
+    "make-fetch-happen",
+    "node-gyp",
+    "npm-packlist",
+    "npm-registry-fetch",
+    "rimraf",
+    "sockjs",
+    "tuf-js"
+  ],
+  "ids": {
+    "GHSA-48r7-hpm6-gfxm": {
+      "severity": "high",
+      "title": "@angular/common: Denial of Service (DoS) via OOM in Date Formatting (formatDate)",
+      "packages": {
+        "@angular/common": "<=19.2.25"
+      }
+    },
+    "GHSA-39pv-4j6c-2g6v": {
+      "severity": "high",
+      "title": "@angular/common: Weak 32-Bit Cache Key Hashing in `HttpTransferCache` Leading to Cross-Request Data Leakage and State Poisoning",
+      "packages": {
+        "@angular/common": "<=19.2.25"
+      }
+    },
+    "GHSA-jhpw-976m-542j": {
+      "severity": "high",
+      "title": "Angular: Cache-Key Ambiguity in HttpTransferCache Leading to Cross-Request Response Reuse and State Poisoning",
+      "packages": {
+        "@angular/common": "<=19.2.25"
+      }
+    },
+    "GHSA-p297-fm68-3q8c": {
+      "severity": "moderate",
+      "title": "Angular: Information Leak via `HttpTransferCache` Bypass When Using `withRequestsMadeViaParent`",
+      "packages": {
+        "@angular/common": "<=19.2.25"
+      }
+    },
+    "GHSA-jfgx-762w-99vr": {
+      "severity": "moderate",
+      "title": "@angular/common: XSRF Token Leakage via URL Parsing Discrepancy in Angular HTTP Client (Incomplete fix for CVE-2025-66035)",
+      "packages": {
+        "@angular/common": "<=19.2.25"
+      }
+    },
+    "GHSA-58w9-8g37-x9v5": {
+      "severity": "moderate",
+      "title": "@angular/compiler: Two-Way Property Binding Sanitization Bypass (XSS)",
+      "packages": {
+        "@angular/compiler": "<=19.2.25"
+      }
+    },
+    "GHSA-jj27-h5hq-8x99": {
+      "severity": "high",
+      "title": "Angular i18n: Cross-Site Scripting (XSS) via event-handler attributes",
+      "packages": {
+        "@angular/compiler": "<=19.2.25",
+        "@angular/core": "<=19.2.25"
+      }
+    },
+    "GHSA-hh8m-fm6v-7cvg": {
+      "severity": "moderate",
+      "title": "Angular: Sanitization bypass via directive host bindings on concrete host elements in @angular/core and @angular/compiler",
+      "packages": {
+        "@angular/compiler": "<=19.2.25",
+        "@angular/core": "<=19.2.25"
+      }
+    },
+    "GHSA-rgjc-h3x7-9mwg": {
+      "severity": "high",
+      "title": "Angular Client Hydration DOM Clobbering & Response-Cache Poisoning",
+      "packages": {
+        "@angular/core": "<=19.2.25"
+      }
+    },
+    "GHSA-ff3f-86qr-9cv3": {
+      "severity": "high",
+      "title": "Angular Server-Side Rendering (SSR): Denial of Service via Numeric URL Matrix Parameters",
+      "packages": {
+        "@angular/router": "<=19.2.25"
+      }
+    },
+    "GHSA-62vg-58rm-qff7": {
+      "severity": "high",
+      "title": "@angular/router: Denial of Service via Unmatched Empty-Path Outlet Route Matching in Server-Side Rendering (SSR)",
+      "packages": {
+        "@angular/router": "<=19.2.25"
+      }
+    },
+    "GHSA-4x5r-pxfx-6jf8": {
+      "severity": "low",
+      "title": "@babel/core: Arbitrary File Read via sourceMappingURL Comment",
+      "packages": {
+        "@babel/core": "<=7.29.0"
+      }
+    },
+    "GHSA-jfc7-64v2-mr8c": {
+      "severity": "moderate",
+      "title": "@sigstore/core has DSSE payloadType type-binding failure",
+      "packages": {
+        "@sigstore/core": "<=3.2.0"
+      }
+    },
+    "GHSA-4x64-245j-54h4": {
+      "severity": "moderate",
+      "title": "css-what accepts and re-emits raw CSS structural delimiters in selectors (scope-escape / CSS injection in consumers)",
+      "packages": {
+        "css-what": ">=3.0.0 <8.1.0"
+      }
+    },
+    "GHSA-2xp8-p559-r942": {
+      "severity": "moderate",
+      "title": "css-what: Deeply nested selectors overflow the parser call stack",
+      "packages": {
+        "css-what": ">=2.0.0 <8.1.0"
+      }
+    },
+    "GHSA-9j36-46c5-8qff": {
+      "severity": "moderate",
+      "title": "css-what: Serializing deeply nested selector ASTs exhausts the call stack",
+      "packages": {
+        "css-what": ">=3.0.0 <8.1.0"
+      }
+    },
+    "GHSA-g7r4-m6w7-qqqr": {
+      "severity": "low",
+      "title": "esbuild allows arbitrary file read when running the development server on Windows",
+      "packages": {
+        "esbuild": ">=0.27.3 <0.28.1"
+      }
+    },
+    "GHSA-3g3m-2fjr-6pw4": {
+      "severity": "moderate",
+      "title": "Glob: AbortSignal cancellation bypass allows post-timeout filesystem traversal",
+      "packages": {
+        "glob": ">=9.0.0 <13.0.7"
+      }
+    },
+    "GHSA-c6wh-w8c3-cv3g": {
+      "severity": "moderate",
+      "title": "Glob: Absolute `ignore` pattern silently bypassed when `root`/`cwd` path contains braces",
+      "packages": {
+        "glob": "<=14.0.5"
+      }
+    },
+    "GHSA-gcq2-9pq2-cxqm": {
+      "severity": "high",
+      "title": "http-proxy-middleware: multipart/form-data field injection via unescaped CRLF in `fixRequestBody`",
+      "packages": {
+        "http-proxy-middleware": ">=3.0.4 <3.0.7"
+      }
+    },
+    "GHSA-64mm-vxmg-q3vj": {
+      "severity": "moderate",
+      "title": "http-proxy-middleware `router` host+path substring matching allows Host-header-driven backend routing bypass",
+      "packages": {
+        "http-proxy-middleware": ">=3.0.0 <3.0.6"
+      }
+    },
+    "GHSA-vp89-2qrg-8fwc": {
+      "severity": "moderate",
+      "title": "http-proxy-middleware smuggles a second request when fixRequestBody runs before body arrival",
+      "packages": {
+        "http-proxy-middleware": ">=3.0.5 <=3.0.7"
+      }
+    },
+    "GHSA-hvp5-3mrg-q5hg": {
+      "severity": "high",
+      "title": "http-proxy-middleware: Unauthenticated remote gateway crash via an `Upgrade` request to a path outside `pathFilter` followed by a TCP RST (ws: true)",
+      "packages": {
+        "http-proxy-middleware": ">=3.0.0-beta.0 <3.0.11"
+      }
+    },
+    "GHSA-g3hv-75wg-m249": {
+      "severity": "moderate",
+      "title": "minimatch has potential denial of service via globparts amplification",
+      "packages": {
+        "minimatch": ">=7.0.0 <11.0.1"
+      }
+    },
+    "GHSA-c859-jr93-m5j4": {
+      "severity": "moderate",
+      "title": "minimatch: minimatch.escape() output matches more or less than the literal input",
+      "packages": {
+        "minimatch": ">=7.4.0 <=11.0.7"
+      }
+    },
+    "GHSA-w4pp-8pjf-rmxw": {
+      "severity": "high",
+      "title": "pacote is vulnerable to Denial of Service (DoS) via the addGitSha function",
+      "packages": {
+        "pacote": ">=11.2.7 <21.5.1"
+      }
+    },
+    "GHSA-x9g3-xrwr-cwfg": {
+      "severity": "high",
+      "title": "piscina: Prototype Pollution Gadget → RCE via inherited options.filename",
+      "packages": {
+        "piscina": "<=4.9.2"
+      }
+    },
+    "GHSA-67c8-pqhq-4rmx": {
+      "severity": "critical",
+      "title": "piscina: Prototype-pollution gadget in ThreadPool.options allows RCE via execArgv / loadBalancer / env",
+      "packages": {
+        "piscina": "<4.9.4"
+      }
+    },
+    "GHSA-fxqj-rqcc-2cmp": {
+      "severity": "moderate",
+      "title": "PostCSS: incomplete fix of GHSA-6g55-p6wh-862q — attacker-controlled sourceMappingURL reads arbitrary .map files when `from` is unset",
+      "packages": {
+        "postcss": "<=8.5.22"
+      }
+    },
+    "GHSA-r28c-9q8g-f849": {
+      "severity": "high",
+      "title": "PostCSS: Path Traversal in Previous Source Map Auto-Loading (sourceMappingURL) leads to Arbitrary .map File Disclosure",
+      "packages": {
+        "postcss": "<=8.5.17"
+      }
+    },
+    "GHSA-5c6j-r48x-rmvq": {
+      "severity": "high",
+      "title": "Serialize JavaScript is Vulnerable to RCE via RegExp.flags and Date.prototype.toISOString()",
+      "packages": {
+        "serialize-javascript": "<=7.0.2"
+      }
+    },
+    "GHSA-qj8w-gfj5-8c6v": {
+      "severity": "moderate",
+      "title": "Serialize JavaScript has CPU Exhaustion Denial of Service via crafted array-like objects",
+      "packages": {
+        "serialize-javascript": ">=5.0.0 <7.0.5"
+      }
+    },
+    "GHSA-m5mm-p8h7-m29v": {
+      "severity": "low",
+      "title": "Serialize JavaScript: Cross-site scripting (XSS) via unescaped </script at the end of a serialized function body",
+      "packages": {
+        "serialize-javascript": "<7.1.3"
+      }
+    },
+    "GHSA-52v5-jr5w-gjxr": {
+      "severity": "high",
+      "title": "sigstore's `certificateOIDs` verification constraints are silently dropped and never enforced",
+      "packages": {
+        "sigstore": "<=4.1.0"
+      }
+    },
+    "GHSA-34x7-hfp2-rc4v": {
+      "severity": "high",
+      "title": "node-tar Vulnerable to Arbitrary File Creation/Overwrite via Hardlink Path Traversal",
+      "packages": {
+        "tar": "<7.5.7"
+      }
+    },
+    "GHSA-8qq5-rm4j-mr97": {
+      "severity": "high",
+      "title": "node-tar is Vulnerable to Arbitrary File Overwrite and Symlink Poisoning via Insufficient Path Sanitization",
+      "packages": {
+        "tar": "<=7.5.2"
+      }
+    },
+    "GHSA-83g3-92jg-28cx": {
+      "severity": "high",
+      "title": "Arbitrary File Read/Write via Hardlink Target Escape Through Symlink Chain in node-tar Extraction",
+      "packages": {
+        "tar": "<7.5.8"
+      }
+    },
+    "GHSA-qffp-2rhf-9h96": {
+      "severity": "high",
+      "title": "tar has Hardlink Path Traversal via Drive-Relative Linkpath",
+      "packages": {
+        "tar": "<=7.5.9"
+      }
+    },
+    "GHSA-9ppj-qmqm-q256": {
+      "severity": "high",
+      "title": "node-tar Symlink Path Traversal via Drive-Relative Linkpath",
+      "packages": {
+        "tar": "<=7.5.10"
+      }
+    },
+    "GHSA-r6q2-hw4h-h46w": {
+      "severity": "high",
+      "title": "Race Condition in node-tar Path Reservations via Unicode Ligature Collisions on macOS APFS",
+      "packages": {
+        "tar": "<=7.5.3"
+      }
+    },
+    "GHSA-vmf3-w455-68vh": {
+      "severity": "moderate",
+      "title": "node-tar applies PAX size override to intermediary GNU long-name/long-link headers, causing tar parser interpretation differential (file smuggling)",
+      "packages": {
+        "tar": "<=7.5.15"
+      }
+    },
+    "GHSA-w8wr-v893-vjvp": {
+      "severity": "moderate",
+      "title": "node-tar: Process crash via PAX numeric path type confusion",
+      "packages": {
+        "tar": "<=7.5.17"
+      }
+    },
+    "GHSA-23hp-3jrh-7fpw": {
+      "severity": "critical",
+      "title": "node-tar: Decompression/parse DoS via unlimited input",
+      "packages": {
+        "tar": "<=7.5.18"
+      }
+    },
+    "GHSA-8x88-c5mf-7j5w": {
+      "severity": "high",
+      "title": "node-tar: Negative tar entry size causes infinite loop in archive replace",
+      "packages": {
+        "tar": "<=7.5.17"
+      }
+    },
+    "GHSA-gvwx-54wh-qm9j": {
+      "severity": "moderate",
+      "title": "node-tar: Uncaught Exception DoS via NUL byte in PAX path/linkpath records",
+      "packages": {
+        "tar": "<=7.5.16"
+      }
+    },
+    "GHSA-r292-9mhp-454m": {
+      "severity": "high",
+      "title": "node-tar: Uncontrolled recursion in mapHas/filesFilter allows uncatchable stack-overflow DoS via crafted long-path tar with member selection",
+      "packages": {
+        "tar": "<=7.5.20"
+      }
+    },
+    "GHSA-25mm-r35j-6hgm": {
+      "severity": "high",
+      "title": "node-tar UnpackSync never completes sync-stream extraction after any failing entry (PEND/UNPEND imbalance)",
+      "packages": {
+        "tar": ">=7.5.22 <8.0.0"
+      }
+    },
+    "GHSA-mhqm-9wj8-w7r4": {
+      "severity": "high",
+      "title": "node-tar: Symlink containment bypass via nested symlink + '..' (lexical linkpath check)",
+      "packages": {
+        "tar": "<8.0.0"
+      }
+    },
+    "GHSA-jmj2-9c5q-vw73": {
+      "severity": "high",
+      "title": "node-tar: Symlink linkpath containment bypass via entry paths ending in '/.'",
+      "packages": {
+        "tar": ">=7.5.5 <8.0.0"
+      }
+    },
+    "GHSA-hqgx-p3r3-2cfg": {
+      "severity": "high",
+      "title": "node-tar: SymbolicLink extraction escapes the extraction directory on non-Windows hosts via a backslash separator differential",
+      "packages": {
+        "tar": "<8.0.0"
+      }
+    },
+    "GHSA-gvrf-jx37-rjv5": {
+      "severity": "high",
+      "title": "node-tar: Symlink linkpath escape check is lexical: '..' after an in-archive symlink creates symlinks outside the extraction directory",
+      "packages": {
+        "tar": "<8.0.0"
+      }
+    },
+    "GHSA-6wwr-g865-f46r": {
+      "severity": "high",
+      "title": "node-tar: Nested symlink target can escape node-tar extraction root",
+      "packages": {
+        "tar": ">=7.5.22 <8.0.0"
+      }
+    },
+    "GHSA-4pf9-5fpx-xmr6": {
+      "severity": "high",
+      "title": "node-tar: Symlink target escapes the extraction directory through an in-archive symlink chain",
+      "packages": {
+        "tar": ">=7.5.5 <8.0.0"
+      }
+    },
+    "GHSA-3wwj-8j6r-q339": {
+      "severity": "high",
+      "title": "node-tar: Symlink containment bypass via chained symlinks lets tar.x() create links that resolve outside the extraction directory (regression since 7.5.5)",
+      "packages": {
+        "tar": ">=7.5.5 <8.0.0"
+      }
+    },
+    "GHSA-98v3-7xjr-fg83": {
+      "severity": "high",
+      "title": "node-tar async extraction deadlocks permanently when an entry's linkpath is a hierarchical relative of its own path",
+      "packages": {
+        "tar": ">=7.5.22 <8.0.0"
+      }
+    },
+    "GHSA-wpwg-r92p-fjjh": {
+      "severity": "high",
+      "title": "node-tar: Incomplete NUL-byte truncation in ustar, GNU, and PAX names causes name differentials and async crashes",
+      "packages": {
+        "tar": "<8.0.0"
+      }
+    },
+    "GHSA-rgjp-p5j7-w36x": {
+      "severity": "high",
+      "title": "node-tar parses PAX extended headers by newline-splitting instead of length-delimiting, causing record dropping and forged-field injection",
+      "packages": {
+        "tar": ">=7.5.0 <8.0.0"
+      }
+    },
+    "GHSA-qv2w-fc3h-pm27": {
+      "severity": "high",
+      "title": "node-tar: Archive framing differential from PAX size still being applied to GNU/PAX meta entries via ReadEntry and related size/precedence inconsistencies",
+      "packages": {
+        "tar": "<8.0.0"
+      }
+    },
+    "GHSA-p96f-8xj2-g85p": {
+      "severity": "moderate",
+      "title": "node-tar: ReadEntry pending PAX size reapplication permits metadata-body file smuggling ",
+      "packages": {
+        "tar": ">=7.0.0 <8.0.0"
+      }
+    },
+    "GHSA-mpg7-vg3p-wc3m": {
+      "severity": "high",
+      "title": "node-tar: Newline injection in PAX extended-header records enables entry-attribute forgery (path overwrite → npm postinstall RCE on Windows)",
+      "packages": {
+        "tar": "<8.0.0"
+      }
+    },
+    "GHSA-ffhw-4r4q-5cwv": {
+      "severity": "high",
+      "title": "node-tar: Global PAX extended header injects attacker-controlled linkpath into tar.Parser entries, bypassing strict-mode validation",
+      "packages": {
+        "tar": "<8.0.0"
+      }
+    },
+    "GHSA-7c32-79xj-j3jp": {
+      "severity": "high",
+      "title": "node-tar: A small archive exhausts memory or CPU through path-reservation bookkeeping",
+      "packages": {
+        "tar": "<8.0.2"
+      }
+    },
+    "GHSA-72fp-85cc-g945": {
+      "severity": "high",
+      "title": "node-tar crashes the process with an uncaught exception on a 4-byte zstd magic header when the Node runtime lacks native zstd",
+      "packages": {
+        "tar": ">=7.5.22 <8.0.0"
+      }
+    },
+    "GHSA-xm6h-2993-3ch9": {
+      "severity": "high",
+      "title": "node-tar PathReservations.getDirs() quadratic memory amplification via unbounded symlink linkpath depth — uncatchable OOM process kill",
+      "packages": {
+        "tar": "<8.0.0"
+      }
+    },
+    "GHSA-9hmx-4f52-v64x": {
+      "severity": "high",
+      "title": "node-tar: Decompression within the ratio limit is buffered in memory without backpressure, and zero-size entries queue without bound",
+      "packages": {
+        "tar": "<8.0.0"
+      }
+    },
+    "GHSA-9239-v992-p74f": {
+      "severity": "high",
+      "title": "node-tar: Denial of service via unbounded memory allocation bypassing maxDecompressionRatio",
+      "packages": {
+        "tar": "<8.0.0"
+      }
+    },
+    "GHSA-5qxq-cgm8-6j7r": {
+      "severity": "high",
+      "title": "node-tar async extract: deep symlink linkpath reaches quadratic getDirs, causing uncatchable heap-exhaustion DoS",
+      "packages": {
+        "tar": "<8.0.0"
+      }
+    },
+    "GHSA-343g-5v7x-x325": {
+      "severity": "high",
+      "title": "node-tar: Uncapped linkpath drives quadratic getDirs in async path reservation causing uncatchable OOM DoS",
+      "packages": {
+        "tar": "<8.0.0"
+      }
+    },
+    "GHSA-6jpm-p5cq-9q44": {
+      "severity": "moderate",
+      "title": "Terser: Input sourcemap sourcesContent leaks, revealing input source code",
+      "packages": {
+        "terser": ">=5.0.0 <5.51.3"
+      }
+    },
+    "GHSA-w5hq-g745-h8pq": {
+      "severity": "moderate",
+      "title": "uuid: Missing buffer bounds check in v3/v5/v6 when buf is provided",
+      "packages": {
+        "uuid": "<11.1.1"
+      }
+    },
+    "GHSA-v6wh-96g9-6wx3": {
+      "severity": "moderate",
+      "title": "launch-editor: NTLMv2 hash disclosure via UNC path handling on Windows",
+      "packages": {
+        "vite": "<=6.4.2"
+      }
+    },
+    "GHSA-698v-4r3x-3vcv": {
+      "severity": "moderate",
+      "title": "launch-editor: escapeCmdArgs() omits % escaping on Windows",
+      "packages": {
+        "vite": "<=6.4.3"
+      }
+    },
+    "GHSA-r825-w8mm-5pxw": {
+      "severity": "moderate",
+      "title": "launch-editor: Editor CLI flag misinterpretation causing arbitrary command execution for some editors",
+      "packages": {
+        "vite": "<=6.4.3"
+      }
+    },
+    "GHSA-587h-7wmj-h5pm": {
+      "severity": "high",
+      "title": "launch-editor: `fs.existsSync()` existence check can be bypassed on Windows",
+      "packages": {
+        "vite": "<=6.4.3"
+      }
+    },
+    "GHSA-9jrq-w75r-8gcw": {
+      "severity": "low",
+      "title": "Vite: Cross origin script execution through Vite custom middleware",
+      "packages": {
+        "vite": "<=6.4.3"
+      }
+    },
+    "GHSA-rq7h-c2jc-7f22": {
+      "severity": "moderate",
+      "title": "Vite: Files outside `server.fs.allow` could be served when project paths match system paths on non-Windows machine",
+      "packages": {
+        "vite": "<=6.4.3"
+      }
+    },
+    "GHSA-fx2h-pf6j-xcff": {
+      "severity": "moderate",
+      "title": "vite: `server.fs.deny` bypass on Windows alternate paths",
+      "packages": {
+        "vite": "<=6.4.2"
+      }
+    },
+    "GHSA-g84c-rxfj-3j2c": {
+      "severity": "high",
+      "title": "webpack-dev-middleware vulnerable to Path Traversal via non-slash-terminated publicPath",
+      "packages": {
+        "webpack-dev-middleware": "<7.4.6"
+      }
+    },
+    "GHSA-79cf-xcqc-c78w": {
+      "severity": "moderate",
+      "title": "webpack-dev-server vulnerable to cross-origin source code exposure on non-HTTPS origins",
+      "packages": {
+        "webpack-dev-server": "<=5.2.3"
+      }
+    },
+    "GHSA-mx8g-39q3-5c79": {
+      "severity": "moderate",
+      "title": "webpack-dev-server vulnerable to HMR WebSocket interception via permissive user proxies",
+      "packages": {
+        "webpack-dev-server": "<5.2.5"
+      }
+    },
+    "GHSA-f5vj-f2hx-8m93": {
+      "severity": "moderate",
+      "title": "webpack-dev-server vulnerable to cross-site request forgery via internal developer endpoints",
+      "packages": {
+        "webpack-dev-server": "<=5.2.5"
+      }
+    },
+    "GHSA-m28w-2pqf-7qgj": {
+      "severity": "moderate",
+      "title": "webpack-dev-server vulnerable to denial of service via a malformed Host or Origin header",
+      "packages": {
+        "webpack-dev-server": "<=5.2.5"
+      }
+    },
+    "GHSA-c4gv-fww2-jp3r": {
+      "severity": "high",
+      "title": "websocket-driver: Denial of service triggered by malformed Sec-WebSocket-Key1 header",
+      "packages": {
+        "websocket-driver": "<0.8.0"
+      }
+    },
+    "GHSA-v36f-rjg3-3v46": {
+      "severity": "critical",
+      "title": "websocket-driver: Message corruption and denial of service triggered by crafted client message",
+      "packages": {
+        "websocket-driver": "<0.8.0"
+      }
+    },
+    "GHSA-9g4r-f5gq-qjrr": {
+      "severity": "high",
+      "title": "websocket-driver: Denial of service triggered by client sending a single pong frame",
+      "packages": {
+        "websocket-driver": "<0.8.0"
+      }
+    },
+    "GHSA-7487-9gcw-9w8w": {
+      "severity": "high",
+      "title": "websocket-driver: Memory exhaustion triggered by buffering of zero-length fragmented frames",
+      "packages": {
+        "websocket-driver": "<0.8.1"
+      }
+    },
+    "GHSA-v674-7268-hvqh": {
+      "severity": "high",
+      "title": "websocket-driver: Memory exhaustion triggered by buffering of data received after socket is closed",
+      "packages": {
+        "websocket-driver": "<0.8.1"
+      }
+    },
+    "GHSA-j7r2-xppq-m353": {
+      "severity": "high",
+      "title": "websocket-driver: Memory exhaustion triggered by small fragment frames holding long-lived references to TCP reads",
+      "packages": {
+        "websocket-driver": "<0.8.2"
+      }
+    },
+    "GHSA-mxfr-rg9v-vp3c": {
+      "severity": "high",
+      "title": "websocket-driver: Server crash triggered by client sending message data in the same TCP chunk as request headers",
+      "packages": {
+        "websocket-driver": "<0.8.3"
+      }
+    },
+    "GHSA-pgmr-8h6h-x8vv": {
+      "severity": "high",
+      "title": "websocket-driver: Memory exhaustion triggered by client continuing to send message data after the server sent a Close frame",
+      "packages": {
+        "websocket-driver": "<0.8.3"
+      }
+    }
+  },
+  "tests": [
+    "TOTAL: 121 SUCCESS\u001b[39m",
+    "26 passed (29.2s)"
+  ],
+  "format": "Code style issues found in 48 files. Run Prettier with --write to fix."
+}

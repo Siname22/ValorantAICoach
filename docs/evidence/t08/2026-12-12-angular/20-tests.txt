@@ -1,0 +1,29 @@
+added 1060 packages in 2m
+TOTAL: 121 SUCCESS[39m
+[1/26] [Desktop Chrome] › tests\a11y.spec.ts:18:5 › Valorant AI Coach - WCAG 2.2 AA Accessibility Audits › Route /resumen passes axe-core WCAG 2.2 AA rules without horizontal overflow
+[2/26] [Desktop Chrome] › tests\a11y.spec.ts:18:5 › Valorant AI Coach - WCAG 2.2 AA Accessibility Audits › Route /informes passes axe-core WCAG 2.2 AA rules without horizontal overflow
+[3/26] [Desktop Chrome] › tests\a11y.spec.ts:18:5 › Valorant AI Coach - WCAG 2.2 AA Accessibility Audits › Route /partidas passes axe-core WCAG 2.2 AA rules without horizontal overflow
+[4/26] [Desktop Chrome] › tests\a11y.spec.ts:18:5 › Valorant AI Coach - WCAG 2.2 AA Accessibility Audits › Route /coach passes axe-core WCAG 2.2 AA rules without horizontal overflow
+[5/26] [Desktop Chrome] › tests\a11y.spec.ts:18:5 › Valorant AI Coach - WCAG 2.2 AA Accessibility Audits › Route /marcador passes axe-core WCAG 2.2 AA rules without horizontal overflow
+[6/26] [Desktop Chrome] › tests\a11y.spec.ts:18:5 › Valorant AI Coach - WCAG 2.2 AA Accessibility Audits › Route /cuenta passes axe-core WCAG 2.2 AA rules without horizontal overflow
+[7/26] [Desktop Chrome] › tests\a11y.spec.ts:70:3 › Valorant AI Coach - WCAG 2.2 AA Accessibility Audits › Skip to content link becomes visible on keyboard focus and moves focus to #main-content
+[8/26] [Desktop Chrome] › tests\a11y.spec.ts:82:3 › Valorant AI Coach - WCAG 2.2 AA Accessibility Audits › Primary controls meet 44x44px minimum target size and local favicon loads cleanly
+[9/26] [Desktop Chrome] › tests\t06-security-account.spec.ts:13:3 › T06 — Seguridad de sesión, borrado de cuenta y accesibilidad › flujo completo de cancelación y borrado irreversible en /cuenta limpia sesión y redirige
+[10/26] [Desktop Chrome] › tests\t06-security-account.spec.ts:86:3 › T06 — Seguridad de sesión, borrado de cuenta y accesibilidad › cambiar de Usuario A a Usuario B limpia datos personales previos de sesión
+[11/26] [Desktop Chrome] › tests\t07-core-journey.spec.ts:26:3 › T07 — Recorrido principal controlado, errores 429/503 y expiración de sesión › registro, inicio de sesión, vínculo, historial, informe, reapertura, progresión y desvinculación
+[12/26] [Desktop Chrome] › tests\t07-core-journey.spec.ts:193:3 › T07 — Recorrido principal controlado, errores 429/503 y expiración de sesión › muestra estados claros ante HTTP 429 y 503 simulados sin inventar datos
+[13/26] [Desktop Chrome] › tests\t07-core-journey.spec.ts:240:3 › T07 — Recorrido principal controlado, errores 429/503 y expiración de sesión › redirige a /cuenta cuando la sesión expira (HTTP 401 y JWT caducado)
+[14/26] [Mobile Chrome] › tests\a11y.spec.ts:18:5 › Valorant AI Coach - WCAG 2.2 AA Accessibility Audits › Route /resumen passes axe-core WCAG 2.2 AA rules without horizontal overflow
+[15/26] [Mobile Chrome] › tests\a11y.spec.ts:18:5 › Valorant AI Coach - WCAG 2.2 AA Accessibility Audits › Route /partidas passes axe-core WCAG 2.2 AA rules without horizontal overflow
+[16/26] [Mobile Chrome] › tests\a11y.spec.ts:18:5 › Valorant AI Coach - WCAG 2.2 AA Accessibility Audits › Route /informes passes axe-core WCAG 2.2 AA rules without horizontal overflow
+[17/26] [Mobile Chrome] › tests\a11y.spec.ts:18:5 › Valorant AI Coach - WCAG 2.2 AA Accessibility Audits › Route /coach passes axe-core WCAG 2.2 AA rules without horizontal overflow
+[18/26] [Mobile Chrome] › tests\a11y.spec.ts:18:5 › Valorant AI Coach - WCAG 2.2 AA Accessibility Audits › Route /marcador passes axe-core WCAG 2.2 AA rules without horizontal overflow
+[19/26] [Mobile Chrome] › tests\a11y.spec.ts:18:5 › Valorant AI Coach - WCAG 2.2 AA Accessibility Audits › Route /cuenta passes axe-core WCAG 2.2 AA rules without horizontal overflow
+[20/26] [Mobile Chrome] › tests\a11y.spec.ts:70:3 › Valorant AI Coach - WCAG 2.2 AA Accessibility Audits › Skip to content link becomes visible on keyboard focus and moves focus to #main-content
+[21/26] [Mobile Chrome] › tests\a11y.spec.ts:82:3 › Valorant AI Coach - WCAG 2.2 AA Accessibility Audits › Primary controls meet 44x44px minimum target size and local favicon loads cleanly
+[22/26] [Mobile Chrome] › tests\t06-security-account.spec.ts:13:3 › T06 — Seguridad de sesión, borrado de cuenta y accesibilidad › flujo completo de cancelación y borrado irreversible en /cuenta limpia sesión y redirige
+[23/26] [Mobile Chrome] › tests\t06-security-account.spec.ts:86:3 › T06 — Seguridad de sesión, borrado de cuenta y accesibilidad › cambiar de Usuario A a Usuario B limpia datos personales previos de sesión
+[24/26] [Mobile Chrome] › tests\t07-core-journey.spec.ts:26:3 › T07 — Recorrido principal controlado, errores 429/503 y expiración de sesión › registro, inicio de sesión, vínculo, historial, informe, reapertura, progresión y desvinculación
+[25/26] [Mobile Chrome] › tests\t07-core-journey.spec.ts:193:3 › T07 — Recorrido principal controlado, errores 429/503 y expiración de sesión › muestra estados claros ante HTTP 429 y 503 simulados sin inventar datos
+[26/26] [Mobile Chrome] › tests\t07-core-journey.spec.ts:240:3 › T07 — Recorrido principal controlado, errores 429/503 y expiración de sesión › redirige a /cuenta cuando la sesión expira (HTTP 401 y JWT caducado)
+  26 passed (28.9s)

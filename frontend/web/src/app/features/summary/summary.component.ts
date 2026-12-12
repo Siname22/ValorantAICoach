@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, OnInit, signal, untracked } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { BentoCardComponent } from '../../shared/ui/bento-card/bento-card.component';
 import { ScrollableTableDirective } from '../../shared/ui/scrollable-table.directive';
@@ -18,7 +17,7 @@ import {
 @Component({
   selector: 'app-summary',
   standalone: true,
-  imports: [CommonModule, FormsModule, BentoCardComponent, ScrollableTableDirective],
+  imports: [FormsModule, BentoCardComponent, ScrollableTableDirective],
   template: `
     <div class="bento-grid">
       <!-- 1. Hero Card (Full Width): H1 + Search Form (role="search") -->

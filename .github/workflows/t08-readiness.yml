@@ -1,7 +1,7 @@
 name: T08 isolated integrated readiness
 on:
   push:
-    branches: [codex/t08-local-readiness, codex/t08-production-readiness, codex/t08-sourcery-fixes]
+    branches: [codex/t08-local-readiness, codex/t08-production-readiness, codex/t08-sourcery-fixes, codex/t08-angular22-migration]
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,7 +15,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '22'
+          node-version: '22.23.5'
       - name: Evidence identity
         run: |
           mkdir -p evidence
@@ -32,7 +32,7 @@ jobs:
           }
           pin PYTHON_IMAGE docker.io/library/python:3.12-slim
           pin UV_IMAGE ghcr.io/astral-sh/uv:0.11.32
-          pin NODE_IMAGE docker.io/library/node:22-alpine
+          pin NODE_IMAGE docker.io/library/node:22.23.5-alpine
           pin NGINX_IMAGE docker.io/library/nginx:1.27-alpine
           pin POSTGRES_IMAGE docker.io/library/postgres:16-alpine
       - name: Validate production reference without starting it
@@ -63,6 +63,7 @@ jobs:
           docker compose -f docker-compose.t08-proxy-test.yml up -d
           curl --fail --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:18089/health
           curl --fail --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:18089/v1/health/live
+          set -o pipefail
           python scripts/t08/check_proxy.py | tee evidence/proxy-hsts.txt
       - name: Real browser, FastAPI, PostgreSQL, restart and restore
         env:

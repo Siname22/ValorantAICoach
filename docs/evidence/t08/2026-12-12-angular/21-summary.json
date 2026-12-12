@@ -1,0 +1,544 @@
+{
+  "node": "v22.23.5",
+  "npm": "10.9.9",
+  "meta": {
+    "@angular-devkit/build-angular": {
+      "version": "21.2.33",
+      "peers": {
+        "@angular/compiler-cli": "^21.0.0",
+        "@angular/core": "^21.0.0",
+        "@angular/localize": "^21.0.0",
+        "@angular/platform-browser": "^21.0.0",
+        "@angular/platform-server": "^21.0.0",
+        "@angular/service-worker": "^21.0.0",
+        "@angular/ssr": "^21.2.33",
+        "@web/test-runner": "^0.20.0",
+        "browser-sync": "^3.0.2",
+        "jest": "^30.2.0",
+        "jest-environment-jsdom": "^30.2.0",
+        "karma": "^6.3.0",
+        "ng-packagr": "^21.0.0",
+        "protractor": "^7.0.0",
+        "tailwindcss": "^2.0.0 || ^3.0.0 || ^4.0.0",
+        "typescript": ">=5.9 <6.0"
+      }
+    },
+    "@angular/animations": {
+      "version": "21.2.27",
+      "peers": {
+        "@angular/core": "21.2.27"
+      }
+    },
+    "@angular/build": {
+      "version": "21.2.33",
+      "peers": {
+        "@angular/compiler": "^21.0.0",
+        "@angular/compiler-cli": "^21.0.0",
+        "@angular/core": "^21.0.0",
+        "@angular/localize": "^21.0.0",
+        "@angular/platform-browser": "^21.0.0",
+        "@angular/platform-server": "^21.0.0",
+        "@angular/service-worker": "^21.0.0",
+        "@angular/ssr": "^21.2.33",
+        "karma": "^6.4.0",
+        "less": "^4.2.0",
+        "ng-packagr": "^21.0.0",
+        "postcss": "^8.4.0",
+        "tailwindcss": "^2.0.0 || ^3.0.0 || ^4.0.0",
+        "tslib": "^2.3.0",
+        "typescript": ">=5.9 <6.0",
+        "vitest": "^4.0.8"
+      }
+    },
+    "@angular/cdk": {
+      "version": "21.2.14",
+      "peers": {
+        "@angular/common": "^21.0.0 || ^22.0.0",
+        "@angular/core": "^21.0.0 || ^22.0.0",
+        "@angular/platform-browser": "^21.0.0 || ^22.0.0",
+        "rxjs": "^6.5.3 || ^7.4.0"
+      }
+    },
+    "@angular/cli": {
+      "version": "21.2.33"
+    },
+    "@angular/common": {
+      "version": "21.2.27",
+      "peers": {
+        "@angular/core": "21.2.27",
+        "rxjs": "^6.5.3 || ^7.4.0"
+      }
+    },
+    "@angular/compiler": {
+      "version": "21.2.27"
+    },
+    "@angular/compiler-cli": {
+      "version": "21.2.27",
+      "peers": {
+        "@angular/compiler": "21.2.27",
+        "typescript": ">=5.9 <6.1"
+      }
+    },
+    "@angular/core": {
+      "version": "21.2.27",
+      "peers": {
+        "@angular/compiler": "21.2.27",
+        "rxjs": "^6.5.3 || ^7.4.0",
+        "zone.js": "~0.15.0 || ~0.16.0"
+      }
+    },
+    "@angular/forms": {
+      "version": "21.2.27",
+      "peers": {
+        "@angular/common": "21.2.27",
+        "@angular/core": "21.2.27",
+        "@angular/platform-browser": "21.2.27",
+        "rxjs": "^6.5.3 || ^7.4.0"
+      }
+    },
+    "@angular/platform-browser": {
+      "version": "21.2.27",
+      "peers": {
+        "@angular/animations": "21.2.27",
+        "@angular/common": "21.2.27",
+        "@angular/core": "21.2.27"
+      }
+    },
+    "@angular/platform-browser-dynamic": {
+      "version": "21.2.27",
+      "peers": {
+        "@angular/common": "21.2.27",
+        "@angular/compiler": "21.2.27",
+        "@angular/core": "21.2.27",
+        "@angular/platform-browser": "21.2.27"
+      }
+    },
+    "@angular/router": {
+      "version": "21.2.27",
+      "peers": {
+        "@angular/common": "21.2.27",
+        "@angular/core": "21.2.27",
+        "@angular/platform-browser": "21.2.27",
+        "rxjs": "^6.5.3 || ^7.4.0"
+      }
+    },
+    "@axe-core/playwright": {
+      "version": "4.14.1",
+      "peers": {
+        "playwright-core": ">= 1.0.0"
+      }
+    },
+    "@playwright/test": {
+      "version": "1.65.2"
+    },
+    "angular-eslint": {
+      "version": "21.4.0",
+      "peers": {
+        "@angular/cli": ">= 21.0.0 < 22.0.0",
+        "eslint": "^8.57.0 || ^9.0.0 || ^10.0.0",
+        "typescript": "*",
+        "typescript-eslint": "^8.0.0"
+      }
+    },
+    "karma": {
+      "version": "6.4.4"
+    },
+    "rxjs": {
+      "version": "7.8.2"
+    },
+    "typescript": {
+      "version": "5.9.3"
+    },
+    "zone.js": {
+      "version": "0.15.1"
+    }
+  },
+  "counts": {
+    "info": 0,
+    "low": 0,
+    "moderate": 26,
+    "high": 3,
+    "critical": 1,
+    "total": 30
+  },
+  "unique": 41,
+  "removed": [
+    "GHSA-48r7-hpm6-gfxm",
+    "GHSA-39pv-4j6c-2g6v",
+    "GHSA-jhpw-976m-542j",
+    "GHSA-p297-fm68-3q8c",
+    "GHSA-jfgx-762w-99vr",
+    "GHSA-58w9-8g37-x9v5",
+    "GHSA-jj27-h5hq-8x99",
+    "GHSA-hh8m-fm6v-7cvg",
+    "GHSA-rgjc-h3x7-9mwg",
+    "GHSA-ff3f-86qr-9cv3",
+    "GHSA-62vg-58rm-qff7",
+    "GHSA-4x5r-pxfx-6jf8",
+    "GHSA-jfc7-64v2-mr8c",
+    "GHSA-g7r4-m6w7-qqqr",
+    "GHSA-3g3m-2fjr-6pw4",
+    "GHSA-gcq2-9pq2-cxqm",
+    "GHSA-64mm-vxmg-q3vj",
+    "GHSA-w4pp-8pjf-rmxw",
+    "GHSA-x9g3-xrwr-cwfg",
+    "GHSA-67c8-pqhq-4rmx",
+    "GHSA-fxqj-rqcc-2cmp",
+    "GHSA-r28c-9q8g-f849",
+    "GHSA-5c6j-r48x-rmvq",
+    "GHSA-qj8w-gfj5-8c6v",
+    "GHSA-m5mm-p8h7-m29v",
+    "GHSA-52v5-jr5w-gjxr",
+    "GHSA-34x7-hfp2-rc4v",
+    "GHSA-8qq5-rm4j-mr97",
+    "GHSA-83g3-92jg-28cx",
+    "GHSA-qffp-2rhf-9h96",
+    "GHSA-9ppj-qmqm-q256",
+    "GHSA-r6q2-hw4h-h46w",
+    "GHSA-vmf3-w455-68vh",
+    "GHSA-w8wr-v893-vjvp",
+    "GHSA-23hp-3jrh-7fpw",
+    "GHSA-8x88-c5mf-7j5w",
+    "GHSA-gvwx-54wh-qm9j",
+    "GHSA-r292-9mhp-454m",
+    "GHSA-v6wh-96g9-6wx3",
+    "GHSA-698v-4r3x-3vcv",
+    "GHSA-r825-w8mm-5pxw",
+    "GHSA-587h-7wmj-h5pm",
+    "GHSA-9jrq-w75r-8gcw",
+    "GHSA-rq7h-c2jc-7f22",
+    "GHSA-fx2h-pf6j-xcff",
+    "GHSA-g84c-rxfj-3j2c",
+    "GHSA-79cf-xcqc-c78w",
+    "GHSA-mx8g-39q3-5c79",
+    "GHSA-f5vj-f2hx-8m93",
+    "GHSA-m28w-2pqf-7qgj"
+  ],
+  "added": [
+    "GHSA-qxr8-q827-836c"
+  ],
+  "pending8": [
+    "GHSA-c6wh-w8c3-cv3g",
+    "GHSA-g3hv-75wg-m249",
+    "GHSA-c859-jr93-m5j4",
+    "GHSA-6jpm-p5cq-9q44"
+  ],
+  "propagated": [
+    "@angular-devkit/build-angular",
+    "@angular-devkit/build-webpack",
+    "@angular-eslint/builder",
+    "@angular-eslint/schematics",
+    "@angular/build",
+    "@angular/cli",
+    "@sigstore/tuf",
+    "@tufjs/models",
+    "angular-eslint",
+    "beasties",
+    "css-select",
+    "ignore-walk",
+    "karma",
+    "karma-jasmine",
+    "karma-jasmine-html-reporter",
+    "npm-packlist",
+    "pacote",
+    "rimraf",
+    "sigstore",
+    "sockjs",
+    "tuf-js",
+    "webpack-dev-server"
+  ],
+  "ids": {
+    "GHSA-4x64-245j-54h4": {
+      "severity": "moderate",
+      "title": "css-what accepts and re-emits raw CSS structural delimiters in selectors (scope-escape / CSS injection in consumers)",
+      "packages": {
+        "css-what": ">=3.0.0 <8.1.0"
+      }
+    },
+    "GHSA-2xp8-p559-r942": {
+      "severity": "moderate",
+      "title": "css-what: Deeply nested selectors overflow the parser call stack",
+      "packages": {
+        "css-what": ">=2.0.0 <8.1.0"
+      }
+    },
+    "GHSA-9j36-46c5-8qff": {
+      "severity": "moderate",
+      "title": "css-what: Serializing deeply nested selector ASTs exhausts the call stack",
+      "packages": {
+        "css-what": ">=3.0.0 <8.1.0"
+      }
+    },
+    "GHSA-qxr8-q827-836c": {
+      "severity": "moderate",
+      "title": "Glob : `ignore` patterns lack the braceExpandMax limit applied to `pattern`",
+      "packages": {
+        "glob": ">=13.0.5 <=14.0.5"
+      }
+    },
+    "GHSA-c6wh-w8c3-cv3g": {
+      "severity": "moderate",
+      "title": "Glob: Absolute `ignore` pattern silently bypassed when `root`/`cwd` path contains braces",
+      "packages": {
+        "glob": "<=14.0.5"
+      }
+    },
+    "GHSA-vp89-2qrg-8fwc": {
+      "severity": "moderate",
+      "title": "http-proxy-middleware smuggles a second request when fixRequestBody runs before body arrival",
+      "packages": {
+        "http-proxy-middleware": ">=3.0.5 <=3.0.7"
+      }
+    },
+    "GHSA-hvp5-3mrg-q5hg": {
+      "severity": "high",
+      "title": "http-proxy-middleware: Unauthenticated remote gateway crash via an `Upgrade` request to a path outside `pathFilter` followed by a TCP RST (ws: true)",
+      "packages": {
+        "http-proxy-middleware": ">=3.0.0-beta.0 <3.0.11"
+      }
+    },
+    "GHSA-g3hv-75wg-m249": {
+      "severity": "moderate",
+      "title": "minimatch has potential denial of service via globparts amplification",
+      "packages": {
+        "minimatch": ">=7.0.0 <11.0.1"
+      }
+    },
+    "GHSA-c859-jr93-m5j4": {
+      "severity": "moderate",
+      "title": "minimatch: minimatch.escape() output matches more or less than the literal input",
+      "packages": {
+        "minimatch": ">=7.4.0 <=11.0.7"
+      }
+    },
+    "GHSA-25mm-r35j-6hgm": {
+      "severity": "high",
+      "title": "node-tar UnpackSync never completes sync-stream extraction after any failing entry (PEND/UNPEND imbalance)",
+      "packages": {
+        "tar": ">=7.5.22 <8.0.0"
+      }
+    },
+    "GHSA-mhqm-9wj8-w7r4": {
+      "severity": "high",
+      "title": "node-tar: Symlink containment bypass via nested symlink + '..' (lexical linkpath check)",
+      "packages": {
+        "tar": "<8.0.0"
+      }
+    },
+    "GHSA-jmj2-9c5q-vw73": {
+      "severity": "high",
+      "title": "node-tar: Symlink linkpath containment bypass via entry paths ending in '/.'",
+      "packages": {
+        "tar": ">=7.5.5 <8.0.0"
+      }
+    },
+    "GHSA-hqgx-p3r3-2cfg": {
+      "severity": "high",
+      "title": "node-tar: SymbolicLink extraction escapes the extraction directory on non-Windows hosts via a backslash separator differential",
+      "packages": {
+        "tar": "<8.0.0"
+      }
+    },
+    "GHSA-gvrf-jx37-rjv5": {
+      "severity": "high",
+      "title": "node-tar: Symlink linkpath escape check is lexical: '..' after an in-archive symlink creates symlinks outside the extraction directory",
+      "packages": {
+        "tar": "<8.0.0"
+      }
+    },
+    "GHSA-6wwr-g865-f46r": {
+      "severity": "high",
+      "title": "node-tar: Nested symlink target can escape node-tar extraction root",
+      "packages": {
+        "tar": ">=7.5.22 <8.0.0"
+      }
+    },
+    "GHSA-4pf9-5fpx-xmr6": {
+      "severity": "high",
+      "title": "node-tar: Symlink target escapes the extraction directory through an in-archive symlink chain",
+      "packages": {
+        "tar": ">=7.5.5 <8.0.0"
+      }
+    },
+    "GHSA-3wwj-8j6r-q339": {
+      "severity": "high",
+      "title": "node-tar: Symlink containment bypass via chained symlinks lets tar.x() create links that resolve outside the extraction directory (regression since 7.5.5)",
+      "packages": {
+        "tar": ">=7.5.5 <8.0.0"
+      }
+    },
+    "GHSA-98v3-7xjr-fg83": {
+      "severity": "high",
+      "title": "node-tar async extraction deadlocks permanently when an entry's linkpath is a hierarchical relative of its own path",
+      "packages": {
+        "tar": ">=7.5.22 <8.0.0"
+      }
+    },
+    "GHSA-wpwg-r92p-fjjh": {
+      "severity": "high",
+      "title": "node-tar: Incomplete NUL-byte truncation in ustar, GNU, and PAX names causes name differentials and async crashes",
+      "packages": {
+        "tar": "<8.0.0"
+      }
+    },
+    "GHSA-rgjp-p5j7-w36x": {
+      "severity": "high",
+      "title": "node-tar parses PAX extended headers by newline-splitting instead of length-delimiting, causing record dropping and forged-field injection",
+      "packages": {
+        "tar": ">=7.5.0 <8.0.0"
+      }
+    },
+    "GHSA-qv2w-fc3h-pm27": {
+      "severity": "high",
+      "title": "node-tar: Archive framing differential from PAX size still being applied to GNU/PAX meta entries via ReadEntry and related size/precedence inconsistencies",
+      "packages": {
+        "tar": "<8.0.0"
+      }
+    },
+    "GHSA-p96f-8xj2-g85p": {
+      "severity": "moderate",
+      "title": "node-tar: ReadEntry pending PAX size reapplication permits metadata-body file smuggling ",
+      "packages": {
+        "tar": ">=7.0.0 <8.0.0"
+      }
+    },
+    "GHSA-mpg7-vg3p-wc3m": {
+      "severity": "high",
+      "title": "node-tar: Newline injection in PAX extended-header records enables entry-attribute forgery (path overwrite → npm postinstall RCE on Windows)",
+      "packages": {
+        "tar": "<8.0.0"
+      }
+    },
+    "GHSA-ffhw-4r4q-5cwv": {
+      "severity": "high",
+      "title": "node-tar: Global PAX extended header injects attacker-controlled linkpath into tar.Parser entries, bypassing strict-mode validation",
+      "packages": {
+        "tar": "<8.0.0"
+      }
+    },
+    "GHSA-7c32-79xj-j3jp": {
+      "severity": "high",
+      "title": "node-tar: A small archive exhausts memory or CPU through path-reservation bookkeeping",
+      "packages": {
+        "tar": "<8.0.2"
+      }
+    },
+    "GHSA-72fp-85cc-g945": {
+      "severity": "high",
+      "title": "node-tar crashes the process with an uncaught exception on a 4-byte zstd magic header when the Node runtime lacks native zstd",
+      "packages": {
+        "tar": ">=7.5.22 <8.0.0"
+      }
+    },
+    "GHSA-xm6h-2993-3ch9": {
+      "severity": "high",
+      "title": "node-tar PathReservations.getDirs() quadratic memory amplification via unbounded symlink linkpath depth — uncatchable OOM process kill",
+      "packages": {
+        "tar": "<8.0.0"
+      }
+    },
+    "GHSA-9hmx-4f52-v64x": {
+      "severity": "high",
+      "title": "node-tar: Decompression within the ratio limit is buffered in memory without backpressure, and zero-size entries queue without bound",
+      "packages": {
+        "tar": "<8.0.0"
+      }
+    },
+    "GHSA-9239-v992-p74f": {
+      "severity": "high",
+      "title": "node-tar: Denial of service via unbounded memory allocation bypassing maxDecompressionRatio",
+      "packages": {
+        "tar": "<8.0.0"
+      }
+    },
+    "GHSA-5qxq-cgm8-6j7r": {
+      "severity": "high",
+      "title": "node-tar async extract: deep symlink linkpath reaches quadratic getDirs, causing uncatchable heap-exhaustion DoS",
+      "packages": {
+        "tar": "<8.0.0"
+      }
+    },
+    "GHSA-343g-5v7x-x325": {
+      "severity": "high",
+      "title": "node-tar: Uncapped linkpath drives quadratic getDirs in async path reservation causing uncatchable OOM DoS",
+      "packages": {
+        "tar": "<8.0.0"
+      }
+    },
+    "GHSA-6jpm-p5cq-9q44": {
+      "severity": "moderate",
+      "title": "Terser: Input sourcemap sourcesContent leaks, revealing input source code",
+      "packages": {
+        "terser": ">=5.0.0 <5.51.3"
+      }
+    },
+    "GHSA-w5hq-g745-h8pq": {
+      "severity": "moderate",
+      "title": "uuid: Missing buffer bounds check in v3/v5/v6 when buf is provided",
+      "packages": {
+        "uuid": "<11.1.1"
+      }
+    },
+    "GHSA-c4gv-fww2-jp3r": {
+      "severity": "high",
+      "title": "websocket-driver: Denial of service triggered by malformed Sec-WebSocket-Key1 header",
+      "packages": {
+        "websocket-driver": "<0.8.0"
+      }
+    },
+    "GHSA-v36f-rjg3-3v46": {
+      "severity": "critical",
+      "title": "websocket-driver: Message corruption and denial of service triggered by crafted client message",
+      "packages": {
+        "websocket-driver": "<0.8.0"
+      }
+    },
+    "GHSA-9g4r-f5gq-qjrr": {
+      "severity": "high",
+      "title": "websocket-driver: Denial of service triggered by client sending a single pong frame",
+      "packages": {
+        "websocket-driver": "<0.8.0"
+      }
+    },
+    "GHSA-7487-9gcw-9w8w": {
+      "severity": "high",
+      "title": "websocket-driver: Memory exhaustion triggered by buffering of zero-length fragmented frames",
+      "packages": {
+        "websocket-driver": "<0.8.1"
+      }
+    },
+    "GHSA-v674-7268-hvqh": {
+      "severity": "high",
+      "title": "websocket-driver: Memory exhaustion triggered by buffering of data received after socket is closed",
+      "packages": {
+        "websocket-driver": "<0.8.1"
+      }
+    },
+    "GHSA-j7r2-xppq-m353": {
+      "severity": "high",
+      "title": "websocket-driver: Memory exhaustion triggered by small fragment frames holding long-lived references to TCP reads",
+      "packages": {
+        "websocket-driver": "<0.8.2"
+      }
+    },
+    "GHSA-mxfr-rg9v-vp3c": {
+      "severity": "high",
+      "title": "websocket-driver: Server crash triggered by client sending message data in the same TCP chunk as request headers",
+      "packages": {
+        "websocket-driver": "<0.8.3"
+      }
+    },
+    "GHSA-pgmr-8h6h-x8vv": {
+      "severity": "high",
+      "title": "websocket-driver: Memory exhaustion triggered by client continuing to send message data after the server sent a Close frame",
+      "packages": {
+        "websocket-driver": "<0.8.3"
+      }
+    }
+  },
+  "tests": [
+    "TOTAL: 121 SUCCESS\u001b[39m",
+    "26 passed (27.1s)"
+  ],
+  "format": "Code style issues found in 48 files. Run Prettier with --write to fix."
+}

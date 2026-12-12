@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { BentoCardComponent } from '../../shared/ui/bento-card/bento-card.component';
@@ -12,7 +11,7 @@ import { LinkedAccountResponse, TokenResponse, UserResponse } from '../../core/a
 @Component({
   selector: 'app-account',
   standalone: true,
-  imports: [CommonModule, FormsModule, BentoCardComponent],
+  imports: [FormsModule, BentoCardComponent],
   template: `
     <div class="account-page">
       <app-bento-card span="full" customId="account-title">
