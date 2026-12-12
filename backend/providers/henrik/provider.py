@@ -21,6 +21,7 @@ from backend.providers.base.provider import BaseProvider
 
 from .client import HenrikHTTPClient
 from .config import HenrikConfig
+from .durability import DurableQuota
 from .exceptions import (
     HenrikAuthenticationError,
     HenrikError,
@@ -52,6 +53,7 @@ class HenrikProvider(BaseProvider):
         self,
         config: HenrikConfig,
         *,
+        quota: DurableQuota | None = None,
         limiter: OutboundRateLimiter | None = None,
         semaphore: asyncio.Semaphore | None = None,
         metrics: HenrikMetrics | None = None,
@@ -65,6 +67,7 @@ class HenrikProvider(BaseProvider):
         self._limiter = limiter
         self._semaphore = semaphore
         self._metrics = metrics
+        self._quota = quota
         self._transport = transport
         self._clock_override = clock
         self._clock = monotonic if clock is None else clock
@@ -83,6 +86,7 @@ class HenrikProvider(BaseProvider):
         if self._client is None:
             self._client = HenrikHTTPClient(
                 self.config,
+                quota=self._quota,
                 limiter=self._limiter,
                 semaphore=self._semaphore,
                 metrics=self._metrics,

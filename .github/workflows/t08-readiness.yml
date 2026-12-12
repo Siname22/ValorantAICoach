@@ -1,7 +1,7 @@
 name: T08 isolated integrated readiness
 on:
   push:
-    branches: [codex/t08-local-readiness, codex/t08-production-readiness, codex/t08-sourcery-fixes, codex/t08-angular22-migration]
+    branches: [codex/t08-local-readiness, codex/t08-production-readiness, codex/t08-sourcery-fixes, codex/t08-angular22-migration, codex/t08-henrik-durability]
   workflow_dispatch:
 permissions:
   contents: read

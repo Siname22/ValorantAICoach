@@ -12,6 +12,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
+import httpx
 import pytest
 import respx
 from alembic import command
@@ -262,6 +263,13 @@ def test_real_rest_profile_survives_restart_with_utc_provenance(
     get_settings.cache_clear()
     earliest = datetime.now(UTC)
     with respx.mock(assert_all_called=True, assert_all_mocked=True) as router:
+        monkeypatch.setattr(
+            provider_deps,
+            "_henrik_options",
+            lambda store, config: {
+                "transport": httpx.MockTransport(router.async_handler)
+            },
+        )
         account = router.get(
             "https://henrik-postgres.test/valorant/v1/account/Test/EU1"
         ).respond(

@@ -1,10 +1,12 @@
 import logging
+from pathlib import Path
 
 from backend.app.core.config import get_settings
 from backend.app.services.player_service import PlayerService
 from backend.app.storage.player_service import PersistentPlayerService
 from backend.app.storage.repository import SQLPlayerStore
 from backend.providers.henrik.config import HenrikConfig
+from backend.providers.henrik.durability import DurableQuota, QuotaUnavailable
 from backend.providers.henrik.provider import HenrikProvider
 from backend.providers.riot.config import RiotConfig
 from backend.providers.riot.provider import RiotProvider
@@ -19,6 +21,18 @@ logger = logging.getLogger(__name__)
 # Keep the application's live provider closed until durable quota accounting
 # and recovery of interrupted attempts have been verified.
 _HENRIK_ACTIVATION_ALLOWED = False
+
+
+def _henrik_options(store, config: HenrikConfig) -> dict:
+    if store is None:
+        raise QuotaUnavailable()
+    return {
+        "quota": DurableQuota(
+            store.engine,
+            Path("/var/lib/coach-quota/henrik.sha256"),
+            config.rate_limit_per_minute,
+        )
+    }
 
 
 def create_player_service() -> PlayerService:
@@ -53,7 +67,8 @@ def create_player_service() -> PlayerService:
             disabled[name] = "disabled"
             logger.warning("HenrikDev activation blocked by the quota safety gate")
             continue
-        providers[f"{name}_provider"] = provider_type(config)
+        options = _henrik_options(store, config) if name == "henrik" else {}
+        providers[f"{name}_provider"] = provider_type(config, **options)
     if store is not None:
         return PersistentPlayerService(
             store=store, **providers, disabled_providers=disabled

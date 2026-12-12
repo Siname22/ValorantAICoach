@@ -409,6 +409,13 @@ async def test_06_http_429_zero_retries_and_propagates_to_fastapi():
 @respx.mock
 def test_06b_fastapi_returns_429_with_retry_after_header(monkeypatch):
     monkeypatch.setattr(provider_deps, "_HENRIK_ACTIVATION_ALLOWED", True)
+    monkeypatch.setattr(
+        provider_deps,
+        "_henrik_options",
+        lambda store, config: {
+            "transport": httpx.MockTransport(respx.mock.async_handler)
+        },
+    )
     monkeypatch.setenv("DATABASE_ENABLED", "false")
     monkeypatch.setenv("RIOT_API_KEY", "")
     monkeypatch.setenv("TRACKER_API_KEY", "")

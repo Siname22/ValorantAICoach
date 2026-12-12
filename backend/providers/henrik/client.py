@@ -15,6 +15,7 @@ from backend.providers.base.exceptions import RateLimitError
 from backend.providers.base.exceptions import TimeoutError as ProviderTimeoutError
 
 from .config import HenrikConfig
+from .durability import DurableQuota, QuotaUnavailable
 from .rate_limit import (
     HenrikMetrics,
     InMemoryHenrikRateLimiter,
@@ -28,6 +29,44 @@ from .rate_limit import (
 logger = logging.getLogger(__name__)
 
 
+class _ReservedTransport(httpx.AsyncBaseTransport):
+    """Fence every wire attempt, including direct AsyncClient usage."""
+
+    def __init__(
+        self,
+        quota: DurableQuota,
+        inner: httpx.AsyncBaseTransport,
+        metrics: HenrikMetrics,
+    ):
+        self.quota = quota
+        self.inner = inner
+        self.metrics = metrics
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        try:
+            ticket = await self.quota.reserve()
+        except QuotaUnavailable:
+            self.metrics.quota_unavailable += 1
+            raise
+        except LocalRateLimitExceeded:
+            self.metrics.rejected_by_quota += 1
+            raise
+        self.metrics.inc_request(classify_operation(request.url.path))
+        response = await self.inner.handle_async_request(request)
+        try:
+            # Commit headers before reading the body, even if it later stalls.
+            await self.quota.finish(ticket, response.status_code, response.headers)
+        except BaseException as exc:
+            if isinstance(exc, QuotaUnavailable):
+                self.metrics.quota_unavailable += 1
+            await response.aclose()
+            raise
+        return response
+
+    async def aclose(self) -> None:
+        await self.inner.aclose()
+
+
 class HenrikHTTPClient(BaseHTTPClient):
     """HTTP client for HenrikDev enforcing global rate limits, concurrency,
     total operation budgets, zero retries on 429, and PII-free request logs.
@@ -37,6 +76,7 @@ class HenrikHTTPClient(BaseHTTPClient):
         self,
         config: HenrikConfig,
         *,
+        quota: DurableQuota | None = None,
         limiter: OutboundRateLimiter | None = None,
         semaphore: asyncio.Semaphore | None = None,
         metrics: HenrikMetrics | None = None,
@@ -46,6 +86,7 @@ class HenrikHTTPClient(BaseHTTPClient):
     ) -> None:
         super().__init__(config, provider_name="henrik")
         self.config: HenrikConfig = config
+        self._quota = quota
         self._transport = transport
         self._clock: Callable[[], float] = time.monotonic if clock is None else clock
         self._sleeper: Callable[[float], Awaitable[None]] = (
@@ -81,6 +122,14 @@ class HenrikHTTPClient(BaseHTTPClient):
 
     async def get_client(self) -> httpx.AsyncClient:
         """Lazily initialize the httpx.AsyncClient with granular timeouts."""
+        # Only the built-in no-retry transport can perform real network I/O.
+        if (
+            self._transport is not None
+            and type(self._transport) is not httpx.MockTransport
+        ):
+            raise QuotaUnavailable()
+        if self._quota is None and self._transport is None:
+            raise QuotaUnavailable()
         if self._client is None or self._client.is_closed:
             timeout = httpx.Timeout(
                 connect=min(3.0, self.config.timeout),
@@ -93,7 +142,14 @@ class HenrikHTTPClient(BaseHTTPClient):
                 "timeout": timeout,
                 "headers": self.config.default_headers,
             }
-            if self._transport is not None:
+            if self._quota is not None:
+                inner = self._transport or httpx.AsyncHTTPTransport(
+                    retries=0, trust_env=False
+                )
+                client_kwargs["transport"] = _ReservedTransport(
+                    self._quota, inner, self.metrics
+                )
+            else:
                 client_kwargs["transport"] = self._transport
             self._client = httpx.AsyncClient(**client_kwargs)
         return self._client
@@ -187,6 +243,11 @@ class HenrikHTTPClient(BaseHTTPClient):
             started = 0.0
             try:
                 await self.limiter.acquire(deadline=deadline)
+                # No redirect or network retry may bypass the per-attempt ledger.
+                if request_options.get("follow_redirects") or request_options.get(
+                    "auth"
+                ):
+                    raise QuotaUnavailable()
                 remaining_after_limit = deadline - self._clock()
                 if remaining_after_limit <= 0:
                     self.metrics.timeouts += 1
@@ -195,7 +256,8 @@ class HenrikHTTPClient(BaseHTTPClient):
                     )
 
                 started = self._clock()
-                self.metrics.inc_request(operation)
+                if self._quota is None:
+                    self.metrics.inc_request(operation)
                 self.metrics.active_concurrency += 1
                 if (
                     self.metrics.active_concurrency
@@ -234,7 +296,8 @@ class HenrikHTTPClient(BaseHTTPClient):
                     self.config.retries + 1,
                     type(e).__name__,
                 )
-                if attempt < self.config.retries:
+                # A missing response leaves a durable unresolved reservation.
+                if self._quota is None and attempt < self.config.retries:
                     candidate = min(self.config.backoff_factor * (2**attempt), 3.0)
                     if self._clock() + candidate < deadline:
                         retry_backoff = candidate
