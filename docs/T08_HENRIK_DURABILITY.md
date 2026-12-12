@@ -31,6 +31,13 @@ Antes de intervenir, detener escritores y migradores, mantener el tráfico exter
 
 El fichero previsto `/var/lib/coach-quota/henrik.sha256` debe estar en almacenamiento persistente independiente, de acceso exclusivo, fuera de la restauración de PostgreSQL. Son 64 bytes ASCII sin salto de línea. La huella detecta divergencias bajo ese supuesto. No protege contra la reversión simultánea de ambos soportes, manipulación privilegiada ni adelantos arbitrarios del reloj. Ante cualquiera de esas condiciones se requiere intervención con el servicio detenido. El aprovisionamiento inicial y la reconciliación manual requieren una decisión operativa posterior. No existe un endpoint de reinicio de cuota.
 
+## Revisión de integración
+
+- El transporte de red se construye internamente sin reintentos. Solo se admite inyectar el tipo exacto MockTransport en pruebas. La composición de producción no acepta un transporte por configuración.
+- Una cancelación mientras se espera la reserva inicia la conciliación del intento que nunca llegó al transporte. Se conserva el gasto. Una caída, un fallo al conciliar o una cancelación tras iniciar el envío dejan bloqueado cualquier resultado desconocido.
+- Una fecha HTTP válida ya vencida aplica el mínimo de un segundo. Las fechas inválidas mantienen el bloqueo. Se compara la hora de PostgreSQL con UTC del host y con UTC al iniciar el proceso más el tiempo monotónico transcurrido. Un desfase superior a un segundo bloquea la transición. Un salto común previo al arranque sigue requiriendo la verificación operativa de hora fiable.
+- Los fallos de persistencia registran solo la fase y el transporte cuenta los rechazos por indisponibilidad en la métrica interna `quota_unavailable`. La respuesta conserva el 503 genérico.
+
 ## Evidencias y reproducción
 
 - `uv sync --locked`, `uv run --no-sync pytest -q tests`, `uv run --no-sync ruff check .` y `uv run --no-sync black --check backend tests agents database integration_tests`.

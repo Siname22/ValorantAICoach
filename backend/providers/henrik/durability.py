@@ -3,10 +3,13 @@
 import asyncio
 import hashlib
 import json
+import logging
 import math
 import os
+import time
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime, timedelta
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from uuid import uuid4
 
@@ -24,7 +27,12 @@ from .rate_limit import (
     parse_retry_after,
 )
 
+logger = logging.getLogger(__name__)
 SECOND = 1_000_000
+# Compare PostgreSQL with the host and a UTC baseline advanced monotonically.
+_BOOT_UTC_US = time.time_ns() // 1000
+_BOOT_MONO_NS = time.monotonic_ns()
+_MAX_SKEW_US = SECOND
 WINDOW = 60 * SECOND
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
@@ -115,7 +123,17 @@ def retry_delay(status: int, headers: Mapping[str, str], now: int) -> int | None
         return None if seconds is None else max(1, seconds) * SECOND
     current = EPOCH + timedelta(microseconds=now)
     delay = parse_retry_after(raw, now_utc=lambda: current)
-    if delay is None or not math.isfinite(delay * SECOND):
+    if delay is None:
+        try:
+            target = parsedate_to_datetime(raw)
+            if target.tzinfo is None:
+                target = target.replace(tzinfo=UTC)
+            if target <= current:
+                return SECOND
+        except (ValueError, OverflowError, TypeError):
+            pass
+        return None
+    if not math.isfinite(delay * SECOND):
         return None
     return max(SECOND, math.ceil(delay * SECOND))
 
@@ -129,26 +147,42 @@ class DurableQuota:
         self.engine = engine
         self.witness = witness
         self.rpm = rpm
+        self._retirements: set[asyncio.Task[None]] = set()
 
     def _change(self, apply: Callable[[QuotaState, int], str | None]) -> str | None:
         table = HenrikQuotaRecord.__table__
+        phase = "postgres"
         try:
             with self.engine.begin() as conn:
                 conn.execute(text("SET LOCAL synchronous_commit = on"))
                 conn.execute(text("SET LOCAL statement_timeout = '2s'"))
                 row = conn.execute(select(table).with_for_update()).one()
+                phase = "state"
                 if row.id != 1:
                     raise QuotaUnavailable()
                 state = QuotaState.model_validate(row.state)
+                phase = "postgres"
                 now = conn.scalar(
                     text("SELECT (EXTRACT(EPOCH FROM clock_timestamp())*1e6)::bigint")
                 )
+                phase = "clock"
+                reference = _BOOT_UTC_US + (time.monotonic_ns() - _BOOT_MONO_NS) // 1000
+                if (
+                    abs(now - reference) > _MAX_SKEW_US
+                    or abs(now - time.time_ns() // 1000) > _MAX_SKEW_US
+                    or now < state.observed
+                ):
+                    raise QuotaUnavailable()
+                phase = "state"
                 state.check(now, self.rpm)
+                phase = "witness"
                 with self.witness.open("r+b", buffering=0) as file:
                     if file.read(65) != state.digest():
                         raise QuotaUnavailable()
+                    phase = "state"
                     result = apply(state, now)
                     state.generation = uuid4().hex
+                    phase = "postgres"
                     changed = conn.execute(
                         update(table)
                         .where(table.c.id == 1)
@@ -158,18 +192,45 @@ class DurableQuota:
                         raise QuotaUnavailable()
                     # Write ahead of COMMIT. A torn write or rollback causes mismatch,
                     # never a valid old backup after an acknowledged reservation.
+                    phase = "witness"
                     file.seek(0)
                     if file.write(state.digest()) != 64:
                         raise QuotaUnavailable()
                     os.fsync(file.fileno())
+                phase = "commit"
             return result
-        except (QuotaUnavailable, LocalRateLimitExceeded):
+        except LocalRateLimitExceeded:
             raise
         except Exception:
+            logger.warning("Henrik quota unavailable phase=%s", phase)
             raise QuotaUnavailable() from None
 
+    async def _retire_unsent(self, worker: asyncio.Task[str | None]) -> None:
+        try:
+            ticket = await worker
+            if ticket:
+
+                def retire(state: QuotaState, now: int) -> None:
+                    # No dispatch took place. Keep the attempt and its spent credit.
+                    state.finish(now, ticket, 0)
+
+                await asyncio.to_thread(self._change, retire)
+        except (QuotaUnavailable, LocalRateLimitExceeded):
+            # A failed reconciliation never clears the reservation by force.
+            return
+
     async def reserve(self) -> str:
-        ticket = await asyncio.to_thread(self._change, QuotaState.reserve)
+        worker = asyncio.create_task(
+            asyncio.to_thread(self._change, QuotaState.reserve)
+        )
+        try:
+            ticket = await asyncio.shield(worker)
+        except asyncio.CancelledError:
+            # Only the pre-dispatch await can prove that no send took place.
+            cleanup = asyncio.create_task(self._retire_unsent(worker))
+            self._retirements.add(cleanup)
+            cleanup.add_done_callback(self._retirements.discard)
+            raise
         if not ticket:
             raise QuotaUnavailable()
         return ticket

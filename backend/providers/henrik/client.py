@@ -45,6 +45,9 @@ class _ReservedTransport(httpx.AsyncBaseTransport):
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         try:
             ticket = await self.quota.reserve()
+        except QuotaUnavailable:
+            self.metrics.quota_unavailable += 1
+            raise
         except LocalRateLimitExceeded:
             self.metrics.rejected_by_quota += 1
             raise
@@ -53,7 +56,9 @@ class _ReservedTransport(httpx.AsyncBaseTransport):
         try:
             # Commit headers before reading the body, even if it later stalls.
             await self.quota.finish(ticket, response.status_code, response.headers)
-        except BaseException:
+        except BaseException as exc:
+            if isinstance(exc, QuotaUnavailable):
+                self.metrics.quota_unavailable += 1
             await response.aclose()
             raise
         return response
@@ -117,7 +122,13 @@ class HenrikHTTPClient(BaseHTTPClient):
 
     async def get_client(self) -> httpx.AsyncClient:
         """Lazily initialize the httpx.AsyncClient with granular timeouts."""
-        if self._quota is None and not isinstance(self._transport, httpx.MockTransport):
+        # Only the built-in no-retry transport can perform real network I/O.
+        if (
+            self._transport is not None
+            and type(self._transport) is not httpx.MockTransport
+        ):
+            raise QuotaUnavailable()
+        if self._quota is None and self._transport is None:
             raise QuotaUnavailable()
         if self._client is None or self._client.is_closed:
             timeout = httpx.Timeout(

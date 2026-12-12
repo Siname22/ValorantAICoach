@@ -56,6 +56,7 @@ class HenrikMetrics:
     requests_sent: dict[str, int] = field(default_factory=dict)
     cache_hits: dict[str, int] = field(default_factory=dict)
     rejected_by_quota: int = 0
+    quota_unavailable: int = 0
     responses_429: int = 0
     timeouts: int = 0
     retries: int = 0
@@ -77,6 +78,7 @@ class HenrikMetrics:
             "requests_sent": dict(self.requests_sent),
             "cache_hits": dict(self.cache_hits),
             "rejected_by_quota": self.rejected_by_quota,
+            "quota_unavailable": self.quota_unavailable,
             "responses_429": self.responses_429,
             "timeouts": self.timeouts,
             "retries": self.retries,
