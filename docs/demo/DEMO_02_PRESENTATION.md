@@ -1,8 +1,8 @@
 # DEMO-02 — SiNaMe AI Coach Static Presentation & Interactive Synthetic Demo
 
-**Status:** `DEMO-02 VERIFICADA LOCALMENTE` (local static verification only; not deployed, not submitted to Riot Games).  
-**Branch:** `antigravity/riot-demo-02`  
-**Base Commit (`main`):** `0ef2ed9bdc6567ca2ab7bba0f088e710c3231b69` (Angular `22.3.3`)  
+**Status:** `DEMO-02 VERIFICADA LOCALMENTE` (local static verification only; not deployed, not submitted to Riot Games).
+**Branch:** `antigravity/riot-demo-02`
+**Base Commit (`main`):** `0ef2ed9bdc6567ca2ab7bba0f088e710c3231b69` (Angular `22.3.3`)
 **Genealogy / Selective Reuse:** Built directly on `main` (`0ef2ed9`, Angular `22.3.3`) with selective artifact recovery from frozen `codex/riot-demo-01` (`374d93d1c500391f967bb5da1158fff8563ef267`) — **no merge** between `main` and `codex/riot-demo-01`, and `codex/riot-demo-01` remains intact.
 
 ---
