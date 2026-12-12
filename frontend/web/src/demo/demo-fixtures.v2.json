@@ -1,0 +1,787 @@
+{
+  "a": {
+    "matches": [
+      {
+        "agent_name": "Jett",
+        "assists": 2,
+        "deaths": 10,
+        "kills": 9,
+        "map_name": "Ascent",
+        "match_id": "synthetic-match-01",
+        "mode": "Competitive",
+        "provider": "synthetic",
+        "result": "Defeat",
+        "round_score": "11 - 13",
+        "timestamp": "2026-11-11T18:00:00Z"
+      },
+      {
+        "agent_name": "Sova",
+        "assists": 3,
+        "deaths": 9,
+        "kills": 8,
+        "map_name": "Bind",
+        "match_id": "synthetic-match-02",
+        "mode": "Competitive",
+        "provider": "synthetic",
+        "result": "Victory",
+        "round_score": "13 - 11",
+        "timestamp": "2026-11-12T18:00:00Z"
+      },
+      {
+        "agent_name": "Omen",
+        "assists": 4,
+        "deaths": 11,
+        "kills": 10,
+        "map_name": "Haven",
+        "match_id": "synthetic-match-03",
+        "mode": "Competitive",
+        "provider": "synthetic",
+        "result": "Defeat",
+        "round_score": "11 - 13",
+        "timestamp": "2026-11-13T18:00:00Z"
+      },
+      {
+        "agent_name": "Sage",
+        "assists": 5,
+        "deaths": 8,
+        "kills": 7,
+        "map_name": "Lotus",
+        "match_id": "synthetic-match-04",
+        "mode": "Competitive",
+        "provider": "synthetic",
+        "result": "Victory",
+        "round_score": "13 - 11",
+        "timestamp": "2026-11-14T18:00:00Z"
+      },
+      {
+        "agent_name": "Raze",
+        "assists": 6,
+        "deaths": 10,
+        "kills": 9,
+        "map_name": "Sunset",
+        "match_id": "synthetic-match-05",
+        "mode": "Competitive",
+        "provider": "synthetic",
+        "result": "Defeat",
+        "round_score": "11 - 13",
+        "timestamp": "2026-11-15T18:00:00Z"
+      }
+    ],
+    "profile": {
+      "game_name": "DemoAgent",
+      "region": "eu",
+      "source": "synthetic",
+      "tag_line": "DEMO1"
+    },
+    "progression": {
+      "active_focus_areas": [],
+      "agent_trends": {},
+      "focus_evaluations": [],
+      "game_name": "DemoAgent",
+      "headshot_metric": null,
+      "kd_metric": {
+        "change_pct": null,
+        "current": null,
+        "data_points": [],
+        "historical_avg": null,
+        "name": "kd_ratio",
+        "trend": "insufficient_data"
+      },
+      "overall_trend": "insufficient_data",
+      "resolved_focus_areas": [],
+      "tag_line": "DEMO1",
+      "total_matches_analyzed": 5,
+      "total_reports_generated": 1,
+      "trajectory_narrative": "Una sola ventana sintética no permite establecer una tendencia consolidada.",
+      "win_rate_metric": {
+        "change_pct": null,
+        "current": null,
+        "data_points": [],
+        "historical_avg": null,
+        "name": "win_rate",
+        "trend": "insufficient_data"
+      }
+    },
+    "report": {
+      "created_at": "2026-11-20T12:00:00Z",
+      "evidence": [
+        {
+          "benchmark": null,
+          "denominator": 48,
+          "id": "sample.aggregate_kd",
+          "kind": "calculated_metric",
+          "metric": "kd_ratio",
+          "numerator": 43,
+          "provenance": [
+            {
+              "agent_name": "Raze",
+              "assists": 6,
+              "deaths": 10,
+              "kills": 9,
+              "map_name": "Sunset",
+              "match_id": "synthetic-match-05",
+              "mode": "Competitive",
+              "provider": "synthetic",
+              "role": "Duelist",
+              "timestamp": "2026-11-15T18:00:00Z"
+            },
+            {
+              "agent_name": "Sage",
+              "assists": 5,
+              "deaths": 8,
+              "kills": 7,
+              "map_name": "Lotus",
+              "match_id": "synthetic-match-04",
+              "mode": "Competitive",
+              "provider": "synthetic",
+              "role": "Sentinel",
+              "timestamp": "2026-11-14T18:00:00Z"
+            },
+            {
+              "agent_name": "Omen",
+              "assists": 4,
+              "deaths": 11,
+              "kills": 10,
+              "map_name": "Haven",
+              "match_id": "synthetic-match-03",
+              "mode": "Competitive",
+              "provider": "synthetic",
+              "role": "Controller",
+              "timestamp": "2026-11-13T18:00:00Z"
+            },
+            {
+              "agent_name": "Sova",
+              "assists": 3,
+              "deaths": 9,
+              "kills": 8,
+              "map_name": "Bind",
+              "match_id": "synthetic-match-02",
+              "mode": "Competitive",
+              "provider": "synthetic",
+              "role": "Initiator",
+              "timestamp": "2026-11-12T18:00:00Z"
+            },
+            {
+              "agent_name": "Jett",
+              "assists": 2,
+              "deaths": 10,
+              "kills": 9,
+              "map_name": "Ascent",
+              "match_id": "synthetic-match-01",
+              "mode": "Competitive",
+              "provider": "synthetic",
+              "role": "Duelist",
+              "timestamp": "2026-11-11T18:00:00Z"
+            }
+          ],
+          "scope": "player_sample",
+          "value": 0.9
+        },
+        {
+          "denominator": 10,
+          "id": "match.synthetic-match-05.kd",
+          "kind": "calculated_metric",
+          "metric": "kd_ratio",
+          "numerator": 9,
+          "provenance": [
+            {
+              "agent_name": "Raze",
+              "assists": 6,
+              "deaths": 10,
+              "kills": 9,
+              "map_name": "Sunset",
+              "match_id": "synthetic-match-05",
+              "mode": "Competitive",
+              "provider": "synthetic",
+              "role": "Duelist",
+              "timestamp": "2026-11-15T18:00:00Z"
+            }
+          ],
+          "scope": "match",
+          "value": 0.9
+        },
+        {
+          "denominator": 8,
+          "id": "match.synthetic-match-04.kd",
+          "kind": "calculated_metric",
+          "metric": "kd_ratio",
+          "numerator": 7,
+          "provenance": [
+            {
+              "agent_name": "Sage",
+              "assists": 5,
+              "deaths": 8,
+              "kills": 7,
+              "map_name": "Lotus",
+              "match_id": "synthetic-match-04",
+              "mode": "Competitive",
+              "provider": "synthetic",
+              "role": "Sentinel",
+              "timestamp": "2026-11-14T18:00:00Z"
+            }
+          ],
+          "scope": "match",
+          "value": 0.88
+        },
+        {
+          "denominator": 11,
+          "id": "match.synthetic-match-03.kd",
+          "kind": "calculated_metric",
+          "metric": "kd_ratio",
+          "numerator": 10,
+          "provenance": [
+            {
+              "agent_name": "Omen",
+              "assists": 4,
+              "deaths": 11,
+              "kills": 10,
+              "map_name": "Haven",
+              "match_id": "synthetic-match-03",
+              "mode": "Competitive",
+              "provider": "synthetic",
+              "role": "Controller",
+              "timestamp": "2026-11-13T18:00:00Z"
+            }
+          ],
+          "scope": "match",
+          "value": 0.91
+        },
+        {
+          "denominator": 9,
+          "id": "match.synthetic-match-02.kd",
+          "kind": "calculated_metric",
+          "metric": "kd_ratio",
+          "numerator": 8,
+          "provenance": [
+            {
+              "agent_name": "Sova",
+              "assists": 3,
+              "deaths": 9,
+              "kills": 8,
+              "map_name": "Bind",
+              "match_id": "synthetic-match-02",
+              "mode": "Competitive",
+              "provider": "synthetic",
+              "role": "Initiator",
+              "timestamp": "2026-11-12T18:00:00Z"
+            }
+          ],
+          "scope": "match",
+          "value": 0.89
+        },
+        {
+          "denominator": 10,
+          "id": "match.synthetic-match-01.kd",
+          "kind": "calculated_metric",
+          "metric": "kd_ratio",
+          "numerator": 9,
+          "provenance": [
+            {
+              "agent_name": "Jett",
+              "assists": 2,
+              "deaths": 10,
+              "kills": 9,
+              "map_name": "Ascent",
+              "match_id": "synthetic-match-01",
+              "mode": "Competitive",
+              "provider": "synthetic",
+              "role": "Duelist",
+              "timestamp": "2026-11-11T18:00:00Z"
+            }
+          ],
+          "scope": "match",
+          "value": 0.9
+        },
+        {
+          "area": "economy",
+          "reason": "round_data_unavailable",
+          "status": "insufficient_data"
+        }
+      ],
+      "id": "synthetic-report-a-v2",
+      "payload": {
+        "aggregate_metrics": {
+          "assists": 20,
+          "deaths": 48,
+          "kd_ratio": 0.9,
+          "kills": 43
+        },
+        "critical_flaws": [
+          "K/D agregado 0.90 (43/48 = 0.8958 sin redondear) en 5 partidas seleccionadas."
+        ],
+        "economy_status": "insufficient_data",
+        "evidence": [
+          {
+            "benchmark": null,
+            "denominator": 48,
+            "id": "sample.aggregate_kd",
+            "kind": "calculated_metric",
+            "metric": "kd_ratio",
+            "numerator": 43,
+            "provenance": [
+              {
+                "agent_name": "Raze",
+                "assists": 6,
+                "deaths": 10,
+                "kills": 9,
+                "map_name": "Sunset",
+                "match_id": "synthetic-match-05",
+                "mode": "Competitive",
+                "provider": "synthetic",
+                "role": "Duelist",
+                "timestamp": "2026-11-15T18:00:00Z"
+              },
+              {
+                "agent_name": "Sage",
+                "assists": 5,
+                "deaths": 8,
+                "kills": 7,
+                "map_name": "Lotus",
+                "match_id": "synthetic-match-04",
+                "mode": "Competitive",
+                "provider": "synthetic",
+                "role": "Sentinel",
+                "timestamp": "2026-11-14T18:00:00Z"
+              },
+              {
+                "agent_name": "Omen",
+                "assists": 4,
+                "deaths": 11,
+                "kills": 10,
+                "map_name": "Haven",
+                "match_id": "synthetic-match-03",
+                "mode": "Competitive",
+                "provider": "synthetic",
+                "role": "Controller",
+                "timestamp": "2026-11-13T18:00:00Z"
+              },
+              {
+                "agent_name": "Sova",
+                "assists": 3,
+                "deaths": 9,
+                "kills": 8,
+                "map_name": "Bind",
+                "match_id": "synthetic-match-02",
+                "mode": "Competitive",
+                "provider": "synthetic",
+                "role": "Initiator",
+                "timestamp": "2026-11-12T18:00:00Z"
+              },
+              {
+                "agent_name": "Jett",
+                "assists": 2,
+                "deaths": 10,
+                "kills": 9,
+                "map_name": "Ascent",
+                "match_id": "synthetic-match-01",
+                "mode": "Competitive",
+                "provider": "synthetic",
+                "role": "Duelist",
+                "timestamp": "2026-11-11T18:00:00Z"
+              }
+            ],
+            "scope": "player_sample",
+            "value": 0.9
+          },
+          {
+            "denominator": 10,
+            "id": "match.synthetic-match-05.kd",
+            "kind": "calculated_metric",
+            "metric": "kd_ratio",
+            "numerator": 9,
+            "provenance": [
+              {
+                "agent_name": "Raze",
+                "assists": 6,
+                "deaths": 10,
+                "kills": 9,
+                "map_name": "Sunset",
+                "match_id": "synthetic-match-05",
+                "mode": "Competitive",
+                "provider": "synthetic",
+                "role": "Duelist",
+                "timestamp": "2026-11-15T18:00:00Z"
+              }
+            ],
+            "scope": "match",
+            "value": 0.9
+          },
+          {
+            "denominator": 8,
+            "id": "match.synthetic-match-04.kd",
+            "kind": "calculated_metric",
+            "metric": "kd_ratio",
+            "numerator": 7,
+            "provenance": [
+              {
+                "agent_name": "Sage",
+                "assists": 5,
+                "deaths": 8,
+                "kills": 7,
+                "map_name": "Lotus",
+                "match_id": "synthetic-match-04",
+                "mode": "Competitive",
+                "provider": "synthetic",
+                "role": "Sentinel",
+                "timestamp": "2026-11-14T18:00:00Z"
+              }
+            ],
+            "scope": "match",
+            "value": 0.88
+          },
+          {
+            "denominator": 11,
+            "id": "match.synthetic-match-03.kd",
+            "kind": "calculated_metric",
+            "metric": "kd_ratio",
+            "numerator": 10,
+            "provenance": [
+              {
+                "agent_name": "Omen",
+                "assists": 4,
+                "deaths": 11,
+                "kills": 10,
+                "map_name": "Haven",
+                "match_id": "synthetic-match-03",
+                "mode": "Competitive",
+                "provider": "synthetic",
+                "role": "Controller",
+                "timestamp": "2026-11-13T18:00:00Z"
+              }
+            ],
+            "scope": "match",
+            "value": 0.91
+          },
+          {
+            "denominator": 9,
+            "id": "match.synthetic-match-02.kd",
+            "kind": "calculated_metric",
+            "metric": "kd_ratio",
+            "numerator": 8,
+            "provenance": [
+              {
+                "agent_name": "Sova",
+                "assists": 3,
+                "deaths": 9,
+                "kills": 8,
+                "map_name": "Bind",
+                "match_id": "synthetic-match-02",
+                "mode": "Competitive",
+                "provider": "synthetic",
+                "role": "Initiator",
+                "timestamp": "2026-11-12T18:00:00Z"
+              }
+            ],
+            "scope": "match",
+            "value": 0.89
+          },
+          {
+            "denominator": 10,
+            "id": "match.synthetic-match-01.kd",
+            "kind": "calculated_metric",
+            "metric": "kd_ratio",
+            "numerator": 9,
+            "provenance": [
+              {
+                "agent_name": "Jett",
+                "assists": 2,
+                "deaths": 10,
+                "kills": 9,
+                "map_name": "Ascent",
+                "match_id": "synthetic-match-01",
+                "mode": "Competitive",
+                "provider": "synthetic",
+                "role": "Duelist",
+                "timestamp": "2026-11-11T18:00:00Z"
+              }
+            ],
+            "scope": "match",
+            "value": 0.9
+          },
+          {
+            "area": "economy",
+            "reason": "round_data_unavailable",
+            "status": "insufficient_data"
+          }
+        ],
+        "executive_summary": "Se analizaron 5 partidas con K/D agregado 0.9 (43/48 = 0.8958 sin redondear) (43 bajas y 48 muertes). No hay telemetría de rondas para evaluar la economía.",
+        "grounded_priorities": [
+          {
+            "area": "combat",
+            "conclusion": "K/D agregado 0.90 (43/48 = 0.8958 sin redondear) en 5 partidas seleccionadas.",
+            "evidence": [
+              {
+                "benchmark": 0.9,
+                "denominator": 48,
+                "id": "combat.aggregate_kd",
+                "kind": "calculated_metric",
+                "metric": "kd_ratio",
+                "numerator": 43,
+                "provenance": [
+                  {
+                    "agent_name": "Raze",
+                    "assists": 6,
+                    "deaths": 10,
+                    "kills": 9,
+                    "map_name": "Sunset",
+                    "match_id": "synthetic-match-05",
+                    "mode": "Competitive",
+                    "provider": "synthetic",
+                    "role": "Duelist",
+                    "timestamp": "2026-11-15T18:00:00Z"
+                  },
+                  {
+                    "agent_name": "Sage",
+                    "assists": 5,
+                    "deaths": 8,
+                    "kills": 7,
+                    "map_name": "Lotus",
+                    "match_id": "synthetic-match-04",
+                    "mode": "Competitive",
+                    "provider": "synthetic",
+                    "role": "Sentinel",
+                    "timestamp": "2026-11-14T18:00:00Z"
+                  },
+                  {
+                    "agent_name": "Omen",
+                    "assists": 4,
+                    "deaths": 11,
+                    "kills": 10,
+                    "map_name": "Haven",
+                    "match_id": "synthetic-match-03",
+                    "mode": "Competitive",
+                    "provider": "synthetic",
+                    "role": "Controller",
+                    "timestamp": "2026-11-13T18:00:00Z"
+                  },
+                  {
+                    "agent_name": "Sova",
+                    "assists": 3,
+                    "deaths": 9,
+                    "kills": 8,
+                    "map_name": "Bind",
+                    "match_id": "synthetic-match-02",
+                    "mode": "Competitive",
+                    "provider": "synthetic",
+                    "role": "Initiator",
+                    "timestamp": "2026-11-12T18:00:00Z"
+                  },
+                  {
+                    "agent_name": "Jett",
+                    "assists": 2,
+                    "deaths": 10,
+                    "kills": 9,
+                    "map_name": "Ascent",
+                    "match_id": "synthetic-match-01",
+                    "mode": "Competitive",
+                    "provider": "synthetic",
+                    "role": "Duelist",
+                    "timestamp": "2026-11-11T18:00:00Z"
+                  }
+                ],
+                "scope": "player_sample",
+                "value": 0.9
+              }
+            ],
+            "exercise": "Anota en una revisión de partidas las bajas y muertes y el contexto de cada enfrentamiento.",
+            "heuristic": "kd_below_0.90",
+            "id": "combat.low_kd",
+            "limitations": [
+              "El marcador no demuestra puntería, posicionamiento, tradeos ni uso de habilidades.",
+              "El umbral K/D 0,90 es una heurística, no un diagnóstico universal."
+            ],
+            "recommendation": "Orientación general: revisa las partidas seleccionadas para identificar situaciones concretas antes de cambiar tu juego.",
+            "scope": "player_sample"
+          }
+        ],
+        "key_strengths": [],
+        "report_id": "synthetic-report-a-v2",
+        "role_status": "not_evaluable",
+        "sample_matches": 5,
+        "sample_metadata": {
+          "abstention_reason": null,
+          "analyzed_matches": 5,
+          "eligible_matches": 5,
+          "excluded_matches": [],
+          "fetched_matches": 5,
+          "matches": [
+            {
+              "agent_name": "Raze",
+              "assists": 6,
+              "deaths": 10,
+              "kills": 9,
+              "map_name": "Sunset",
+              "match_id": "synthetic-match-05",
+              "mode": "Competitive",
+              "provider": "synthetic",
+              "role": "Duelist",
+              "timestamp": "2026-11-15T18:00:00Z"
+            },
+            {
+              "agent_name": "Sage",
+              "assists": 5,
+              "deaths": 8,
+              "kills": 7,
+              "map_name": "Lotus",
+              "match_id": "synthetic-match-04",
+              "mode": "Competitive",
+              "provider": "synthetic",
+              "role": "Sentinel",
+              "timestamp": "2026-11-14T18:00:00Z"
+            },
+            {
+              "agent_name": "Omen",
+              "assists": 4,
+              "deaths": 11,
+              "kills": 10,
+              "map_name": "Haven",
+              "match_id": "synthetic-match-03",
+              "mode": "Competitive",
+              "provider": "synthetic",
+              "role": "Controller",
+              "timestamp": "2026-11-13T18:00:00Z"
+            },
+            {
+              "agent_name": "Sova",
+              "assists": 3,
+              "deaths": 9,
+              "kills": 8,
+              "map_name": "Bind",
+              "match_id": "synthetic-match-02",
+              "mode": "Competitive",
+              "provider": "synthetic",
+              "role": "Initiator",
+              "timestamp": "2026-11-12T18:00:00Z"
+            },
+            {
+              "agent_name": "Jett",
+              "assists": 2,
+              "deaths": 10,
+              "kills": 9,
+              "map_name": "Ascent",
+              "match_id": "synthetic-match-01",
+              "mode": "Competitive",
+              "provider": "synthetic",
+              "role": "Duelist",
+              "timestamp": "2026-11-11T18:00:00Z"
+            }
+          ],
+          "modes_included": [
+            "Competitive"
+          ],
+          "window_end": "2026-11-15T18:00:00+00:00",
+          "window_start": "2026-11-11T18:00:00+00:00"
+        },
+        "schema_version": 2,
+        "title": "Informe de rendimiento: DemoAgent#DEMO1",
+        "training_plan": [
+          "Anota en una revisión de partidas las bajas y muertes y el contexto de cada enfrentamiento."
+        ]
+      },
+      "provider": "synthetic",
+      "schema_version": 2,
+      "strengths": "",
+      "summary": "Se analizaron 5 partidas con K/D agregado 0.9 (43/48 = 0.8958 sin redondear) (43 bajas y 48 muertes). No hay telemetría de rondas para evaluar la economía.",
+      "weaknesses": ""
+    }
+  },
+  "b": {
+    "matches": [],
+    "profile": {
+      "game_name": "DemoRookie",
+      "region": "na",
+      "source": "synthetic",
+      "tag_line": "DEMO2"
+    },
+    "progression": {
+      "active_focus_areas": [],
+      "agent_trends": {},
+      "focus_evaluations": [],
+      "game_name": "DemoRookie",
+      "headshot_metric": null,
+      "kd_metric": {
+        "change_pct": null,
+        "current": null,
+        "data_points": [],
+        "historical_avg": null,
+        "name": "kd_ratio",
+        "trend": "insufficient_data"
+      },
+      "overall_trend": "insufficient_data",
+      "resolved_focus_areas": [],
+      "tag_line": "DEMO2",
+      "total_matches_analyzed": 0,
+      "total_reports_generated": 0,
+      "trajectory_narrative": "Sin partidas sintéticas disponibles; no hay tendencia evaluable.",
+      "win_rate_metric": {
+        "change_pct": null,
+        "current": null,
+        "data_points": [],
+        "historical_avg": null,
+        "name": "win_rate",
+        "trend": "insufficient_data"
+      }
+    },
+    "report": {
+      "created_at": "2026-11-20T12:00:00Z",
+      "evidence": [
+        {
+          "reason": "no_matches_available",
+          "status": "insufficient_data"
+        },
+        {
+          "area": "economy",
+          "reason": "round_data_unavailable",
+          "status": "insufficient_data"
+        }
+      ],
+      "id": "synthetic-report-b-v2",
+      "payload": {
+        "aggregate_metrics": {
+          "assists": 0,
+          "deaths": 0,
+          "kd_ratio": null,
+          "kills": 0
+        },
+        "critical_flaws": [],
+        "economy_status": "insufficient_data",
+        "evidence": [
+          {
+            "reason": "no_matches_available",
+            "status": "insufficient_data"
+          },
+          {
+            "area": "economy",
+            "reason": "round_data_unavailable",
+            "status": "insufficient_data"
+          }
+        ],
+        "executive_summary": "No hay partidas disponibles para analizar.",
+        "grounded_priorities": [],
+        "key_strengths": [],
+        "report_id": "synthetic-report-b-v2",
+        "role_status": "not_evaluable",
+        "sample_matches": 0,
+        "sample_metadata": {
+          "abstention_reason": "no_matches_available",
+          "analyzed_matches": 0,
+          "eligible_matches": 0,
+          "excluded_matches": [],
+          "fetched_matches": 0,
+          "matches": [],
+          "modes_included": [],
+          "window_end": null,
+          "window_start": null
+        },
+        "schema_version": 2,
+        "title": "Informe de rendimiento: DemoRookie#DEMO2",
+        "training_plan": []
+      },
+      "provider": "synthetic",
+      "schema_version": 2,
+      "strengths": "",
+      "summary": "No hay partidas disponibles para analizar.",
+      "weaknesses": ""
+    }
+  }
+}

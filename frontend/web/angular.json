@@ -58,6 +58,36 @@
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true
+            },
+            "demo": {
+              "outputPath": "dist/siname-demo-02",
+              "index": {
+                "input": "src/index.demo.html",
+                "output": "index.html"
+              },
+              "browser": "src/main.demo.ts",
+              "tsConfig": "tsconfig.demo.json",
+              "styles": [
+                "src/styles/tokens.css",
+                "src/styles/fonts.css",
+                "src/styles/styles.css",
+                "src/demo/demo.styles.css"
+              ],
+              "optimization": true,
+              "outputHashing": "all",
+              "sourceMap": false,
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "2MB",
+                  "maximumError": "5MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "20kB",
+                  "maximumError": "35kB"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -70,6 +100,10 @@
             },
             "development": {
               "buildTarget": "valorant-ai-coach-web:build:development"
+            },
+            "demo": {
+              "buildTarget": "valorant-ai-coach-web:build:demo",
+              "host": "127.0.0.1"
             }
           },
           "defaultConfiguration": "development"
