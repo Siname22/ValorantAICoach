@@ -87,10 +87,16 @@ try {
   await a.reload(); await expect(a.getByTestId('report-detail')).toContainText('43 bajas / 48 muertes');
   assert.deepEqual(await (await api(a,`/players/Alpha/T08/reports/${idA}?region=eu`)).json(),ra);
   passed('backend restart and identical report recovery');
+  // Maintenance boundary: browser is idle, no external traffic or migration job.
+  // Stop all application writers before backup and record metadata from the restore.
+  dc('stop','-t','30','backend');
   dc('exec','-T','postgres','pg_dump','-U','t08','-d','t08_local','-Fc','-f','/tmp/t08.dump');
   dc('exec','-T','postgres','createdb','-U','t08','t08_restore');
-  dc('exec','-T','postgres','pg_restore','-U','t08','-d','t08_restore','--exit-on-error','/tmp/t08.dump');
+  dc('exec','-T','postgres','pg_restore','-U','t08','-d','t08_restore','--exit-on-error','--single-transaction','/tmp/t08.dump');
   function sql(db,q) {return dc('exec','-T','postgres','psql','-XAt','-v','ON_ERROR_STOP=1','-U','t08','-d',db,'-c',q);}
+  const backupRevision=sql('t08_restore','SELECT version_num FROM alembic_version ORDER BY version_num');
+  assert.equal(backupRevision,sql('t08_local','SELECT version_num FROM alembic_version ORDER BY version_num'));
+  fs.writeFileSync(path.join(dir,'backup-alembic.txt'),backupRevision+'\n');
   const tables=sql('t08_local',"SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename").split('\n');
   const comparison=[];
   for(const t of tables) {
@@ -99,6 +105,8 @@ try {
     const before=sql('t08_local',q),after=sql('t08_restore',q); assert.equal(before,after); comparison.push({table:t,before,after});
   }
   fs.writeFileSync(path.join(dir,'restore-tables.json'),JSON.stringify(comparison,null,2));
+  dc('start','backend');
+  await expect.poll(async()=>{try{return (await a.request.get(base+'/v1/health/live')).status();}catch{return 0;}},{timeout:30000}).toBe(200);
   dc('run','-d','--no-deps','--name','vac-t08-restore-check','-e','DATABASE_URL=postgresql+psycopg://t08:synthetic-local-only@postgres:5432/t08_restore','backend');
   async function restored(page, url) {
     const output=dc('exec','-T','-e','T08_CHECK_URL=http://vac-t08-restore-check:8000'+url,'-e','T08_CHECK_TOKEN='+await token(page),'backend','uv','run','--no-sync','python','/t08/check_restored.py');

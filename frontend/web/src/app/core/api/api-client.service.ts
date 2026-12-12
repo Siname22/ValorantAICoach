@@ -248,7 +248,7 @@ export class ApiClientService {
     password?: string;
   }): Observable<Models.TokenResponse> {
     const payload: Models.UserLoginRequest = {
-      email: body.username ?? body.email ?? '',
+      email: body.email ?? body.username ?? '',
       password: body.password ?? '',
     };
     return this.login(payload);
