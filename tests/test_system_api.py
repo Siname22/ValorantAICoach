@@ -14,6 +14,13 @@ from fastapi.testclient import TestClient
 @pytest.fixture
 def provider_environment(monkeypatch):
     monkeypatch.setattr(provider_deps, "_HENRIK_ACTIVATION_ALLOWED", True)
+    monkeypatch.setattr(
+        provider_deps,
+        "_henrik_options",
+        lambda store, config: {
+            "transport": httpx.MockTransport(respx.mock.async_handler)
+        },
+    )
     get_settings.cache_clear()
     monkeypatch.setenv("DATABASE_ENABLED", "false")
     for provider in ("RIOT", "HENRIK", "TRACKER"):

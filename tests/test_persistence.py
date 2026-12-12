@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import AsyncMock
 
+import httpx
 import pytest
 import respx
 from alembic import command
@@ -30,6 +31,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 TABLES = {
+    "henrik_quota",
     "players",
     "player_snapshots",
     "matches",
@@ -74,6 +76,13 @@ def test_real_migration_creates_storage_tables(storage_database):
 @pytest.fixture
 def storage_providers(monkeypatch):
     monkeypatch.setattr(provider_deps, "_HENRIK_ACTIVATION_ALLOWED", True)
+    monkeypatch.setattr(
+        provider_deps,
+        "_henrik_options",
+        lambda store, config: {
+            "transport": httpx.MockTransport(respx.mock.async_handler)
+        },
+    )
     # These tests cover provider/cache behavior, not account authorization.
     app.dependency_overrides[get_current_user] = lambda: {"id": "storage-test-user"}
     monkeypatch.setattr(

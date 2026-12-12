@@ -25,7 +25,9 @@ def henrik_config():
 
 @pytest.fixture
 def henrik_provider(henrik_config):
-    return HenrikProvider(henrik_config)
+    return HenrikProvider(
+        henrik_config, transport=httpx.MockTransport(respx.mock.async_handler)
+    )
 
 
 @pytest.fixture
@@ -127,7 +129,9 @@ async def test_henrik_can_be_configured_without_api_key(monkeypatch):
         pytest.fail("Henrik configuration must allow a missing API key")
     assert config.api_key is None
     assert config.base_url == "https://api.henrikdev.xyz/valorant/v1"
-    provider = HenrikProvider(config)
+    provider = HenrikProvider(
+        config, transport=httpx.MockTransport(respx.mock.async_handler)
+    )
     route = respx.get("https://api.henrikdev.xyz/valorant/v1/status/eu").respond(200)
     try:
         health = await provider.health_check()
@@ -162,7 +166,9 @@ async def test_henrik_health_region_and_settings_use_env_prefix(monkeypatch):
     assert config.api_key == "env-key"
     assert config.timeout == 2.5
     route = respx.get("https://mirror.example/valorant/v1/status/na").respond(200)
-    provider = HenrikProvider(config)
+    provider = HenrikProvider(
+        config, transport=httpx.MockTransport(respx.mock.async_handler)
+    )
     try:
         health = await provider.health_check()
         assert health.status == ProviderStatus.HEALTHY

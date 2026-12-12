@@ -4,6 +4,7 @@ from typing import Any
 from sqlalchemy import (
     JSON,
     Boolean,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
@@ -156,3 +157,13 @@ class LinkedAccountRecord(Base):
     last_synced_at: Mapped[datetime | None] = mapped_column(
         UTCDateTime(), nullable=True, default=None
     )
+
+
+class HenrikQuotaRecord(Base):
+    """Single exclusive quota domain, never tied to a player or API key."""
+
+    __tablename__ = "henrik_quota"
+    __table_args__ = (CheckConstraint("id = 1", name="ck_henrik_singleton"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    state: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
