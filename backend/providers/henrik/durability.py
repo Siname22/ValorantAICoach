@@ -10,6 +10,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
+import httpx
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Engine, select, text, update
 
@@ -96,6 +97,11 @@ class QuotaState(BaseModel):
 
 
 def retry_delay(status: int, headers: Mapping[str, str], now: int) -> int | None:
+    if isinstance(headers, httpx.Headers) and any(
+        len(headers.get_list(key)) > 1
+        for key in ("retry-after", "x-ratelimit-remaining")
+    ):
+        return None
     values = {k.lower(): v for k, v in headers.items()}
     zero = parse_non_negative_int(values.get("x-ratelimit-remaining")) == 0
     raw = values.get("retry-after")

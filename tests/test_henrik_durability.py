@@ -41,6 +41,7 @@ def initial(rpm=24):
         ({"retry-after": "Thu, 01 Jan 1970 01:00:00 GMT"}, 3600 * SECOND),
         ({"Retry-After": "9" * 100}, None),
         ({"Retry-After": "invalid"}, None),
+        (httpx.Headers([("retry-after", "5"), ("retry-after", "3600")]), None),
         ({"Retry-After": "0"}, SECOND),
         ({"Retry-After": "9007199254740993"}, 9007199254740993 * SECOND),
         ({"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1"}, WINDOW),

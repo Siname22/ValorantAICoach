@@ -138,6 +138,14 @@ async def crash(stage, path):
     if stage == "reserved":
         await quota.reserve()
         os._exit(73)
+    if stage == "stored":
+        original = quota.finish
+
+        async def stored(ticket, status, headers):
+            await original(ticket, status, headers)
+            os._exit(73)
+
+        quota.finish = stored
     if stage == "received":
 
         async def interrupt(ticket, status, headers):
@@ -154,7 +162,9 @@ async def crash(stage, path):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("stage", ["before", "reserved", "inflight", "received"])
+@pytest.mark.parametrize(
+    "stage", ["before", "reserved", "inflight", "received", "stored"]
+)
 async def test_killed_worker(ledger, stage):
     child = subprocess.run(
         [
@@ -172,10 +182,54 @@ async def test_killed_worker(ledger, stage):
     if stage == "before":
         assert state.attempts == []
         assert await ledger.reserve()
+    elif stage == "stored":
+        assert state.pending is None
+        assert state.blocked_until - state.observed == 7200 * SECOND
+        with pytest.raises(LocalRateLimitExceeded):
+            await ledger.reserve()
     else:
         assert state.pending and len(state.attempts) == 1
         with pytest.raises(QuotaUnavailable):
             await ledger.reserve()
+
+
+@pytest.mark.asyncio
+async def test_clean_restart_reopens_only_after_expiry(ledger):
+    from backend.providers.henrik.provider import HenrikProvider
+
+    ticket = await ledger.reserve()
+    await ledger.finish(ticket, 429, {"Retry-After": "1"})
+    state = read(ledger.engine)
+    ledger.engine.dispose()
+    recovered = DurableQuota(ledger.engine, ledger.witness, 24)
+    calls = []
+
+    async def send(request):
+        calls.append(read(ledger.engine).pending)
+        return httpx.Response(200)
+
+    provider = HenrikProvider(
+        HenrikConfig(_env_file=None),
+        quota=recovered,
+        health_cache_ttl_seconds=0,
+        transport=httpx.MockTransport(send),
+    )
+    try:
+        # Even callers holding the raw httpx client pass through the ledger.
+        raw = await provider.client.get_client()
+        with pytest.raises(LocalRateLimitExceeded):
+            await raw.get("/status/eu")
+        assert not calls
+        # Bucket refills at 24/minute, more slowly than this short cooldown.
+        await asyncio.sleep(2.6)
+        await provider.health_check()
+        assert len(calls) == 1 and calls[0]
+        after = read(ledger.engine)
+        assert after.pending is None
+        assert after.attempts[0] == state.attempts[0]
+        assert after.attempts[1] >= state.blocked_until
+    finally:
+        await provider.close()
 
 
 @pytest.mark.asyncio
