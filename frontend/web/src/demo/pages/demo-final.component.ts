@@ -10,12 +10,18 @@ import { DemoStateService } from '../demo-state.service';
   imports: [RouterLink, BentoCardComponent],
   template: `
     <div class="demo-stack" data-testid="demo-final-page">
-      <app-bento-card
-        [title]="i18n.pick('Step 7 · Session Reset & Planned Real Account Controls', 'Paso 7 · Reinicio de Sesión y Controles Reales Previstos')"
-        [subtitle]="i18n.pick('Transparent boundary between ephemeral demo reset and production DELETE /auth/me', 'Separación clara entre reinicio efímero de demo y borrado real DELETE /auth/me')"
-      >
+      <div class="demo-page-header">
+        <span class="demo-eyebrow">
+          {{ i18n.pick('Step 7 · Session Reset & Planned Real Account Controls', 'Paso 7 · Reinicio de Sesión y Controles Reales Previstos') }}
+        </span>
+        <h1>{{ i18n.pick('End of Guided Walkthrough', 'Fin del Recorrido Guiado') }}</h1>
+        <p class="demo-muted">
+          {{ i18n.pick('Transparent boundary between ephemeral demo reset and production DELETE /auth/me', 'Separación clara entre reinicio efímero de demo y borrado real DELETE /auth/me') }}
+        </p>
+      </div>
+
+      <app-bento-card>
         <div class="final-body">
-          <h1>{{ i18n.pick('End of Guided Walkthrough', 'Fin del Recorrido Guiado') }}</h1>
 
           <div class="demo-bento-grid">
             <div class="demo-callout">

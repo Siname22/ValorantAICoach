@@ -9,12 +9,18 @@ import { DemoLangService } from '../demo-lang.service';
   imports: [RouterLink, BentoCardComponent],
   template: `
     <div class="demo-stack" data-testid="demo-link-page">
-      <app-bento-card
-        [title]="i18n.pick('Step 2 · Planned Riot Sign On (RSO) & Explicit Opt-In Flow', 'Paso 2 · Flujo Previsto de Riot Sign On (RSO) y Opt-In')"
-        [subtitle]="i18n.pick('Pending Riot Developer Portal approval — Not connected in this demo', 'Pendiente de aprobación en Riot Developer Portal — No conectado en esta demo')"
-      >
+      <div class="demo-page-header">
+        <span class="demo-eyebrow">
+          {{ i18n.pick('Step 2 · Planned Riot Sign On (RSO) & Explicit Opt-In Flow', 'Paso 2 · Flujo Previsto de Riot Sign On (RSO) y Opt-In') }}
+        </span>
+        <h1>{{ i18n.pick('How Player Ownership Will Be Verified After Approval', 'Cómo se Verificará la Titularidad Tras la Aprobación') }}</h1>
+        <p class="demo-muted">
+          {{ i18n.pick('Pending Riot Developer Portal approval — Not connected in this demo', 'Pendiente de aprobación en Riot Developer Portal — No conectado en esta demo') }}
+        </p>
+      </div>
+
+      <app-bento-card>
         <div class="link-body">
-          <h1>{{ i18n.pick('How Player Ownership Will Be Verified After Approval', 'Cómo se Verificará la Titularidad Tras la Aprobación') }}</h1>
 
           <div class="demo-callout demo-callout--warning">
             <span class="demo-badge demo-badge--amber">

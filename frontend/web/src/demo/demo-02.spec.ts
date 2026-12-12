@@ -6,6 +6,8 @@ import { routes } from '../app/app.routes';
 import { ApiClientService } from '../app/core/api/api-client.service';
 import { DEMO_MODE, DEMO_RESET } from './demo-mode.token';
 import { demoBlockAllHttpInterceptor } from './demo-network-block.interceptor';
+import { DemoLangService } from './demo-lang.service';
+import { DemoReportViewComponent } from './demo-report-view.component';
 import { DemoRootComponent } from './demo-root.component';
 import { DemoStateService } from './demo-state.service';
 import { demoRoutes } from './demo.routes';
@@ -25,7 +27,7 @@ describe('DEMO-02 isolated presentation & synthetic demo', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [DemoRootComponent, LandingPageComponent, PrivacyPageComponent],
+      imports: [DemoRootComponent, LandingPageComponent, PrivacyPageComponent, DemoReportViewComponent],
       providers: [
         provideRouter(demoRoutes),
         provideHttpClient(withInterceptors([demoBlockAllHttpInterceptor])),
@@ -104,24 +106,45 @@ describe('DEMO-02 isolated presentation & synthetic demo', () => {
     await expectAsync(firstValueFrom(http.get('https://api.henrikdev.xyz/valorant/v1'))).toBeRejectedWithError(/Demo HTTP request blocked/);
   });
 
-  it('resolves QA-09 (no role="status" on <header>) and renders landing + draft legal pages cleanly', async () => {
+  it('resolves QA-09 & P2-05 (aside landmark, no header[role="status"]) and translates frozen v2 report in EN', async () => {
     const rootFixture = TestBed.createComponent(DemoRootComponent);
     rootFixture.detectChanges();
     const rootEl = rootFixture.nativeElement as HTMLElement;
     expect(rootEl.querySelector('header[role="status"]')).toBeNull();
-    expect(rootEl.querySelector('[data-testid="demo-banner"]')?.getAttribute('role')).toBe('note');
+    expect(rootEl.querySelector('aside [data-testid="demo-banner"]')).not.toBeNull();
     expect(rootEl.querySelector('[data-testid="riot-disclaimer"]')?.textContent).toContain(
       "SiNaMe AI Coach isn't endorsed by Riot Games"
     );
 
     const state = TestBed.inject(DemoStateService);
+    const i18n = TestBed.inject(DemoLangService);
+    i18n.setLang('en');
     await state.selectProfile('a');
     const landingFixture = TestBed.createComponent(LandingPageComponent);
     landingFixture.detectChanges();
-    expect((landingFixture.nativeElement as HTMLElement).textContent).toContain('43/48');
+    const landingText = (landingFixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(landingText).toContain('43/48');
+    expect(landingText).toContain('Proposed drill:');
+    expect(landingText).toContain('Log kills, deaths, and the context of each engagement');
 
+    const reportViewFixture = TestBed.createComponent(DemoReportViewComponent);
+    reportViewFixture.componentRef.setInput('report', state.getSnapshot('b').report);
+    reportViewFixture.detectChanges();
+    expect((reportViewFixture.nativeElement as HTMLElement).textContent).toContain(
+      'no_matches_available'
+    );
+
+    i18n.setLang('es');
+    reportViewFixture.detectChanges();
+    expect((reportViewFixture.nativeElement as HTMLElement).textContent).toContain(
+      'No hay partidas disponibles para analizar.'
+    );
+
+    i18n.setLang('en');
     const privacyFixture = TestBed.createComponent(PrivacyPageComponent);
     privacyFixture.detectChanges();
-    expect((privacyFixture.nativeElement as HTMLElement).textContent).toContain('DRAFT PENDING LEGAL REVIEW');
+    expect((privacyFixture.nativeElement as HTMLElement).textContent).toContain(
+      'DRAFT PENDING LEGAL REVIEW'
+    );
   });
 });

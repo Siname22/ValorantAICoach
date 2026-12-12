@@ -10,25 +10,31 @@ import { DemoStateService } from '../demo-state.service';
   imports: [RouterLink, BentoCardComponent],
   template: `
     <div class="demo-stack" data-testid="demo-progression-page">
-      <app-bento-card
-        [title]="i18n.pick('Step 6 · Conservative Progression & Telemetry Limits', 'Paso 6 · Progresión Conservadora y Límites de Telemetría')"
-        [subtitle]="
-          state.activeMeta().gameName +
-          '#' +
-          state.activeMeta().tagLine +
-          ' · ' +
-          i18n.pick('Single-window policy: never invents trends', 'Política de ventana única: nunca inventa tendencias')
-        "
-      >
+      <div class="demo-page-header">
+        <span class="demo-eyebrow">
+          {{ i18n.pick('Step 6 · Conservative Progression & Telemetry Limits', 'Paso 6 · Progresión Conservadora y Límites de Telemetría') }}
+        </span>
+        <h1>
+          {{
+            i18n.pick(
+              'Why Progression Remains insufficient_data on a Single Window',
+              'Por Qué la Progresión Permanece en insufficient_data con Una Sola Ventana'
+            )
+          }}
+        </h1>
+        <p class="demo-muted">
+          {{
+            state.activeMeta().gameName +
+            '#' +
+            state.activeMeta().tagLine +
+            ' · ' +
+            i18n.pick('Single-window policy: never invents trends', 'Política de ventana única: nunca inventa tendencias')
+          }}
+        </p>
+      </div>
+
+      <app-bento-card>
         <div class="prog-body">
-          <h1>
-            {{
-              i18n.pick(
-                'Why Progression Remains insufficient_data on a Single Window',
-                'Por Qué la Progresión Permanece en insufficient_data con Una Sola Ventana'
-              )
-            }}
-          </h1>
 
           @if (state.progression(); as prog) {
             <div class="demo-kv-grid">
@@ -52,7 +58,7 @@ import { DemoStateService } from '../demo-state.service';
 
             <div class="demo-callout">
               <strong>{{ i18n.pick('Recorded Narrative:', 'Narrativa Registrada:') }}</strong>
-              <p>{{ prog.trajectory_narrative }}</p>
+              <p data-testid="progression-narrative">{{ narrativeText(prog.trajectory_narrative) }}</p>
             </div>
           }
 
@@ -127,4 +133,15 @@ import { DemoStateService } from '../demo-state.service';
 export class DemoProgressionComponent {
   readonly i18n = inject(DemoLangService);
   readonly state = inject(DemoStateService);
+
+  narrativeText(raw: string): string {
+    if (!this.i18n.isEn()) return raw;
+    if (raw === 'Una sola ventana sintética no permite establecer una tendencia consolidada.') {
+      return 'A single synthetic window cannot establish a consolidated trend.';
+    }
+    if (raw === 'Sin partidas sintéticas disponibles; no hay tendencia evaluable.') {
+      return 'No synthetic matches available; no evaluable trend.';
+    }
+    return raw;
+  }
 }

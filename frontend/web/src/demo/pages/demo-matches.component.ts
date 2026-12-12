@@ -1,35 +1,41 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BentoCardComponent } from '../../app/shared/ui/bento-card/bento-card.component';
-import { ScrollableTableDirective } from '../../app/shared/ui/scrollable-table.directive';
 import { DemoLangService } from '../demo-lang.service';
+import { DemoScrollableTableDirective } from '../demo-scrollable-table.directive';
 import { DemoStateService } from '../demo-state.service';
 
 @Component({
   selector: 'app-demo-matches',
   standalone: true,
-  imports: [RouterLink, BentoCardComponent, ScrollableTableDirective],
+  imports: [RouterLink, BentoCardComponent, DemoScrollableTableDirective],
   template: `
     <div class="demo-stack" data-testid="demo-matches-page">
-      <app-bento-card
-        [title]="i18n.pick('Step 4 · Synthetic Match History', 'Paso 4 · Historial Sintético de Partidas')"
-        [subtitle]="
-          state.activeMeta().gameName +
-          '#' +
-          state.activeMeta().tagLine +
-          ' · ' +
-          i18n.pick('Fictional provider=synthetic records', 'Registros ficticios provider=synthetic')
-        "
-      >
+      <div class="demo-page-header">
+        <span class="demo-eyebrow">
+          {{ i18n.pick('Step 4 · Synthetic Match History', 'Paso 4 · Historial Sintético de Partidas') }}
+        </span>
+        <h1>
+          {{
+            i18n.pick(
+              'Eligible Competitive Match Sample',
+              'Muestra de Partidas Competitivas Elegibles'
+            )
+          }}
+        </h1>
+        <p class="demo-muted">
+          {{
+            state.activeMeta().gameName +
+            '#' +
+            state.activeMeta().tagLine +
+            ' · ' +
+            i18n.pick('Fictional provider=synthetic records', 'Registros ficticios provider=synthetic')
+          }}
+        </p>
+      </div>
+
+      <app-bento-card>
         <div class="matches-body">
-          <h1>
-            {{
-              i18n.pick(
-                'Eligible Competitive Match Sample',
-                'Muestra de Partidas Competitivas Elegibles'
-              )
-            }}
-          </h1>
 
           <div class="demo-callout">
             <strong>{{ i18n.pick('Deterministic Eligibility Filter:', 'Filtro Determinista de Elegibilidad:') }}</strong>
@@ -76,7 +82,7 @@ import { DemoStateService } from '../demo-state.service';
 
             <div
               class="table-responsive-container"
-              [appScrollableTable]="i18n.pick('Synthetic match history table', 'Tabla de historial sintético')"
+              [appDemoScrollableTable]="i18n.pick('Synthetic match history table', 'Tabla de historial sintético')"
               data-testid="matches-table-wrap"
             >
               <table data-testid="demo-matches-table">

@@ -11,19 +11,24 @@ import { DemoSkipLinkComponent } from './demo-skip-link.component';
   template: `
     <app-demo-skip-link></app-demo-skip-link>
 
-    <div class="synthetic-strip" role="note" data-testid="demo-banner">
-      <span class="strip-pill">
-        {{ i18n.pick('SYNTHETIC DEMO · FICTIONAL DATA ONLY', 'DEMO SINTÉTICA · DATOS FICTICIOS') }}
-      </span>
-      <span class="strip-text">
-        {{
-          i18n.pick(
-            'SiNaMe AI Coach static presentation · Zero calls to Riot, HenrikDev, Tracker, or Gemini · RSO pending approval',
-            'Presentación estática de SiNaMe AI Coach · Cero llamadas a Riot, HenrikDev, Tracker o Gemini · RSO pendiente de aprobación'
-          )
-        }}
-      </span>
-    </div>
+    <aside
+      class="synthetic-aside"
+      [attr.aria-label]="i18n.pick('Synthetic demonstration notice', 'Aviso de demostración sintética')"
+    >
+      <div class="synthetic-strip" data-testid="demo-banner">
+        <span class="strip-pill">
+          {{ i18n.pick('SYNTHETIC DEMO · FICTIONAL DATA ONLY', 'DEMO SINTÉTICA · DATOS FICTICIOS') }}
+        </span>
+        <span class="strip-text">
+          {{
+            i18n.pick(
+              'SiNaMe AI Coach static presentation · Zero calls to Riot, HenrikDev, Tracker, or Gemini · RSO pending approval',
+              'Presentación estática de SiNaMe AI Coach · Cero llamadas a Riot, HenrikDev, Tracker o Gemini · RSO pendiente de aprobación'
+            )
+          }}
+        </span>
+      </div>
+    </aside>
 
     <header class="demo-topbar">
       <div class="topbar-inner">
@@ -445,6 +450,10 @@ import { DemoSkipLinkComponent } from './demo-skip-link.component';
       }
 
       @media (max-width: 900px) {
+        .demo-topbar {
+          position: static;
+        }
+
         .desktop-nav,
         .topbar-cta {
           display: none;

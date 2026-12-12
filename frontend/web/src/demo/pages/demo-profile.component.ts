@@ -11,12 +11,18 @@ import { DemoProfileKey } from '../synthetic-demo-api.service';
   imports: [RouterLink, BentoCardComponent],
   template: `
     <div class="demo-stack" data-testid="demo-profile-page">
-      <app-bento-card
-        [title]="i18n.pick('Step 3 · Closed Fictional Profile Selector', 'Paso 3 · Selector Cerrado de Perfiles Ficticios')"
-        [subtitle]="i18n.pick('Switching profiles clears any previously open report in memory', 'Al cambiar de perfil se limpia cualquier informe abierto en memoria')"
-      >
+      <div class="demo-page-header">
+        <span class="demo-eyebrow">
+          {{ i18n.pick('Step 3 · Closed Fictional Profile Selector', 'Paso 3 · Selector Cerrado de Perfiles Ficticios') }}
+        </span>
+        <h1>{{ i18n.pick('Choose One of Two Synthetic Test Personas', 'Elige Entre Dos Perfiles Sintéticos de Prueba') }}</h1>
+        <p class="demo-muted">
+          {{ i18n.pick('Switching profiles clears any previously open report in memory', 'Al cambiar de perfil se limpia cualquier informe abierto en memoria') }}
+        </p>
+      </div>
+
+      <app-bento-card>
         <div class="profile-body">
-          <h1>{{ i18n.pick('Choose One of Two Synthetic Test Personas', 'Elige Entre Dos Perfiles Sintéticos de Prueba') }}</h1>
           <p class="demo-muted">
             {{
               i18n.pick(

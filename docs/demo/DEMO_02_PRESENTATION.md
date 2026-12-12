@@ -1,6 +1,6 @@
 # DEMO-02 — SiNaMe AI Coach Static Presentation & Interactive Synthetic Demo
 
-**Status:** `DEMO-02 VERIFICADA LOCALMENTE` (local static verification only; not deployed, not submitted to Riot Games).
+**Status:** `DEMO-02 APROBADA TÉCNICAMENTE — PENDIENTE DE PUBLICACIÓN Y REVISIÓN LEGAL` (local static verification only; not deployed, not submitted to Riot Games).
 **Branch:** `antigravity/riot-demo-02`
 **Base Commit (`main`):** `0ef2ed9bdc6567ca2ab7bba0f088e710c3231b69` (Angular `22.3.3`)
 **Genealogy / Selective Reuse:** Built directly on `main` (`0ef2ed9`, Angular `22.3.3`) with selective artifact recovery from frozen `codex/riot-demo-01` (`374d93d1c500391f967bb5da1158fff8563ef267`) — **no merge** between `main` and `codex/riot-demo-01`, and `codex/riot-demo-01` remains intact.
@@ -30,8 +30,8 @@ DEMO-02 is a **100% static Angular 22.3.3 SPA** (`dist/siname-demo-02/browser`) 
 - **Core UI & directives (unmodified in `src/app/`):** `ReportDetailComponent` (`src/app/features/reports/report-detail.component.ts`), `BentoCardComponent` (`src/app/shared/ui/bento-card/bento-card.component.ts`), `ScrollableTableDirective` (`src/app/shared/ui/scrollable-table.directive.ts`), `RouteFocusService` (`src/app/core/a11y/route-focus.service.ts`), `ApiClientService` / `api-models.ts`, `src/assets/siname-mark.svg`, and `src/styles/{tokens,fonts,styles}.css`.
 
 ### New DEMO-02 Files
-- **Config & entrypoint:** `frontend/web/tsconfig.demo.json`, `frontend/web/src/index.demo.html`, `frontend/web/src/main.demo.ts`, `frontend/web/src/demo/demo.config.ts`, `frontend/web/src/demo/demo.routes.ts`, `frontend/web/src/demo/demo.styles.css`.
-- **Services & shell:** `frontend/web/src/demo/demo-lang.service.ts` (default `en` for Riot DevRel review, instant `es` toggle), `frontend/web/src/demo/demo-state.service.ts`, `frontend/web/src/demo/demo-skip-link.component.ts`, `frontend/web/src/demo/demo-root.component.ts`.
+- **Config & entrypoint:** `frontend/web/tsconfig.demo.json`, `frontend/web/src/index.demo.html`, `frontend/web/src/main.demo.ts`, `frontend/web/src/demo/demo.config.ts`, `frontend/web/src/demo/demo.routes.ts`, `frontend/web/src/demo/demo.styles.css`, with `configurations.demo.optimization.styles.inlineCritical = false` in `frontend/web/angular.json` (`P1-01` fix so global CSS loads without inline `<script>` under strict `script-src 'self'` CSP).
+- **Services, adapters & shell:** `frontend/web/src/demo/demo-lang.service.ts` (default `en` for Riot DevRel review, instant `es` toggle), `frontend/web/src/demo/demo-state.service.ts`, `frontend/web/src/demo/demo-skip-link.component.ts`, `frontend/web/src/demo/demo-root.component.ts` (wraps `.synthetic-strip` in `<aside>` landmark; `P2-05`), `frontend/web/src/demo/demo-report-view.component.ts` (faithful `EN` presentation adapter preserving v2 fixtures and reusing `ReportDetailComponent` in `ES`; `P2-01`), `frontend/web/src/demo/demo-scrollable-table.directive.ts` (bilingual `EN`/`ES` scrollable-table aria-labels; `P2-04`).
 - **Pages:** `landing-page.component.ts` (`/`), `demo-shell.component.ts`, `demo-intro.component.ts` (`/demo`), `demo-link.component.ts` (`/demo/vinculo`), `demo-profile.component.ts` (`/demo/perfil`), `demo-matches.component.ts` (`/demo/partidas`), `demo-reports.component.ts` (`/demo/informes`), `demo-progression.component.ts` (`/demo/progresion`), `demo-final.component.ts` (`/demo/final`), `privacy-page.component.ts` (`/privacy`), `terms-page.component.ts` (`/terms`).
 - **Hosting / verification support:** `docker/nginx-demo-02.conf`, `frontend/web/scripts/serve-demo-02.mjs`.
 - **Tests:** `frontend/web/src/demo/demo-02.spec.ts`, `frontend/web/playwright.demo.config.ts`, `frontend/web/tests/demo-02.spec.ts`.
@@ -73,18 +73,19 @@ npm run e2e:demo          # runs Playwright + axe-core + 7-viewport + network-ze
 
 ---
 
-## 5. Verification Results Observed
+## 5. Verification Results Observed (`VAC-RIOT-DEMO-02-FIX-001`)
 
-- **ESLint (`npm run lint`):** 0 errors.
-- **Unit tests (`npm test`, Karma + ChromeHeadless):** `126 SUCCESS` (121 existing core tests + 5 new tests in `src/demo/demo-02.spec.ts`).
-- **Normal production build (`npm run build`):** Succeeded (`dist/valorant-ai-coach-web`); bundle check confirmed `0` matches for `DemoAgent`, `DemoRookie`, `DEMO-02`, `DEMO_MODE`, or `SyntheticDemoApiService`.
-- **Static demo build (`npm run build:demo`):** Succeeded (`dist/siname-demo-02`); bundle check confirmed `0` matches for secrets (`RIOT_API_KEY`, `HENRIK_API_KEY`, `TRACKER_API_KEY`, `GEMINI_API_KEY`, `DATABASE_URL`, `JWT_SECRET_KEY`), real player placeholders (`TenZ`, `Mixwell`), or external CDN/provider URLs.
-- **Playwright E2E + `axe-core` (`npm run e2e:demo` against built `dist/siname-demo-02/browser` on `http://127.0.0.1:4205`):** `3 passed`:
-  1. Direct navigation & reload across all 10 routes, `/riot.txt` returning `404 text/plain` without HTML fallback, full A/B walkthrough + reset, `EN`/`ES` toggle, `200 OK` favicon, `localStorage.length === 0`, `sessionStorage.length === 0`, `0` external requests, `0` `/v1` requests, `0` WebSockets, `0` console/page errors, and 12 real PNG captures.
-  2. Responsive check across all **7 viewports** (`320`, `360`, `390`, `768`, `1024`, `1366`, `1920` px) with `0 px` horizontal overflow (`scrollWidth <= innerWidth`), keyboard table focus + `ArrowRight` scroll at `390` px, and `prefers-reduced-motion: reduce` (`<= 0.001s`).
-  3. **`axe-core` (`wcag2a`, `wcag2aa`, `wcag21aa`, `wcag22aa`):** `0` violations across `/`, `/demo`, `/demo/partidas`, `/demo/informes`, `/privacy`, and `/terms` at both `1366×768` and `390×844` (**QA-09 resolved** by moving `demo-banner` outside `<header>` with `role="note"`). *Note: passing automated checks does not constitute a formal third-party WCAG certification.*
+- **ESLint (`npm run lint`):** `0` errors.
+- **Unit tests (`npm test`, Karma + ChromeHeadless):** `126 of 126 SUCCESS` (`2.844 secs / 2.478 secs`).
+- **Normal production build (`npm run build`):** Succeeded (`dist/valorant-ai-coach-web`); bundle audit confirmed `Normal demo-leak: 0` (`DemoAgent`, `DemoRookie`, `DEMO-02`, `DEMO_MODE`, `SyntheticDemoApiService`).
+- **Static demo build (`npm run build:demo`):** Succeeded (`dist/siname-demo-02`, initial total `341.25 kB` raw / `90.61 kB` transfer, global CSS `styles-TXRR4OZN.css` `9.82 kB`, no Beasties inline script); bundle audit confirmed `Demo forbidden: 0`.
+- **Playwright E2E + CSP + `axe-core` (`npm run e2e:demo` against built `dist/siname-demo-02/browser` on `http://127.0.0.1:4205` with exact `nginx-demo-02.conf` CSP headers replicated in `scripts/serve-demo-02.mjs`):** **`3 passed (1.4m)`**:
+  1. **CSP & EN walkthrough (`24.7s`):** Verified `Content-Security-Policy` (`script-src 'self'`, `connect-src 'none'`), `0` inline `<script>` tags, active global stylesheet (`media` !== `print`, `cssRules > 10`), computed theme colors (`body` `rgb(11, 13, 18)`, `.demo-btn--primary` `rgb(198, 255, 61)` / `rgb(11, 13, 18)`), `/riot.txt` `404 text/plain` without HTML fallback, `H1` before `H2` on all 10 routes (`P2-02`), `localStorage.length === 0`, `sessionStorage.length === 0`, favicon `200 OK`, `0` external requests, `0` `/v1/` requests, `0` WebSockets, `0` console/page errors, plus 6 new CSP screenshots (`demo-02-screenshots-fix-001/`).
+  2. **Responsive & reduced motion (`26.3s`):** Verified `<= 0` px horizontal overflow across all **7 viewports** (`320`, `360`, `390`, `768`, `1024`, `1366`, `1920` px), non-sticky mobile topbar, `EN` mobile scrollable table `aria-label` & `::before` hint (`P2-04`), keyboard `ArrowRight` scroll at `390` px, and `prefers-reduced-motion: reduce` (`<= 0.001s`).
+  3. **`axe-core` (`wcag2a`, `wcag2aa`, `wcag21aa`, `wcag22aa`, `best-practice`) (`31.9s`):** `0` violations (including `region` on `.synthetic-strip`, `P2-05`) across `/`, `/demo`, `/demo/partidas`, `/demo/informes`, `/demo/progresion`, `/privacy`, and `/terms` at both `1366×768` and `390×844`. *Note: passing automated checks does not constitute a formal third-party WCAG certification.*
 - **`git diff --check`:** Clean (exit code `0`).
-- **Herdr (`%LOCALAPPDATA%/Programs/herdr-core/hc.exe` v0.1.23):** Checked in read-only mode; `hc server status` reported `unavailable (os error 2)`. Not repaired or installed; execution proceeded directly.
+- **Docker / live Nginx limitation:** Docker Desktop daemon (`//./pipe/dockerDesktopLinuxEngine`) was not running in this Windows environment, so live Nginx container serving was not tested; equivalent HTTP security/CSP headers were verified in `scripts/serve-demo-02.mjs` + Chrome/Playwright.
+- **Herdr (`%LOCALAPPDATA%/Programs/herdr-core/hc.exe` v0.1.23):** Reported `unavailable (os error 2)`; not installed or repaired per directive.
 
 ---
 

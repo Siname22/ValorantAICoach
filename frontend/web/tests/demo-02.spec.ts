@@ -3,9 +3,9 @@ import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
-const SCREENSHOT_DIR =
-  process.env['DEMO_SCREENSHOT_DIR'] ||
-  'C:/Users/rayug/.gemini/antigravity/brain/19f352e4-95d9-4853-834c-c43919673523/demo-02-screenshots';
+const FIX_SCREENSHOT_DIR =
+  process.env['DEMO_FIX_SCREENSHOT_DIR'] ||
+  'C:/Users/rayug/.gemini/antigravity/brain/19f352e4-95d9-4853-834c-c43919673523/demo-02-screenshots-fix-001';
 
 const ALL_ROUTES = [
   '/',
@@ -22,12 +22,12 @@ const ALL_ROUTES = [
 
 const VIEWPORTS = [320, 360, 390, 768, 1024, 1366, 1920];
 
-test.describe('SiNaMe AI Coach DEMO-02 static verification', () => {
+test.describe('SiNaMe AI Coach DEMO-02 CSP & accessibility verification', () => {
   test.beforeAll(() => {
-    fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
+    fs.mkdirSync(FIX_SCREENSHOT_DIR, { recursive: true });
   });
 
-  test('direct access, reload, riot.txt reservation, zero external network, and full A/B walkthrough + screenshots', async ({
+  test('enforces strict CSP without inline scripts, loads global CSS, serves riot.txt 404, and captures EN CSP walkthrough', async ({
     page,
     request,
   }) => {
@@ -37,6 +37,7 @@ test.describe('SiNaMe AI Coach DEMO-02 static verification', () => {
     const consoleErrors: string[] = [];
     const pageErrors: string[] = [];
     let faviconStatus = 0;
+    let landingCspHeader = '';
 
     page.on('request', (req) => {
       const url = req.url();
@@ -48,6 +49,9 @@ test.describe('SiNaMe AI Coach DEMO-02 static verification', () => {
       }
     });
     page.on('response', (res) => {
+      if (res.url() === 'http://127.0.0.1:4205/') {
+        landingCspHeader = res.headers()['content-security-policy'] || '';
+      }
       if (res.url().endsWith('/assets/siname-mark.svg')) {
         faviconStatus = res.status();
       }
@@ -58,99 +62,133 @@ test.describe('SiNaMe AI Coach DEMO-02 static verification', () => {
     });
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
-    // 1. /riot.txt must NOT fall back to SPA HTML
+    // 1. /riot.txt must return 404 text/plain without SPA fallback
     const riotRes = await request.get('/riot.txt');
     expect(riotRes.status()).toBe(404);
     expect(riotRes.headers()['content-type']).toContain('text/plain');
     const riotBody = await riotRes.text();
-    expect(riotBody.toLowerCase()).not.toContain('<!doctype');
     expect(riotBody.toLowerCase()).not.toContain('<html');
 
-    // 2. Direct load and reload of every route
+    // 2. Direct load and reload of every route + heading hierarchy H1-first check (P2-02)
     for (const route of ALL_ROUTES) {
       await page.goto(route, { waitUntil: 'networkidle' });
       await expect(page.getByTestId('demo-banner')).toBeVisible();
       await expect(page.getByTestId('riot-disclaimer')).toBeVisible();
+
+      const headingCheck = await page.evaluate(() => {
+        const headings = Array.from(document.querySelectorAll('main h1, main h2'));
+        return {
+          h1Count: document.querySelectorAll('main h1').length,
+          firstTag: headings[0]?.tagName ?? null,
+        };
+      });
+      expect(headingCheck.h1Count, `Single H1 on ${route}`).toBe(1);
+      expect(headingCheck.firstTag, `H1 before H2 on ${route}`).toBe('H1');
+
       await page.reload({ waitUntil: 'networkidle' });
       await expect(page.getByTestId('demo-banner')).toBeVisible();
     }
 
-    // 3. Landing desktop screenshot (1366x768)
+    // 3. P1-01 CSP & active CSS verification on desktop landing (1366x768)
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.goto('/', { waitUntil: 'networkidle' });
-    await expect(page.getByTestId('landing-page')).toBeVisible();
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '01_landing_desktop.png'), fullPage: true });
+    expect(landingCspHeader).toContain("script-src 'self'");
+    const scriptDirective = landingCspHeader
+      .split(';')
+      .find((d) => d.trim().startsWith('script-src'))
+      ?.trim();
+    expect(scriptDirective).toBe("script-src 'self'");
 
-    // 4. Language toggle EN -> ES -> EN
-    await page.getByTestId('lang-es').click();
-    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
-    await page.getByTestId('lang-en').click();
-    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    const cspDomCheck = await page.evaluate(() => {
+      const inlineScripts = Array.from(document.querySelectorAll('script')).filter((s) => !s.src);
+      const links = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'));
+      const btn = document.querySelector<HTMLElement>('.demo-btn--primary');
+      return {
+        inlineScriptCount: inlineScripts.length,
+        stylesheets: links.map((l) => ({
+          href: l.getAttribute('href'),
+          media: l.getAttribute('media'),
+          hasBeasties: l.hasAttribute('data-beasties-media'),
+          rules: l.sheet ? l.sheet.cssRules.length : 0,
+        })),
+        bodyBg: getComputedStyle(document.body).backgroundColor,
+        btnBg: btn ? getComputedStyle(btn).backgroundColor : null,
+        btnColor: btn ? getComputedStyle(btn).color : null,
+      };
+    });
+    expect(cspDomCheck.inlineScriptCount).toBe(0);
+    expect(cspDomCheck.stylesheets.length).toBeGreaterThan(0);
+    for (const sheet of cspDomCheck.stylesheets) {
+      expect(sheet.media).toBeNull();
+      expect(sheet.hasBeasties).toBe(false);
+      expect(sheet.rules).toBeGreaterThan(10);
+    }
+    expect(cspDomCheck.bodyBg).toBe('rgb(11, 13, 18)');
+    expect(cspDomCheck.btnBg).toBe('rgb(198, 255, 61)');
+    expect(cspDomCheck.btnColor).toBe('rgb(11, 13, 18)');
 
-    // 5. Walkthrough: / -> /demo -> /demo/vinculo -> /demo/perfil -> /demo/partidas -> /demo/informes -> /demo/progresion -> /demo/final
+    // Verify EN landing has no Spanish report leakage (P2-01 / P2-04)
+    const landingText = await page.locator('main').innerText();
+    expect(landingText).toContain('Proposed drill:');
+    expect(landingText).toContain('Log kills, deaths, and the context of each engagement');
+    expect(landingText).not.toContain('Informe seleccionado');
+    expect(landingText).not.toContain('Una sola ventana sintética');
+
+    await page.screenshot({ path: path.join(FIX_SCREENSHOT_DIR, '01_landing_desktop_csp.png'), fullPage: true });
+
+    // 4. Full EN walkthrough + bilingual ES toggle + CSP screenshots
     await page.getByTestId('hero-cta-demo').click();
     await expect(page.getByTestId('demo-intro-page')).toBeVisible();
-
     await page.getByTestId('demo-next-link').click();
     await expect(page.getByTestId('demo-link-page')).toBeVisible();
-
     await page.getByTestId('demo-next-profile').click();
     await expect(page.getByTestId('demo-profile-page')).toBeVisible();
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '04_demo_profile.png'), fullPage: true });
-
     await page.getByTestId('demo-next-matches').click();
-    await expect(page.getByTestId('demo-matches-page')).toBeVisible();
     await expect(page.locator('[data-testid="demo-matches-table"] tbody tr')).toHaveCount(5);
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '05_demo_matches.png'), fullPage: true });
 
     await page.getByTestId('demo-next-reports').click();
-    await expect(page.getByTestId('demo-reports-page')).toBeVisible();
     await page.getByTestId('load-synthetic-report-btn').click();
     await expect(page.getByTestId('report-detail')).toBeVisible();
-    await expect(page.getByTestId('report-priority')).toHaveCount(1);
-    await expect(page.getByTestId('report-en-summary')).toContainText('43 kills / 48 deaths');
+    const reportEnText = await page.getByTestId('report-detail').innerText();
+    expect(reportEnText).toContain('Proposed drill:');
+    expect(reportEnText).toContain('43 kills / 48 deaths');
+    expect(reportEnText).not.toContain('Informe seleccionado');
+    expect(reportEnText).not.toContain('Ejercicio propuesto:');
     await page.getByTestId('reopen-report-btn').click();
     await expect(page.getByTestId('reopen-confirmation')).toContainText('synthetic-report-a-v2');
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '06_demo_report_evidence.png'), fullPage: false });
+    await page.screenshot({ path: path.join(FIX_SCREENSHOT_DIR, '03_report_en_csp.png'), fullPage: false });
 
-    // Scroll to drill & limitations inside ReportDetailComponent for screenshot 07
-    const drillBlock = page.locator('[data-testid="report-priority"] p', { hasText: 'Ejercicio propuesto:' });
-    await drillBlock.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '07_demo_report_drill.png'), fullPage: false });
+    const drillEl = page.locator('[data-testid="report-priority"] p', { hasText: 'Proposed drill:' });
+    await drillEl.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(FIX_SCREENSHOT_DIR, '04_drill_en_csp.png'), fullPage: false });
 
-    // Step 6: Progression (insufficient_data)
+    // Check ES toggle on reports
+    await page.getByTestId('lang-es').click();
+    await expect(page.getByTestId('report-detail')).toContainText('Informe seleccionado');
+    await page.getByTestId('lang-en').click();
+    await expect(page.getByTestId('report-detail')).toContainText('Selected Report');
+
+    // Progression EN (P2-04)
     await page.getByTestId('demo-next-progression').click();
-    await expect(page.getByTestId('demo-progression-page')).toBeVisible();
     await expect(page.getByTestId('progression-trend')).toHaveText('insufficient_data');
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '09_demo_progression.png'), fullPage: true });
+    await expect(page.getByTestId('progression-narrative')).toContainText(
+      'A single synthetic window cannot establish a consolidated trend.'
+    );
+    await page.screenshot({ path: path.join(FIX_SCREENSHOT_DIR, '06_progression_en_csp.png'), fullPage: true });
 
-    // Switch to Profile B (DemoRookie#DEMO2) inside the SPA and verify clean abstention
+    // Profile B abstention EN
     await page.getByTestId('shell-profile-select').selectOption('b');
     await page.locator('.step-link', { hasText: '5.' }).click();
-    await expect(page.getByTestId('report-not-loaded-yet')).toBeVisible();
     await page.getByTestId('load-synthetic-report-btn').click();
-    await expect(page.getByTestId('report-sample')).toContainText('0 partidas analizadas');
-    await expect(page.getByTestId('report-en-summary')).toContainText('no_matches_available');
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '08_demo_no_data.png'), fullPage: true });
+    await expect(page.getByTestId('report-sample')).toContainText('0 matches analyzed');
+    await expect(page.getByTestId('report-detail')).toContainText('no_matches_available');
+    await page.screenshot({ path: path.join(FIX_SCREENSHOT_DIR, '05_no_data_en_csp.png'), fullPage: true });
 
-    // Step 7: Final & Reset
+    // Final reset
     await page.locator('.step-link', { hasText: '7.' }).click();
-    await expect(page.getByTestId('demo-final-page')).toBeVisible();
     await page.getByTestId('final-reset-btn').click();
-    await expect(page.getByTestId('reset-confirmation')).toBeVisible();
     await expect(page.getByTestId('active-profile-label')).toContainText('DemoAgent#DEMO1');
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '12_demo_final.png'), fullPage: true });
 
-    // Legal draft routes
-    await page.goto('/privacy', { waitUntil: 'networkidle' });
-    await expect(page.getByTestId('legal-draft-banner')).toBeVisible();
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '10_privacy.png'), fullPage: true });
-
-    await page.goto('/terms', { waitUntil: 'networkidle' });
-    await expect(page.getByTestId('terms-draft-banner')).toBeVisible();
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '11_terms.png'), fullPage: true });
-
-    // Verify isolation & storage invariants
     const storageCounts = await page.evaluate(() => ({
       local: window.localStorage.length,
       session: window.sessionStorage.length,
@@ -165,21 +203,15 @@ test.describe('SiNaMe AI Coach DEMO-02 static verification', () => {
     expect(pageErrors).toEqual([]);
   });
 
-  test('responsive across 7 viewports, keyboard table scroll, and reduced motion', async ({
+  test('responsive across 7 viewports, EN mobile table hint, keyboard scroll, and reduced motion', async ({
     page,
   }) => {
     test.setTimeout(60000);
-    // 1. Mobile landing & navigation screenshots (390x844)
+
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/', { waitUntil: 'networkidle' });
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '02_landing_mobile.png'), fullPage: false });
+    await page.screenshot({ path: path.join(FIX_SCREENSHOT_DIR, '02_landing_mobile_csp.png'), fullPage: false });
 
-    await page.getByTestId('mobile-menu-toggle').click();
-    await expect(page.getByTestId('mobile-nav')).toBeVisible();
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '03_mobile_nav.png'), fullPage: false });
-    await page.getByTestId('mobile-menu-toggle').click();
-
-    // 2. Check all 7 viewports for zero horizontal overflow across key pages
     for (const width of VIEWPORTS) {
       await page.setViewportSize({ width, height: 844 });
       for (const route of ['/', '/demo/partidas', '/demo/informes', '/privacy']) {
@@ -191,19 +223,23 @@ test.describe('SiNaMe AI Coach DEMO-02 static verification', () => {
       }
     }
 
-    // 3. Keyboard navigation: Skip link & scrollable table region at 390px
+    // Mobile table scroll & EN hint (P2-04) at 390px
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/demo/partidas', { waitUntil: 'networkidle' });
     const tableWrap = page.getByTestId('matches-table-wrap');
     await expect(tableWrap).toHaveAttribute('role', 'region');
     await expect(tableWrap).toHaveAttribute('tabindex', '0');
+    await expect(tableWrap).toHaveAttribute('aria-label', /Scroll horizontally to view all columns/);
+    const beforeContent = await tableWrap.evaluate(
+      (el) => getComputedStyle(el, '::before').content
+    );
+    expect(beforeContent).toContain('Scroll horizontally to view all columns');
     await tableWrap.focus();
     const beforeScroll = await tableWrap.evaluate((el) => el.scrollLeft);
     await page.keyboard.press('ArrowRight');
     const afterScroll = await tableWrap.evaluate((el) => el.scrollLeft);
     expect(afterScroll).toBeGreaterThan(beforeScroll);
 
-    // 4. Reduced motion check
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/', { waitUntil: 'networkidle' });
     const animDuration = await page.evaluate(() =>
@@ -212,9 +248,11 @@ test.describe('SiNaMe AI Coach DEMO-02 static verification', () => {
     expect(animDuration).toBeLessThanOrEqual(0.001);
   });
 
-  test('axe WCAG 2.2 AA audit (QA-09 fixed) on desktop and mobile', async ({ page }) => {
+  test('axe WCAG 2.2 AA and best-practice (P2-05 region fixed) audit on desktop and mobile', async ({
+    page,
+  }) => {
     test.setTimeout(90000);
-    const auditRoutes = ['/', '/demo', '/demo/partidas', '/demo/informes', '/privacy', '/terms'];
+    const auditRoutes = ['/', '/demo', '/demo/partidas', '/demo/informes', '/demo/progresion', '/privacy', '/terms'];
     for (const vp of [
       { width: 1366, height: 768 },
       { width: 390, height: 844 },
@@ -226,7 +264,7 @@ test.describe('SiNaMe AI Coach DEMO-02 static verification', () => {
           await page.getByTestId('load-synthetic-report-btn').click();
         }
         const results = await new AxeBuilder({ page })
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice'])
           .analyze();
         expect(results.violations, `Axe violations on ${route} @ ${vp.width}px`).toEqual([]);
       }

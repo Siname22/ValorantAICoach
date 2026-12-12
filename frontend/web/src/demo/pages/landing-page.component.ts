@@ -1,15 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BentoCardComponent } from '../../app/shared/ui/bento-card/bento-card.component';
-import { ReportDetailComponent } from '../../app/features/reports/report-detail.component';
-import { ScrollableTableDirective } from '../../app/shared/ui/scrollable-table.directive';
 import { DemoLangService } from '../demo-lang.service';
+import { DemoReportViewComponent } from '../demo-report-view.component';
+import { DemoScrollableTableDirective } from '../demo-scrollable-table.directive';
 import { DemoStateService } from '../demo-state.service';
 
 @Component({
   selector: 'app-landing-page',
   standalone: true,
-  imports: [RouterLink, BentoCardComponent, ReportDetailComponent, ScrollableTableDirective],
+  imports: [RouterLink, BentoCardComponent, DemoReportViewComponent, DemoScrollableTableDirective],
   template: `
     <div class="demo-page" data-testid="landing-page">
       <!-- 1. Hero -->
@@ -239,7 +239,7 @@ import { DemoStateService } from '../demo-state.service';
           <p class="demo-muted">
             {{
               i18n.pick(
-                'Rendered directly by the application’s ReportDetailComponent using the frozen synthetic DemoAgent#DEMO1 fixture (UI labels inside ReportDetailComponent are in Spanish as in the core product).',
+                'Rendered directly from the frozen synthetic DemoAgent#DEMO1 fixture (translated view in EN; core Spanish ReportDetailComponent in ES).',
                 'Renderizado directamente por el componente real ReportDetailComponent usando el fixture sintético congelado de DemoAgent#DEMO1.'
               )
             }}
@@ -251,7 +251,7 @@ import { DemoStateService } from '../demo-state.service';
             [title]="i18n.pick('Sample v2 Report (DemoAgent#DEMO1)', 'Ejemplo de Informe v2 (DemoAgent#DEMO1)')"
             [subtitle]="i18n.pick('Exported offline · Zero live API calls', 'Exportado offline · Cero llamadas en vivo')"
           >
-            <app-report-detail [report]="sampleFixture().report"></app-report-detail>
+            <app-demo-report-view [report]="sampleFixture().report" headingLevel="h3"></app-demo-report-view>
           </app-bento-card>
 
           <app-bento-card
@@ -270,7 +270,12 @@ import { DemoStateService } from '../demo-state.service';
                 </div>
               </div>
               <p class="demo-muted">
-                {{ sampleFixture().progression.trajectory_narrative }}
+                {{
+                  i18n.pick(
+                    'A single synthetic window cannot establish a consolidated trend.',
+                    sampleFixture().progression.trajectory_narrative
+                  )
+                }}
               </p>
               <div class="demo-callout">
                 <strong>{{ i18n.pick('What this prevents:', 'Qué evita esta regla:') }}</strong>
@@ -306,7 +311,7 @@ import { DemoStateService } from '../demo-state.service';
 
         <div
           class="table-responsive-container"
-          [appScrollableTable]="i18n.pick('Product status comparison table', 'Tabla de estado de funcionalidades')"
+          [appDemoScrollableTable]="i18n.pick('Product status comparison table', 'Tabla de estado de funcionalidades')"
         >
           <table>
             <caption class="sr-only">

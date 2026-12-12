@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BentoCardComponent } from '../../app/shared/ui/bento-card/bento-card.component';
-import { ScrollableTableDirective } from '../../app/shared/ui/scrollable-table.directive';
 import { DemoLangService } from '../demo-lang.service';
+import { DemoScrollableTableDirective } from '../demo-scrollable-table.directive';
 
 @Component({
   selector: 'app-privacy-page',
   standalone: true,
-  imports: [RouterLink, BentoCardComponent, ScrollableTableDirective],
+  imports: [RouterLink, BentoCardComponent, DemoScrollableTableDirective],
   template: `
     <div class="demo-page" data-testid="privacy-page">
       <div class="demo-callout demo-callout--warning" data-testid="legal-draft-banner">
@@ -24,18 +24,24 @@ import { DemoLangService } from '../demo-lang.service';
         </p>
       </div>
 
-      <app-bento-card
-        [title]="i18n.pick('Privacy Policy (Draft V2 · Adapted for Static Demo & Future App)', 'Política de Privacidad (Borrador V2 · Demo Estática y App Futura)')"
-        [subtitle]="i18n.pick('Last updated: [OWNER_TO_COMPLETE: EFFECTIVE_DATE]', 'Última actualización: [OWNER_TO_COMPLETE: EFFECTIVE_DATE]')"
-      >
+      <div class="demo-page-header">
+        <span class="demo-eyebrow">
+          {{ i18n.pick('Privacy Policy (Draft V2 · Adapted for Static Demo & Future App)', 'Política de Privacidad (Borrador V2 · Demo Estática y App Futura)') }}
+        </span>
+        <h1>{{ i18n.pick('Privacy Policy — Draft', 'Política de Privacidad — Borrador') }}</h1>
+        <p class="demo-muted">
+          {{ i18n.pick('Last updated: [OWNER_TO_COMPLETE: EFFECTIVE_DATE]', 'Última actualización: [OWNER_TO_COMPLETE: EFFECTIVE_DATE]') }}
+        </p>
+      </div>
+
+      <app-bento-card>
         <div class="legal-body">
-          <h1>{{ i18n.pick('Privacy Policy — Draft', 'Política de Privacidad — Borrador') }}</h1>
 
           <section class="legal-section">
             <h2>{{ i18n.pick('1. Static Demo vs. Future Live Application', '1. Diferencias entre Esta Demo Estática y la Futura Aplicación') }}</h2>
             <div
               class="table-responsive-container"
-              [appScrollableTable]="i18n.pick('Static demo vs live product comparison', 'Comparativa demo estática vs producto futuro')"
+              [appDemoScrollableTable]="i18n.pick('Static demo vs live product comparison', 'Comparativa demo estática vs producto futuro')"
             >
               <table>
                 <caption class="sr-only">

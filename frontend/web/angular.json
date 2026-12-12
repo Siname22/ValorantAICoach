@@ -73,7 +73,14 @@
                 "src/styles/styles.css",
                 "src/demo/demo.styles.css"
               ],
-              "optimization": true,
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": false
+              },
               "outputHashing": "all",
               "sourceMap": false,
               "budgets": [

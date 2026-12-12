@@ -9,20 +9,25 @@ import { DemoLangService } from '../demo-lang.service';
   imports: [RouterLink, BentoCardComponent],
   template: `
     <div class="demo-stack" data-testid="demo-intro-page">
-      <app-bento-card
-        variant="highlight"
-        [title]="i18n.pick('Step 1 · Guided Synthetic Entry (No Registration)', 'Paso 1 · Entrada Guiada Sintética (Sin Registro)')"
-        [subtitle]="i18n.pick('Local in-memory walkthrough · Zero network calls', 'Recorrido local en memoria · Cero llamadas de red')"
-      >
+      <div class="demo-page-header">
+        <span class="demo-eyebrow">
+          {{ i18n.pick('Step 1 · Guided Synthetic Entry (No Registration)', 'Paso 1 · Entrada Guiada Sintética (Sin Registro)') }}
+        </span>
+        <h1>
+          {{
+            i18n.pick(
+              'Explore SiNaMe AI Coach with fictional precomputed data.',
+              'Explora SiNaMe AI Coach con datos sintéticos precomputados.'
+            )
+          }}
+        </h1>
+        <p class="demo-muted">
+          {{ i18n.pick('Local in-memory walkthrough · Zero network calls', 'Recorrido local en memoria · Cero llamadas de red') }}
+        </p>
+      </div>
+
+      <app-bento-card variant="highlight">
         <div class="intro-body">
-          <h1>
-            {{
-              i18n.pick(
-                'Explore SiNaMe AI Coach with fictional precomputed data.',
-                'Explora SiNaMe AI Coach con datos sintéticos precomputados.'
-              )
-            }}
-          </h1>
           <p class="demo-lead">
             {{
               i18n.pick(

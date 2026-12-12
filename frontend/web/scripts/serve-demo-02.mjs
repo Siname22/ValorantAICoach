@@ -25,6 +25,14 @@ if (!fs.existsSync(path.join(distRoot, 'index.html'))) {
   process.exit(1);
 }
 
+const SECURITY_HEADERS = {
+  'X-Frame-Options': 'DENY',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Content-Security-Policy':
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'none';",
+};
+
 const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
 
@@ -35,14 +43,14 @@ const server = http.createServer((req, res) => {
       res.writeHead(200, {
         'Content-Type': 'text/plain; charset=utf-8',
         'Cache-Control': 'no-store',
-        'X-Content-Type-Options': 'nosniff',
+        ...SECURITY_HEADERS,
       });
       fs.createReadStream(riotPath).pipe(res);
     } else {
       res.writeHead(404, {
         'Content-Type': 'text/plain; charset=utf-8',
         'Cache-Control': 'no-store',
-        'X-Content-Type-Options': 'nosniff',
+        ...SECURITY_HEADERS,
       });
       res.end('riot.txt not provisioned: awaiting official Riot Developer Portal verification token.\n');
     }
@@ -57,7 +65,7 @@ const server = http.createServer((req, res) => {
   if (!fs.existsSync(fileToServe) || fs.statSync(fileToServe).isDirectory()) {
     // Do not serve SPA fallback for missing asset extensions
     if (path.extname(urlPath)) {
-      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
       res.end('Not found\n');
       return;
     }
@@ -67,9 +75,7 @@ const server = http.createServer((req, res) => {
   const ext = path.extname(fileToServe).toLowerCase();
   res.writeHead(200, {
     'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-    'X-Frame-Options': 'DENY',
-    'X-Content-Type-Options': 'nosniff',
-    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    ...SECURITY_HEADERS,
   });
   fs.createReadStream(fileToServe).pipe(res);
 });

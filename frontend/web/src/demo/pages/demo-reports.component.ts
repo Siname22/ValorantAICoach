@@ -1,29 +1,35 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ReportDetailComponent } from '../../app/features/reports/report-detail.component';
 import { BentoCardComponent } from '../../app/shared/ui/bento-card/bento-card.component';
 import { DemoLangService } from '../demo-lang.service';
+import { DemoReportViewComponent } from '../demo-report-view.component';
 import { DemoStateService } from '../demo-state.service';
 
 @Component({
   selector: 'app-demo-reports',
   standalone: true,
-  imports: [RouterLink, BentoCardComponent, ReportDetailComponent],
+  imports: [RouterLink, BentoCardComponent, DemoReportViewComponent],
   template: `
     <div class="demo-stack" data-testid="demo-reports-page">
-      <app-bento-card
-        [title]="i18n.pick('Step 5 · Precomputed v2 Report & Abstention', 'Paso 5 · Informe v2 Precomputado y Abstención')"
-        [subtitle]="i18n.pick('Loaded strictly from offline OrchestratorAgent JSON fixtures in tab memory', 'Cargado estrictamente desde fixtures JSON offline de OrchestratorAgent en memoria')"
-      >
+      <div class="demo-page-header">
+        <span class="demo-eyebrow">
+          {{ i18n.pick('Step 5 · Precomputed v2 Report & Abstention', 'Paso 5 · Informe v2 Precomputado y Abstención') }}
+        </span>
+        <h1>
+          {{
+            i18n.pick(
+              'Evidence-Backed Coaching Report & Practice Drill',
+              'Informe de Coaching Respaldado por Evidencia y Ejercicio'
+            )
+          }}
+        </h1>
+        <p class="demo-muted">
+          {{ i18n.pick('Loaded strictly from offline OrchestratorAgent JSON fixtures in tab memory', 'Cargado estrictamente desde fixtures JSON offline de OrchestratorAgent en memoria') }}
+        </p>
+      </div>
+
+      <app-bento-card>
         <div class="reports-body">
-          <h1>
-            {{
-              i18n.pick(
-                'Evidence-Backed Coaching Report & Practice Drill',
-                'Informe de Coaching Respaldado por Evidencia y Ejercicio'
-              )
-            }}
-          </h1>
 
           <div class="report-actions">
             <button
@@ -138,7 +144,7 @@ import { DemoStateService } from '../demo-state.service';
               </div>
 
               <div class="report-component-wrap">
-                <app-report-detail [report]="report"></app-report-detail>
+                <app-demo-report-view [report]="report" headingLevel="h2"></app-demo-report-view>
               </div>
             </div>
           } @else {

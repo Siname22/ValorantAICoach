@@ -23,12 +23,18 @@ import { DemoLangService } from '../demo-lang.service';
         </p>
       </div>
 
-      <app-bento-card
-        [title]="i18n.pick('Terms of Service (Draft V2 · Static Demo & Future Product)', 'Condiciones de Servicio (Borrador V2 · Demo Estática y Producto Futuro)')"
-        [subtitle]="i18n.pick('Last updated: [OWNER_TO_COMPLETE: EFFECTIVE_DATE]', 'Última actualización: [OWNER_TO_COMPLETE: EFFECTIVE_DATE]')"
-      >
+      <div class="demo-page-header">
+        <span class="demo-eyebrow">
+          {{ i18n.pick('Terms of Service (Draft V2 · Static Demo & Future Product)', 'Condiciones de Servicio (Borrador V2 · Demo Estática y Producto Futuro)') }}
+        </span>
+        <h1>{{ i18n.pick('Terms of Service — Draft', 'Condiciones de Servicio — Borrador') }}</h1>
+        <p class="demo-muted">
+          {{ i18n.pick('Last updated: [OWNER_TO_COMPLETE: EFFECTIVE_DATE]', 'Última actualización: [OWNER_TO_COMPLETE: EFFECTIVE_DATE]') }}
+        </p>
+      </div>
+
+      <app-bento-card>
         <div class="legal-body">
-          <h1>{{ i18n.pick('Terms of Service — Draft', 'Condiciones de Servicio — Borrador') }}</h1>
 
           <section class="legal-section">
             <h2>{{ i18n.pick('1. Provider Identification (Pending Owner Completion)', '1. Identidad del Prestador (Pendiente de Completar)') }}</h2>

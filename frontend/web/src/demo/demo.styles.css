@@ -239,6 +239,23 @@
   color: #ffffff;
 }
 
+.demo-page-header {
+  display: grid;
+  gap: 8px;
+  padding: 20px 24px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--demo-border-glow);
+  background: linear-gradient(135deg, rgba(109, 63, 224, 0.2), rgba(21, 26, 35, 0.94));
+}
+
+.demo-page-header h1 {
+  font-size: clamp(24px, 3.2vw, 34px);
+}
+
+html[lang='en'] .table-responsive-container[data-scrollable='true']::before {
+  content: 'Scroll horizontally to view all columns';
+}
+
 @media (max-width: 900px) {
   .demo-bento-grid,
   .demo-bento-grid--3 {
