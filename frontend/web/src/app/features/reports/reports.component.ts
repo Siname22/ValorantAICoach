@@ -73,8 +73,8 @@ export function toReportSummary(rep: ReportLike): CoachingReportSummary {
       </app-bento-card>
 
       <app-bento-card span="full" [title]="language.text('Conclusiones y plan', 'Findings and plan')" [subtitle]="language.text('Contenido del informe guardado', 'Saved report details')">
-        @if (loadingDetail()) {
-          <p role="status" data-testid="detail-loading">{{ language.text('Cargando informe...', 'Loading report...') }}</p>
+        @if (loadingDetail() || (loadingHistory() && !selectedReport())) {
+          <p class="report-placeholder" role="status" data-testid="detail-loading">{{ language.text('Cargando informe...', 'Loading report...') }}</p>
         } @else if (detailError()) {
           <div role="alert" data-testid="detail-error">
             <p>{{ detailError() }}</p>

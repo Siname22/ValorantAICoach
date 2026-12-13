@@ -1057,3 +1057,17 @@ body .workspace .table-responsive-container :is(td:nth-child(4), td:nth-child(5)
     font-size: clamp(26px, 7vw, 32px);
   }
 }
+
+/* Keep the footer below the fold until the lazy route mounts. */
+.main-content:has(> router-outlet:last-child) {
+  min-height: 100vh;
+}
+
+app-reports .report-placeholder {
+  min-height: clamp(24rem, 65vh, 46rem);
+  margin: 0;
+  background: repeating-linear-gradient(
+    transparent 0 1.5rem,
+    var(--nt-raised) 1.5rem 2.5rem
+  ) 0 2rem / 88% 12rem no-repeat;
+}
