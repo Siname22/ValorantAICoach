@@ -1,0 +1,50 @@
+<app-demo-skip-link />
+<aside class="synthetic-aside" [attr.aria-label]="i18n.pick('Synthetic demonstration notice','Aviso de demostración sintética')">
+  <p class="synthetic-strip" data-testid="demo-banner">
+    <i aria-hidden="true"></i>{{ i18n.pick('Synthetic demo · Fictional data only','Demo sintética · Solo datos ficticios') }}
+    <span>{{ i18n.pick('No account connected · RSO pending approval','Sin cuentas conectadas · RSO pendiente de aprobación') }}</span>
+  </p>
+</aside>
+<header class="demo-topbar">
+  <div class="topbar-inner">
+    <a class="brand-link" routerLink="/" (click)="closeMobileMenu()" aria-label="SiNaMe AI Coach">
+      <img src="assets/siname-mark.svg" width="38" height="38" alt="">
+      <strong>SiNaMe <span>AI Coach</span></strong>
+    </a>
+    <div class="topbar-controls">
+      <div class="lang-switch" role="group" [attr.aria-label]="i18n.pick('Language','Idioma')">
+        @for (locale of locales; track locale) {
+          <button type="button" class="lang-btn" [attr.aria-pressed]="i18n.lang() === locale"
+            [attr.lang]="locale" [attr.aria-label]="locale === 'en' ? 'EN · English' : 'ES · Español'"
+            [attr.data-testid]="'lang-'+locale" (click)="i18n.setLang(locale)">{{ locale.toUpperCase() }}</button>
+        }
+      </div>
+      <button #menuButton type="button" class="mobile-menu-btn" [attr.aria-expanded]="mobileMenuOpen()"
+        aria-controls="demo-mobile-nav" (keydown.escape)="closeMobileMenu()" (click)="toggleMobileMenu()" data-testid="mobile-menu-toggle">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path [attr.d]="mobileMenuOpen()?'M4 4L20 20M20 4L4 20':'M2 5H22M2 12H22M2 19H22'"/></svg>
+        <span class="sr-only">{{ mobileMenuOpen()?i18n.pick('Close','Cerrar'):i18n.pick('Menu','Menú') }}</span>
+      </button>
+    </div>
+    <nav id="demo-mobile-nav" class="primary-nav" [class.open]="mobileMenuOpen()" data-testid="mobile-nav" [attr.aria-label]="i18n.pick('Primary navigation','Navegación principal')">
+      @for (item of links; track item.path) {
+        <a [routerLink]="item.path" (keydown.escape)="mobileMenuOpen() && menuButton.focus(); closeMobileMenu()" routerLinkActive="is-active" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{exact:item.path === '/'}" (click)="closeMobileMenu()">{{ i18n.pick(item.en,item.es) }}</a>
+      }
+    </nav>
+  </div>
+</header>
+<main id="main-content" class="demo-main" tabindex="-1"><router-outlet /></main>
+<footer class="demo-footer" data-testid="global-footer">
+  <div class="footer-inner">
+    <div class="footer-top">
+      <a routerLink="/" class="brand-link"><img src="assets/siname-mark.svg" alt="" width="31" height="31"><strong>SiNaMe <span>AI Coach</span></strong></a>
+      <nav class="footer-links" [attr.aria-label]="i18n.pick('Footer links','Enlaces del pie')">
+        <a routerLink="/demo">{{ i18n.pick('Interactive demo','Demo interactiva') }}</a>
+        <a routerLink="/privacy">{{ i18n.pick('Privacy · Draft','Privacidad · Borrador') }}</a>
+        <a routerLink="/terms">{{ i18n.pick('Terms · Draft','Condiciones · Borrador') }}</a>
+        <a routerLink="/" fragment="contact">{{ i18n.pick('Contact','Contacto') }}</a>
+      </nav>
+    </div>
+    @if (!i18n.isEn()) {<p>SiNaMe AI Coach es independiente de Riot Games y no cuenta con su aval. Las marcas de Riot Games pertenecen a sus titulares.</p>}
+    <p class="riot-disclaimer" lang="en" data-testid="riot-disclaimer">SiNaMe AI Coach isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
+  </div>
+</footer>

@@ -1,0 +1,109 @@
+<div class="demo-stack" data-testid="demo-matches-page">
+  <header class="demo-page-header">
+    <span class="eyebrow">{{ i18n.pick('Step 04 / 07 · Matches', 'Paso 04 / 07 · Partidas') }}</span>
+    <h1>{{ i18n.pick('Match history', 'Historial de partidas') }}</h1>
+    <p>{{ i18n.pick('Filter the scoreboard by result. The full sample still determines the report.', 'Filtra el marcador por resultado. El informe siempre usa la muestra completa.') }}</p>
+  </header>
+  @if (state.matches().length > 0) {
+            <div class="filter-bar" role="group" [attr.aria-label]="i18n.pick('Outcome filter', 'Filtro por resultado')">
+              <button
+                type="button"
+                class="filter-btn"
+                [class.is-active]="outcomeFilter() === 'all'"
+                [attr.aria-pressed]="outcomeFilter() === 'all'"
+                (click)="outcomeFilter.set('all')"
+              >
+                {{ i18n.pick('All', 'Todas') }} ({{ state.matches().length }})
+              </button>
+              <button
+                type="button"
+                class="filter-btn"
+                [class.is-active]="outcomeFilter() === 'Victory'"
+                [attr.aria-pressed]="outcomeFilter() === 'Victory'"
+                (click)="outcomeFilter.set('Victory')"
+              >
+                {{ i18n.pick('Victory', 'Victoria') }}
+              </button>
+              <button
+                type="button"
+                class="filter-btn"
+                [class.is-active]="outcomeFilter() === 'Defeat'"
+                [attr.aria-pressed]="outcomeFilter() === 'Defeat'"
+                (click)="outcomeFilter.set('Defeat')"
+              >
+                {{ i18n.pick('Defeat', 'Derrota') }}
+              </button>
+            </div>
+
+            <div
+              class="table-responsive-container"
+              [appDemoScrollableTable]="i18n.pick('Synthetic match history table', 'Tabla de historial sintético')"
+              data-testid="matches-table-wrap"
+            >
+              <table data-testid="demo-matches-table">
+                <caption class="sr-only">
+                  {{ i18n.pick('Five synthetic Competitive matches for DemoAgent#DEMO1', 'Cinco partidas competitivas sintéticas de DemoAgent#DEMO1') }}
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{{ i18n.pick('Match ID', 'ID Partida') }}</th>
+                    <th scope="col">{{ i18n.pick('Outcome', 'Resultado') }}</th>
+                    <th scope="col">{{ i18n.pick('Map', 'Mapa') }}</th>
+                    <th scope="col">{{ i18n.pick('Agent', 'Agente') }}</th>
+                    <th scope="col">{{ i18n.pick('Mode', 'Modo') }}</th>
+                    <th scope="col">{{ i18n.pick('Score', 'Marcador') }}</th>
+                    <th scope="col">K / D / A</th>
+                    <th scope="col">{{ i18n.pick('Provider', 'Proveedor') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (match of filteredMatches(); track match.match_id) {
+                    <tr>
+                      <td><span class="demo-code">{{ match.match_id }}</span></td>
+                      <td>
+                        <span
+                          class="outcome-pill"
+                          [class.outcome-win]="match.result === 'Victory'"
+                          [class.outcome-loss]="match.result !== 'Victory'"
+                        >
+                          {{match.result === 'Victory' ? i18n.pick('Victory','Victoria') : i18n.pick('Defeat','Derrota')}}
+                        </span>
+                      </td>
+                      <td>{{ match.map_name }}</td>
+                      <td>{{ match.agent_name }}</td>
+                      <td>{{i18n.pick('Competitive','Competitivo')}}</td>
+                      <td>{{ match.round_score || '—' }}</td>
+                      <td><strong>{{ match.kills }} / {{ match.deaths }} / {{ match.assists }}</strong></td>
+                      <td>{{i18n.pick('Synthetic','Sintético')}}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <p class="notice" data-testid="matches-totals">
+              {{
+                i18n.pick(
+                  'Full sample · 43 kills / 48 deaths / 20 assists', 'Muestra completa · 43 bajas / 48 muertes / 20 asistencias'
+                )
+              }}
+            </p>
+          } @else {
+            <div class="empty-report" data-testid="matches-empty-state">
+              <span class="tag">{{ i18n.pick('0 matches available', '0 partidas disponibles') }}</span>
+              <p>
+                {{
+                  i18n.pick(
+                    'DemoRookie has no matches to review. Open the report to see how the coach handles missing data.', 'DemoRookie no tiene partidas para revisar. Abre el informe para ver cómo responde el entrenador cuando faltan datos.'
+                  )
+                }}
+              </p>
+            </div>
+          }
+
+
+  <div class="step-actions">
+    <a class="demo-btn demo-btn--ghost" routerLink="/demo/perfil"><span aria-hidden="true">←</span> {{ i18n.pick('Back','Atrás') }}</a>
+    <a class="demo-btn demo-btn--primary" routerLink="/demo/informes" data-testid="demo-next-reports">{{i18n.pick('Next · Report','Siguiente · Informe')}} <span aria-hidden="true">→</span></a>
+  </div>
+</div>

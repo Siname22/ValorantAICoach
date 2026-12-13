@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { Observable, of, throwError } from 'rxjs';
-import { ApiClientService } from '../app/core/api/api-client.service';
+import type { ApiClientService } from '../app/core/api/api-client.service';
 import {
   ChatRequest,
   ChatResponse,
@@ -44,7 +44,7 @@ function copy<T>(value: T): T {
 }
 
 @Injectable()
-export class SyntheticDemoApiService extends ApiClientService {
+export class SyntheticDemoApiService implements Pick<ApiClientService, keyof ApiClientService> {
   private readonly opened = new Set<DemoProfileKey>();
 
   private profile(gameName: string, tagLine: string, region?: string): [DemoProfileKey, DemoFixture] | null {
@@ -77,12 +77,12 @@ export class SyntheticDemoApiService extends ApiClientService {
     return copy(DATA[key]);
   }
 
-  override getPlayer(gameName: string, tagLine: string, region?: string): Observable<PlayerProfile> {
+  getPlayer(gameName: string, tagLine: string, region?: string): Observable<PlayerProfile> {
     const item = this.profile(gameName, tagLine, region);
     return item ? of(copy(item[1].profile)) : this.deny();
   }
 
-  override getPlayerMatches(
+  getPlayerMatches(
     gameName: string,
     tagLine: string,
     limit = 5,
@@ -94,7 +94,7 @@ export class SyntheticDemoApiService extends ApiClientService {
       : this.deny();
   }
 
-  override getCoachingReports(
+  getCoachingReports(
     gameName: string,
     tagLine: string,
     limit = 5,
@@ -117,7 +117,7 @@ export class SyntheticDemoApiService extends ApiClientService {
     return of({ reports: reports.slice(0, limit), count: reports.length });
   }
 
-  override generateCoachingReport(
+  generateCoachingReport(
     gameName: string,
     tagLine: string,
     limit = 5,
@@ -129,7 +129,7 @@ export class SyntheticDemoApiService extends ApiClientService {
     return of(copy(item[1].report));
   }
 
-  override getCoachingReport(
+  getCoachingReport(
     gameName: string,
     tagLine: string,
     reportId: string,
@@ -141,7 +141,7 @@ export class SyntheticDemoApiService extends ApiClientService {
       : this.deny();
   }
 
-  override getPlayerProgression(
+  getPlayerProgression(
     gameName: string,
     tagLine: string,
     region?: string
@@ -150,62 +150,62 @@ export class SyntheticDemoApiService extends ApiClientService {
     return item ? of(copy(item[1].progression)) : this.deny();
   }
 
-  override getMatchTimeline(matchId: string): Observable<MatchTimelineResponse> {
+  getMatchTimeline(matchId: string): Observable<MatchTimelineResponse> {
     void matchId;
     return this.deny('Match timelines are disabled in the synthetic static demo.');
   }
 
-  override chat(body: ChatRequest): Observable<ChatResponse> {
+  chat(body: ChatRequest): Observable<ChatResponse> {
     void body;
     return this.deny('AI chat is disabled in the synthetic static demo.');
   }
 
-  override register(body: RegisterRequest): Observable<UserResponse> {
+  register(body: RegisterRequest): Observable<UserResponse> {
     void body;
     return this.deny('Real account registration is disabled in the synthetic static demo.');
   }
 
-  override login(body: LoginRequest): Observable<TokenResponse> {
+  login(body: LoginRequest): Observable<TokenResponse> {
     void body;
     return this.deny('Real login is disabled in the synthetic static demo.');
   }
 
-  override getMe(): Observable<UserResponse> {
+  getMe(): Observable<UserResponse> {
     return this.deny('Real account endpoints are disabled in the synthetic static demo.');
   }
 
-  override deleteMe(): Observable<{ status: string }> {
+  deleteMe(): Observable<{ status: string }> {
     return this.deny('Server account deletion is disabled in the synthetic static demo.');
   }
 
-  override getLinkedAccounts(): Observable<LinkedAccountResponse[]> {
+  getLinkedAccounts(): Observable<LinkedAccountResponse[]> {
     return this.deny('Linked account endpoints are disabled in the synthetic static demo.');
   }
 
-  override linkAccount(body: LinkAccountRequest): Observable<LinkedAccountResponse> {
+  linkAccount(body: LinkAccountRequest): Observable<LinkedAccountResponse> {
     void body;
     return this.deny('Account linking is disabled in the synthetic static demo.');
   }
 
-  override unlinkAccount(accountId: string): Observable<{ success: boolean }> {
+  unlinkAccount(accountId: string): Observable<{ success: boolean }> {
     void accountId;
     return this.deny('Account unlinking is disabled in the synthetic static demo.');
   }
 
-  override getPlayerRank(gameName: string, tagLine: string, region?: string): Observable<PlayerRank> {
+  getPlayerRank(gameName: string, tagLine: string, region?: string): Observable<PlayerRank> {
     void gameName;
     void tagLine;
     void region;
     return this.deny('Live rank lookup is disabled in the synthetic static demo.');
   }
 
-  override getPlayerStats(gameName: string, tagLine: string): Observable<PlayerStatsOverview> {
+  getPlayerStats(gameName: string, tagLine: string): Observable<PlayerStatsOverview> {
     void gameName;
     void tagLine;
     return this.deny('Live stats lookup is disabled in the synthetic static demo.');
   }
 
-  override getPlayerOverview(
+  getPlayerOverview(
     gameName: string,
     tagLine: string,
     region?: string,
@@ -218,7 +218,7 @@ export class SyntheticDemoApiService extends ApiClientService {
     return this.deny('Live player overview is disabled in the synthetic static demo.');
   }
 
-  override syncPlayer(
+  syncPlayer(
     gameName: string,
     tagLine: string,
     region?: string
@@ -229,7 +229,7 @@ export class SyntheticDemoApiService extends ApiClientService {
     return this.deny('Provider synchronization is disabled in the synthetic static demo.');
   }
 
-  override uploadScoreboardFile(
+  uploadScoreboardFile(
     file: File,
     gameName?: string,
     tagLine?: string,
@@ -242,7 +242,7 @@ export class SyntheticDemoApiService extends ApiClientService {
     return this.deny('Scoreboard OCR upload is disabled in the synthetic static demo.');
   }
 
-  override getPlayerTimelineAnalytics(
+  getPlayerTimelineAnalytics(
     gameName: string,
     tagLine: string,
     limit = 5
@@ -253,33 +253,33 @@ export class SyntheticDemoApiService extends ApiClientService {
     return this.deny('Live timeline analytics are disabled in the synthetic static demo.');
   }
 
-  override evaluateCompositionSynergy(
+  evaluateCompositionSynergy(
     body: CompositionSynergyRequest
   ): Observable<CompositionSynergyResponse> {
     void body;
     return this.deny('Composition synergy endpoint is disabled in the synthetic static demo.');
   }
 
-  override getCounterPicks(body: CounterPickRequest): Observable<CounterPickResponse> {
+  getCounterPicks(body: CounterPickRequest): Observable<CounterPickResponse> {
     void body;
     return this.deny('Counter-pick endpoint is disabled in the synthetic static demo.');
   }
 
-  override getAuthMe(): Observable<UserResponse> {
+  getAuthMe(): Observable<UserResponse> {
     return this.deny('Real auth endpoints are disabled in the synthetic static demo.');
   }
 
-  override postAuthRegister(body: { username?: string; email?: string; password?: string }): Observable<UserResponse> {
+  postAuthRegister(body: { username?: string; email?: string; password?: string }): Observable<UserResponse> {
     void body;
     return this.deny('Real registration is disabled in the synthetic static demo.');
   }
 
-  override postAuthLogin(body: { username?: string; email?: string; password?: string }): Observable<TokenResponse> {
+  postAuthLogin(body: { username?: string; email?: string; password?: string }): Observable<TokenResponse> {
     void body;
     return this.deny('Real login is disabled in the synthetic static demo.');
   }
 
-  override postVisionScoreboardAnalyze(formData: FormData): Observable<ScoreboardAnalysisResponse> {
+  postVisionScoreboardAnalyze(formData: FormData): Observable<ScoreboardAnalysisResponse> {
     void formData;
     return this.deny('Vision OCR endpoint is disabled in the synthetic static demo.');
   }

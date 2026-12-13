@@ -99,9 +99,9 @@ function observationEn(raw: Record<string, unknown>): ObservationEn | null {
     @if (i18n.isEn()) {
       <section class="detail" aria-labelledby="demo-report-detail-heading" data-testid="report-detail">
         @if (headingLevel() === 'h2') {
-          <h2 id="demo-report-detail-heading">Selected Report (Translated Frozen v2 Fixture)</h2>
+          <h2 id="demo-report-detail-heading">Selected Report · v2</h2>
         } @else {
-          <h3 id="demo-report-detail-heading">Selected Report (Translated Frozen v2 Fixture)</h3>
+          <h3 id="demo-report-detail-heading">Selected Report · v2</h3>
         }
 
         @if (hasEvidence()) {
@@ -160,7 +160,7 @@ function observationEn(raw: Record<string, unknown>): ObservationEn | null {
 
         <p class="subhead">Sample</p>
         @if (sample() !== null) {
-          <p data-testid="report-sample">{{ sample() }} matches analyzed, per the frozen v2 report.</p>
+          <p data-testid="report-sample">{{ sample() }} matches analyzed.</p>
         } @else {
           <p data-testid="report-sample-unknown">
             The report does not specify how many matches compose the sample.

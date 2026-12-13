@@ -3,7 +3,6 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { routes } from '../app/app.routes';
-import { ApiClientService } from '../app/core/api/api-client.service';
 import { DEMO_MODE, DEMO_RESET } from './demo-mode.token';
 import { demoBlockAllHttpInterceptor } from './demo-network-block.interceptor';
 import { DemoLangService } from './demo-lang.service';
@@ -32,7 +31,6 @@ describe('DEMO-02 isolated presentation & synthetic demo', () => {
         provideRouter(demoRoutes),
         provideHttpClient(withInterceptors([demoBlockAllHttpInterceptor])),
         SyntheticDemoApiService,
-        { provide: ApiClientService, useExisting: SyntheticDemoApiService },
         { provide: DEMO_MODE, useValue: true },
         {
           provide: DEMO_RESET,

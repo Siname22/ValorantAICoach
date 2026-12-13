@@ -1,0 +1,38 @@
+<div class="demo-stack" data-testid="demo-reports-page">
+  <header class="demo-page-header">
+    <span class="eyebrow">{{ i18n.pick('Step 05 / 07 · Report', 'Paso 05 / 07 · Informe') }}</span>
+    <h1>{{ i18n.pick('Coaching report', 'Informe de coaching') }}</h1>
+    <p>{{ i18n.pick('Open the precomputed v2 report for your selected profile. Every result stays in this tab.', 'Abre el informe v2 precalculado para el perfil seleccionado. Los resultados se quedan en esta pestaña.') }}</p>
+  </header>
+  <div class="report-actions">
+  <button type="button" class="demo-btn demo-btn--primary" (click)="onLoadReport()" data-testid="load-synthetic-report-btn">{{i18n.pick('Open sample report','Abrir informe de ejemplo')}} <span aria-hidden="true">↗</span></button>
+  @if(state.activeReport()) {
+    <button type="button" class="demo-btn demo-btn--ghost" (click)="onReopenReport()" data-testid="reopen-report-btn">{{i18n.pick('Reopen from memory','Reabrir desde memoria')}}</button>
+  }
+</div>
+<p class="demo-muted" data-testid="report-storage-note">{{i18n.pick('Fixed rules · No live API or AI calls · No cloud history','Reglas fijas · Sin consultas a API externas o IA · Sin historial en la nube')}}</p>
+@if (state.reopenedReport(); as reopened) {
+  <p class="notice" role="status" data-testid="reopen-confirmation">{{ i18n.pick('Reopened','Reabierto') }} · {{ reopened.id }}</p>
+}
+@if (state.activeReport(); as report) {
+  <div class="report-lead" role="status" data-testid="report-en-summary">
+    @if (abstentionCode(); as reason) {
+      <div><span class="tag">{{reason}}</span><h2>{{i18n.pick('No match history','Sin historial de partidas')}}</h2>
+      <p>{{i18n.pick('There are no matches to assess. Select DemoAgent to see a training recommendation.','No hay partidas que evaluar. Selecciona DemoAgent para ver una recomendación de entrenamiento.')}}</p></div>
+    } @else {
+      <div><span class="tag">combat.low_kd</span><h2>{{i18n.pick('Review your duels','Revisa tus duelos')}}</h2><p>{{i18n.pick('43 kills / 48 deaths across 5 matches. The unrounded ratio (about 0.8958) is below the 0.90 guide, even though it rounds to 0.90.','43 bajas / 48 muertes en 5 partidas. El K/D sin redondear (aprox. 0,8958) es inferior a la referencia de 0,90 aunque al redondear muestre 0,90.')}}</p></div>
+      <div class="readout"><small>{{i18n.pick('Sample K/D','K/D de la muestra')}}</small><b>{{i18n.pick('0.90','0,90')}}</b></div>
+    }
+  </div>
+  <app-demo-report-view [report]="report" headingLevel="h2" />
+} @else {
+  <div class="empty-report" data-testid="report-not-loaded-yet">
+    <strong>{{state.activeMeta().gameName}}#{{state.activeMeta().tagLine}}</strong>
+    <p>{{state.activeKey()==='a'?i18n.pick('Five matches ready to review. Open your report to find a practice drill.','Cinco partidas listas para revisar. Abre el informe para ver un ejercicio.'):i18n.pick('No matches available. Open the report to inspect the reason.','Sin partidas disponibles. Abre el informe para consultar el motivo.')}}</p>
+  </div>
+}
+  <div class="step-actions">
+    <a class="demo-btn demo-btn--ghost" routerLink="/demo/partidas"><span aria-hidden="true">←</span> {{ i18n.pick('Back','Atrás') }}</a>
+    <a class="demo-btn demo-btn--primary" routerLink="/demo/progresion" data-testid="demo-next-progression">{{i18n.pick('Next · Progression','Siguiente · Progresión')}} <span aria-hidden="true">→</span></a>
+  </div>
+</div>

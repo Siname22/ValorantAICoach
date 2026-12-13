@@ -1,0 +1,23 @@
+<div class="demo-page journey" data-testid="demo-shell">
+  <nav class="step-rail" [attr.aria-label]="i18n.pick('Walkthrough steps','Pasos del recorrido')">
+    @for (step of steps; track step.path; let n = $index) {
+      <a [routerLink]="step.path" class="step-link" routerLinkActive="is-current" [routerLinkActiveOptions]="{exact:true}" ariaCurrentWhenActive="step">
+        <b>0{{ n + 1 }}.</b> {{ i18n.pick(step.en, step.es) }}
+      </a>
+    }
+  </nav>
+  <div class="journey-main">
+    <div class="demo-toolbar">
+      <label class="picker" for="demo-shell-profile">
+        <span>{{ i18n.pick('Sample profile','Perfil de ejemplo') }}</span>
+        <select id="demo-shell-profile" [value]="state.activeKey()" (change)="onSelectProfile($any($event.target).value)" data-testid="shell-profile-select">
+          <option value="a">DemoAgent#DEMO1 · EU</option>
+          <option value="b">DemoRookie#DEMO2 · NA</option>
+        </select>
+      </label>
+      <span class="sr-only" aria-live="polite" data-testid="active-profile-label">{{ state.activeMeta().gameName }}#{{ state.activeMeta().tagLine }} · {{ state.activeMeta().regionLabel }}</span>
+      <button type="button" class="reset-button" (click)="onReset()" data-testid="shell-reset-btn"><span aria-hidden="true">↺ </span>{{ i18n.pick('Reset','Reiniciar') }}</button>
+    </div>
+    <router-outlet />
+  </div>
+</div>

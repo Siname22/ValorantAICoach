@@ -1,7 +1,6 @@
 import { ApplicationConfig, provideZoneChangeDetection } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideRouter, withInMemoryScrolling } from '@angular/router';
-import { ApiClientService } from '../app/core/api/api-client.service';
 import { DEMO_MODE, DEMO_RESET } from './demo-mode.token';
 import { demoBlockAllHttpInterceptor } from './demo-network-block.interceptor';
 import { demoRoutes } from './demo.routes';
@@ -19,11 +18,11 @@ export const demoAppConfig: ApplicationConfig = {
     ),
     provideHttpClient(withInterceptors([demoBlockAllHttpInterceptor])),
     { provide: DEMO_MODE, useValue: true },
-    { provide: ApiClientService, useClass: SyntheticDemoApiService },
+    SyntheticDemoApiService,
     {
       provide: DEMO_RESET,
-      useFactory: (api: ApiClientService) => () => (api as SyntheticDemoApiService).reset(),
-      deps: [ApiClientService],
+      useFactory: (api: SyntheticDemoApiService) => () => api.reset(),
+      deps: [SyntheticDemoApiService],
     },
   ],
 };

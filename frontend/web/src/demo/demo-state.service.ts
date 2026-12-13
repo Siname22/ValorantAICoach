@@ -6,7 +6,6 @@ import {
   PlayerProfile,
   PlayerProgressionResponse,
 } from '../app/core/api/api-models';
-import { ApiClientService } from '../app/core/api/api-client.service';
 import { DEMO_RESET } from './demo-mode.token';
 import { DemoProfileKey, DemoFixture, SyntheticDemoApiService } from './synthetic-demo-api.service';
 
@@ -37,7 +36,7 @@ export const DEMO_PROFILES: Record<DemoProfileKey, DemoProfileMeta> = {
 
 @Injectable({ providedIn: 'root' })
 export class DemoStateService {
-  private readonly api = inject(ApiClientService);
+  private readonly api = inject(SyntheticDemoApiService);
   private readonly demoReset = inject(DEMO_RESET);
 
   readonly activeKey = signal<DemoProfileKey>('a');
@@ -58,7 +57,7 @@ export class DemoStateService {
   }
 
   getSnapshot(key: DemoProfileKey): DemoFixture {
-    return (this.api as SyntheticDemoApiService).getFixtureSnapshot(key);
+    return this.api.getFixtureSnapshot(key);
   }
 
   async selectProfile(key: DemoProfileKey): Promise<void> {

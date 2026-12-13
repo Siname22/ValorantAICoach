@@ -1,0 +1,21 @@
+<div class="demo-stack" data-testid="demo-final-page">
+  <header class="demo-page-header">
+    <span class="eyebrow">{{ i18n.pick('Step 07 / 07 · Finish', 'Paso 07 / 07 · Final') }}</span>
+    <h1>{{ i18n.pick('Walkthrough complete', 'Recorrido completado') }}</h1>
+    <p>{{ i18n.pick('Try the other profile to compare a recommendation with a report that withholds judgment.', 'Prueba el otro perfil para comparar una recomendación con un informe sin datos suficientes.') }}</p>
+  </header>
+  <div class="panels">
+  <article><h2>{{i18n.pick('Clear this session','Borrar esta sesión')}}</h2>
+    <p>{{i18n.pick('Reset clears the list of opened reports and restores DemoAgent. Reloading also resets the walkthrough. No accounts are modified.','El reinicio borra la lista de informes abiertos y restablece DemoAgent. Recargar también reinicia la demo. Ninguna cuenta se modifica.')}}</p>
+    <button type="button" class="demo-btn demo-btn--primary" (click)="onReset()" data-testid="final-reset-btn">{{i18n.pick('Reset demo','Reiniciar demo')}}</button>
+    @if(state.lastActionStatus()==='reset'){<p role="status" data-testid="reset-confirmation">{{i18n.pick('DemoAgent restored. Reports cleared.','DemoAgent restablecido. Informes borrados.')}}</p>}
+  </article>
+  <article><h2>{{i18n.pick('Real account controls','Controles de la cuenta real')}}</h2><p>{{i18n.pick('The private app separates unlinking a profile from deleting an account. Retention and deletion policies are pending legal review. Neither action runs here.','La aplicación privada distingue entre desvincular un perfil y eliminar una cuenta. Las políticas de conservación y borrado están en revisión jurídica. Aquí no se ejecuta ninguna de estas acciones.')}}</p>
+    <a class="demo-btn demo-btn--ghost" routerLink="/privacy">{{i18n.pick('Privacy draft','Borrador de privacidad')}}</a>
+  </article>
+</div>
+  <div class="step-actions">
+    <a class="demo-btn demo-btn--ghost" routerLink="/demo/progresion"><span aria-hidden="true">←</span> {{ i18n.pick('Back','Atrás') }}</a>
+    <a class="demo-btn demo-btn--primary" routerLink="/" data-testid="demo-next-home">{{i18n.pick('Overview','Inicio')}} <span aria-hidden="true">→</span></a>
+  </div>
+</div>

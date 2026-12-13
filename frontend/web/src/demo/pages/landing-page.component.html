@@ -1,0 +1,75 @@
+<div class="landing" data-testid="landing-page">
+  <section class="hero" aria-labelledby="hero-heading">
+    <div class="hero-art" aria-hidden="true"></div>
+    <div class="hero-inner">
+      <div class="hero-copy">
+        <div class="eyebrow">{{ i18n.pick('VALORANT · Post-match coaching','VALORANT · Coaching pospartida') }}</div>
+        <h1 id="hero-heading">{{ i18n.pick('Your matches.','Tus partidas.') }}&nbsp;<span>{{ i18n.pick('Your next move.','Tu próximo paso.') }}</span></h1>
+        <p>{{ i18n.pick('Review five competitive matches, trace each insight back to the scoreboard and take one focused drill into your next session.','Revisa cinco partidas competitivas, contrasta cada conclusión con el marcador y elige qué practicar en tu próxima sesión.') }}</p>
+        <div class="actions">
+          <a class="demo-btn demo-btn--primary" routerLink="/demo" data-testid="hero-cta-demo">{{ i18n.pick('Try the demo','Probar la demo') }} <span aria-hidden="true">→</span></a>
+          <a class="demo-btn demo-btn--ghost" routerLink="/" fragment="sample">{{ i18n.pick('Sample report','Ver informe') }} <span aria-hidden="true">↓</span></a>
+        </div>
+        <p class="hero-meta">{{ i18n.pick('No sign-up · Fictional profiles · Post-match only','Sin registro · Perfiles ficticios · Solo tras la partida') }}</p>
+      </div>
+      <div class="art-caption" aria-hidden="true">S // 02 <i></i> NEON TACTICAL</div>
+    </div>
+  </section>
+  <div class="landing-body">
+    <section class="sample" id="sample" aria-labelledby="sample-heading">
+      <div class="sample-top">
+        <div><p class="eyebrow">{{ i18n.pick('Sample report','Informe de ejemplo') }}</p>
+        <h2 id="sample-heading">DemoAgent<span>#DEMO1</span></h2></div>
+        <p class="tag">EU · {{ i18n.pick('Competitive','Competitivo') }}</p>
+      </div>
+      <div class="summary-grid">
+        <article class="kda">
+          <h3>{{ i18n.pick('Total kills / deaths','Total de bajas / muertes') }}</h3>
+          <strong>43<em>/</em>48</strong><p>{{ i18n.pick('43/48 ≈ 0.8958 K/D', '43/48 ≈ 0,8958 K/D') }}</p>
+        </article>
+        <article class="map-chart">
+          <h3>{{ i18n.pick('Kills by match','Bajas por partida') }}</h3>
+          <ol>@for (m of sampleFixture().matches; track m.match_id) {
+            <li><b>{{m.kills}}</b><i [style.height.px]="m.kills * 5" aria-hidden="true"></i>{{m.map_name}}</li>
+          }</ol>
+        </article>
+        <article class="focus-card"><h3>{{ i18n.pick('Training focus','Prioridad') }}</h3>
+          <strong>{{i18n.pick('Review duels','Revisar duelos')}}</strong>
+          <p>{{ i18n.pick('Log kills, deaths, and the context of each engagement.','Anota las bajas, las muertes y el contexto de cada enfrentamiento.') }}</p>
+        </article>
+      </div>
+      <div class="method">
+        <span class="tag">combat.low_kd</span>
+        <p>{{i18n.pick('The rounded K/D reads 0.90. The unrounded ratio falls below 0.90, which triggers this review. A scoreboard alone cannot explain why a duel was lost.','El K/D redondeado es 0,90. El valor exacto es inferior a 0,90 y activa esta revisión. El marcador por sí solo no explica por qué se perdió un duelo.')}}</p>
+      </div>
+      <p class="drill-line"><strong>{{ i18n.pick('Proposed drill:','Ejercicio propuesto:') }}</strong> {{ i18n.pick('Log kills, deaths, and the context of each engagement during post-match review.','Anota en una revisión de partidas las bajas y muertes y el contexto de cada enfrentamiento.') }}</p>
+      <details class="fold"><summary>{{i18n.pick('Inspect the full report and its sources','Examinar el informe completo y sus fuentes')}}</summary>
+        <app-demo-report-view [report]="sampleFixture().report" headingLevel="h3" />
+      </details>
+    </section>
+    <section class="explain">
+      <p class="eyebrow">{{ i18n.pick('The coaching process','El proceso de coaching') }}</p>
+      <h2>{{ i18n.pick('From match history to practice','Del historial al entrenamiento') }}</h2>
+      <div class="panels three">
+        <article><span class="index">01</span><h3>{{ i18n.pick('Choose a sample','Elige la muestra') }}</h3><p>{{ i18n.pick('Explore up to five completed competitive matches. This demo uses two fictional profiles, including one with no history.','Explora hasta cinco partidas competitivas terminadas. Esta demo usa dos perfiles ficticios, uno de ellos sin historial.') }}</p></article>
+        <article><span class="index">02</span><h3>{{ i18n.pick('Check the evidence','Revisa las evidencias') }}</h3><p>{{ i18n.pick('The v2 engine uses fixed rules to identify up to two priorities. Each finding cites its matches and explains the limits of the data.','El motor v2 aplica reglas fijas para identificar hasta dos prioridades. Cada conclusión cita las partidas y explica los límites de los datos.') }}</p></article>
+        <article><span class="index">03</span><h3>{{ i18n.pick('Test one change','Prueba un cambio') }}</h3><p>{{ i18n.pick('Pick a drill and compare separate groups of matches. A single group is too little to establish a trend.','Elige un ejercicio y compara grupos de partidas independientes. Un solo grupo es insuficiente para establecer una tendencia.') }}</p></article>
+      </div>
+    </section>
+    <section class="boundaries">
+      <div>
+        <p class="eyebrow">{{i18n.pick('Privacy & fair play','Privacidad y juego limpio')}}</p>
+        <h2>{{i18n.pick('After the final round','Tras la última ronda')}}</h2>
+        <p>{{ i18n.pick('No live overlays, scouting or in-game prompts. The demo reads precomputed examples in this tab. It never signs you in or contacts Riot, HenrikDev, Tracker or Gemini.','Sin superposiciones en vivo, análisis de rivales ni consejos durante la partida. La demo lee ejemplos ya calculados en esta pestaña. No inicia sesión ni contacta con Riot, HenrikDev, Tracker o Gemini.') }}</p>
+        <p>{{ i18n.pick('SiNaMe is independent of Riot Games. Live profile linking requires approval and explicit player consent.','SiNaMe es independiente de Riot Games. La vinculación real requiere aprobación y consentimiento expreso del jugador.') }}</p>
+        <a routerLink="/demo" class="demo-btn demo-btn--primary">{{i18n.pick('Start walkthrough','Iniciar recorrido')}} <span aria-hidden="true">→</span></a>
+      </div>
+      <div id="contact">
+        <h3>{{i18n.pick('Contact & legal review','Contacto y revisión legal')}}</h3>
+        <p>{{i18n.pick('The operator and contact channel are awaiting confirmation. The documents below are drafts for review before publication.','Quedan por confirmar el responsable y el canal de contacto. Los documentos siguientes son borradores en revisión antes de publicar.')}}</p>
+        <a routerLink="/privacy">{{i18n.pick('Privacy draft','Borrador de privacidad')}} ↗</a>
+        <a routerLink="/terms">{{i18n.pick('Terms draft','Borrador de condiciones')}} ↗</a>
+      </div>
+    </section>
+  </div>
+</div>
