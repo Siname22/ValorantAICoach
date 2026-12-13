@@ -1,3 +1,4 @@
+import { DOCUMENT, Injector, runInInjectionContext } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ReportDetailComponent } from '../../features/reports/report-detail.component';
 import { formatRateLimitMessage, formatUnavailableMessage } from '../api/api-error.util';
@@ -45,13 +46,20 @@ describe('LanguageService', () => {
   });
 
   it('works in memory if browser storage is unavailable', () => {
-    spyOn(Storage.prototype, 'getItem').and.throwError('Storage unavailable');
-    spyOn(Storage.prototype, 'setItem').and.throwError('Storage unavailable');
-    const language = TestBed.inject(LanguageService);
+    // Keep the failure local to this service. Jasmine teardown may restore a previous choice.
+    const storage = jasmine.createSpyObj<Storage>('storage', ['getItem', 'setItem']);
+    storage.getItem.and.throwError('Storage unavailable');
+    storage.setItem.and.throwError('Storage unavailable');
+    const page = { documentElement: document.documentElement, defaultView: { localStorage: storage } };
+    const injector = Injector.create({ providers: [{ provide: DOCUMENT, useValue: page }] });
+    const language = runInInjectionContext(injector, () => new LanguageService());
+    expect(storage.getItem).toHaveBeenCalledWith(key);
     expect(language.lang()).toBe('es');
     language.setLanguage('en');
     expect(document.documentElement.lang).toBe('en');
     expect(language.lang()).toBe('en');
+    expect(storage.setItem).toHaveBeenCalledWith(key, 'en');
+    injector.destroy();
   });
 
   it('keeps service error codes and retry intervals', () => {
