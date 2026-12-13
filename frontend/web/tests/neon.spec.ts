@@ -59,3 +59,23 @@ test('Incomplete progression stays unranked in both languages', async ({ page })
   await expect(page.locator('.nt-trend')).toHaveCount(0);
   expect(external).toEqual([]);
 });
+
+test('Guests can inspect the static coaching example without requesting player data', async ({ page }) => {
+  const external: string[] = [];
+  const requests: string[] = [];
+  await installLocalOnlyGuard(page, external);
+  await page.route('**/v1/**', route => {
+    requests.push(new URL(route.request().url()).pathname);
+    return route.abort();
+  });
+  await page.goto('/resumen');
+  const preview = page.locator('.nt-preview');
+  await preview.locator('summary').focus();
+  await page.keyboard.press('Enter');
+  await expect(preview.locator('ol')).toContainText('27 bajas');
+  await page.locator('[data-lang="en"]').click();
+  await expect(preview.locator('ol')).toContainText('27 kills');
+  await expect(preview.locator('p')).toContainText('Never enter your Riot password');
+  expect(requests).toEqual([]);
+  expect(external).toEqual([]);
+});

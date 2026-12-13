@@ -46,10 +46,23 @@ import {
               <span>{{ matches().length }} {{ language.text('partidas disponibles','available matches') }}</span>
             </div>
           } @else {
-            <p class="nt-lead">{{ language.text('Elige tu región y consulta el perfil vinculado a tu cuenta.', 'Choose your region and look up the profile linked to your account.') }}
-              @if (!signedIn()) {
+            @if (!signedIn()) {
+              <p class="nt-lead">{{ language.text('Convierte partidas terminadas en un ejercicio concreto. Revisa las cifras y los límites de cada recomendación.', 'Turn completed matches into a focused drill. See the numbers and limits behind each recommendation.') }}
                 <a class="nt-start" href="/cuenta#panel-auth">{{ language.text('Inicia sesión o regístrate', 'Sign in or register') }} →</a>
-              }</p>
+              </p>
+              <details class="nt-preview">
+                <summary>{{ language.text('Ver demostración con datos ficticios', 'Preview with fictional data') }}</summary>
+                <h2>{{ language.text('Ejemplo de informe · 3 partidas', 'Sample report · 3 matches') }}</h2>
+                <ol>
+                  <li><strong>{{ language.text('Evidencia', 'Evidence') }}</strong> · {{ language.text('27 bajas y 30 muertes. El K/D de 0,90 no explica por qué perdiste cada duelo.', '27 kills and 30 deaths. A 0.90 K/D does not explain why you lost each duel.') }}</li>
+                  <li><strong>{{ language.text('Prioridad', 'Priority') }}</strong> · {{ language.text('Revisa si tenías apoyo al empezar cada duelo.', 'Check whether you had support when you took each duel.') }}</li>
+                  <li><strong>{{ language.text('Ejercicio', 'Drill') }}</strong> · {{ language.text('En la próxima partida, anota tres duelos y comprueba si un compañero podía cubrirte.', 'Log three duels next match and check whether a teammate could cover you.') }}</li>
+                </ol>
+                <p>{{ language.text('Este ejemplo no consulta cuentas. Para tu análisis, selecciona tu región y usa solo un perfil propio vinculado. Nunca escribas aquí tu contraseña de Riot.', 'This example does not look up accounts. For your analysis, choose your region and use only your own linked profile. Never enter your Riot password here.') }}</p>
+              </details>
+            } @else {
+              <p class="nt-lead">{{ language.text('Elige tu región y consulta el perfil vinculado a tu cuenta.', 'Choose your region and look up the profile linked to your account.') }}</p>
+            }
           }
           <form class="hero-search-form" role="search" (ngSubmit)="onSearch()">
             <div class="input-field">
