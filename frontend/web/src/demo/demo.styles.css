@@ -251,3 +251,8 @@ table tbody tr:hover {background:#252840}
   .demo-page-header {padding:17px}
 }
 @media(prefers-contrast:more){.tag,.panels>*,.summary-grid article{border-color:var(--color-border-input)}}
+
+/* Keep the footer below the fold until the lazy route mounts. */
+.demo-main:has(> router-outlet:last-child) {
+  min-height: 100vh;
+}
