@@ -34,7 +34,8 @@
             "styles": [
               "src/styles/tokens.css",
               "src/styles/fonts.css",
-              "src/styles/styles.css"
+              "src/styles/styles.css",
+              "src/styles/neon.css"
             ],
             "scripts": []
           },
@@ -52,7 +53,8 @@
                   "maximumError": "30kB"
                 }
               ],
-              "outputHashing": "all"
+              "outputHashing": "all",
+              "optimization": { "styles": { "inlineCritical": false } }
             },
             "development": {
               "optimization": false,
@@ -89,7 +91,8 @@
             "styles": [
               "src/styles/tokens.css",
               "src/styles/fonts.css",
-              "src/styles/styles.css"
+              "src/styles/styles.css",
+              "src/styles/neon.css"
             ],
             "scripts": []
           }
