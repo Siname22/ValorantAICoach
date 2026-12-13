@@ -163,6 +163,7 @@ export function evidencedPriorities(report: ReportSource, lang: Language = 'es')
           <ol>
             @for (priority of priorities; track $index) {
               <li class="priority" data-testid="report-priority">
+                <span class="nt-label">{{ language.text('Diagnóstico del coach', 'Coach assessment') }}</span>
                 <h4>{{ priority.conclusion }}</h4>
                 @if (priority.scope) { <p><strong>{{ language.text('Alcance:', 'Scope:') }}</strong> {{ priority.scope }}</p> }
                 <p><strong>{{ language.text('Evidencia registrada', 'Recorded evidence') }}</strong></p>
@@ -178,12 +179,12 @@ export function evidencedPriorities(report: ReportSource, lang: Language = 'es')
                   <p><strong>{{ language.text('Orientación:', 'Guidance:') }}</strong> {{ priority.recommendation }}</p>
                 }
                 @if (priority.exercise) {
-                  <p><strong>{{ language.text('Ejercicio propuesto:', 'Suggested drill:') }}</strong> {{ priority.exercise }}</p>
+                  <p class="practice"><strong>{{ language.text('Ejercicio propuesto:', 'Suggested drill:') }}</strong> {{ priority.exercise }}</p>
                 } @else {
                   <p>{{ language.text('No hay ejercicio específico registrado para esta prioridad.', 'No specific drill was recorded for this priority.') }}</p>
                 }
                 @if (priority.limitations.length) {
-                  <p><strong>{{ language.text('Limitaciones:', 'Limitations:') }}</strong> {{ priority.limitations.join(' ') }}</p>
+                  <p class="limits"><strong>{{ language.text('Limitaciones:', 'Limitations:') }}</strong> {{ priority.limitations.join(' ') }}</p>
                 }
               </li>
             }

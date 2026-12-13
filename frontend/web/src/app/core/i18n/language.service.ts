@@ -23,6 +23,16 @@ export class LanguageService {
     this.document.documentElement.lang = this.lang();
   }
 
+  matchResult(result: string): string {
+    const labels = this.dictionary().bento.matchesCard;
+    switch (result) {
+      case 'Victory': return labels.victory;
+      case 'Defeat': return labels.defeat;
+      case 'Draw': return this.text('= Empate', '= Draw');
+      default: return this.text('Sin resultado', 'Unknown result');
+    }
+  }
+
   setLanguage(value: Language): void {
     this.language.set(value);
     this.document.documentElement.lang = value;

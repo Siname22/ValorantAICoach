@@ -40,7 +40,7 @@ export const I18N_EN = {
     },
     planCard: {
       title: 'Tactical improvement plan',
-      subtitle: 'Top recommendations from the coaching team',
+      subtitle: 'Priorities from your latest report',
       emptyState: 'No critical weaknesses recorded. Keep competing!',
     },
     economyCard: {
@@ -70,7 +70,7 @@ export const I18N_EN = {
     },
     uploadCard: {
       title: 'Upload scoreboard',
-      subtitle: 'Drag or select an end-of-match screenshot (PNG or JPG)',
+      subtitle: 'Select an end-of-match screenshot',
       dropzone: 'Drop your screenshot here',
       formats: 'Supported formats: PNG, JPG, WEBP (up to 10 MB)',
       inputLabel: 'Scoreboard image file',

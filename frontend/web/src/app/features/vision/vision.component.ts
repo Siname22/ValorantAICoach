@@ -20,6 +20,7 @@ import { VisionAnalysisResponse } from '../../core/api/api-models';
       </app-bento-card>
 
       <app-bento-card [span]="2" [title]="i18n.bento.uploadCard.title" [subtitle]="i18n.bento.uploadCard.subtitle">
+        <p class="nt-note">{{ language.text('Oculta nombres y datos de terceros antes de enviar el marcador. Comprueba los valores extraídos antes de usarlos.', 'Hide other players’ names and details before sending the scoreboard. Check the extracted values before using them.') }}</p>
         <div
           class="dropzone"
           [class.dragover]="isDragging()"

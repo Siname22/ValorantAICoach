@@ -31,6 +31,9 @@ import { MatchTimelineResponse, PlayerMatch } from '../../core/api/api-models';
             }
           </div>
 
+          @if (player() && filteredMatches().length) {
+            <a class="nt-next" routerLink="/informes" fragment="reports-heading">{{ language.text('Revisar el informe', 'Review report') }} →</a>
+          }
           <!-- Filter Controls -->
           <div class="filter-controls" role="group" [attr.aria-label]="language.text('Filtros de historial de partidas', 'Match history filters')">
             <label for="filter-result" class="filter-label">{{ language.text('Resultado:', 'Result:') }}</label>
@@ -72,7 +75,7 @@ import { MatchTimelineResponse, PlayerMatch } from '../../core/api/api-models';
         <div class="table-responsive-container" [appScrollableTable]="language.text('Historial de partidas recientes', 'Recent match history')">
           <table aria-describedby="matches-history-caption">
             <caption id="matches-history-caption" class="sr-only">
-              {{ language.text('Tabla con el registro de partidas recientes, mostrando resultado, mapa, agente, marcador, KDA y ACS.', 'Recent matches with result, map, agent, score, KDA and ACS.') }}
+              {{ language.text('Tabla con el registro de partidas recientes, mostrando resultado, mapa, agente, marcador, KDA y puntos totales.', 'Recent matches with result, map, agent, score, KDA and total points.') }}
             </caption>
             <thead>
               <tr>
@@ -81,7 +84,7 @@ import { MatchTimelineResponse, PlayerMatch } from '../../core/api/api-models';
                 <th scope="col">{{ language.text('Agente', 'Agent') }}</th>
                 <th scope="col">{{ language.text('Marcador', 'Score') }}</th>
                 <th scope="col">K / D / A</th>
-                <th scope="col">{{ language.text('Puntuación / ACS', 'Points / ACS') }}</th>
+                <th scope="col">{{ language.text('Puntos totales', 'Total points') }}</th>
                 <th scope="col">{{ language.text('Acción', 'Action') }}</th>
               </tr>
             </thead>
@@ -89,8 +92,8 @@ import { MatchTimelineResponse, PlayerMatch } from '../../core/api/api-models';
               @for (m of filteredMatches(); track m.match_id) {
                 <tr>
                   <th scope="row">
-                    <span [class.text-victory]="m.result === 'Victory'" [class.text-defeat]="m.result !== 'Victory'">
-                      {{ m.result === 'Victory' ? language.text('▲ Victoria', '▲ Win') : language.text('▼ Derrota', '▼ Loss') }}
+                    <span [class.text-victory]="m.result === 'Victory'" [class.text-defeat]="m.result === 'Defeat'">
+                      {{ language.matchResult(m.result) }}
                     </span>
                   </th>
                   <td>{{ m.map_name }}</td>
@@ -103,7 +106,7 @@ import { MatchTimelineResponse, PlayerMatch } from '../../core/api/api-models';
                       type="button"
                       class="btn-timeline"
                       (click)="inspectTimeline(m.match_id)"
-                      [attr.aria-label]="language.text('Inspeccionar rondas de la partida en ', 'Inspect match rounds on ') + m.map_name"
+                      [attr.aria-label]="language.text('Ver rondas en ', 'View rounds on ') + m.map_name"
                     >
                       {{ language.text('Ver rondas', 'View rounds') }}
                     </button>

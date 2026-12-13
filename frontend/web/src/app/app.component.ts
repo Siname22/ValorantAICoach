@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, OnInit, effect } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, OnInit, effect, signal } from '@angular/core';
 import { LanguageService } from './core/i18n/language.service';
 import { Title } from '@angular/platform-browser';
 import { Router, RouterOutlet } from '@angular/router';
@@ -8,6 +8,10 @@ import { RouteFocusService } from './core/a11y/route-focus.service';
 
 @Component({
   selector: 'app-root',
+  host: {
+    '(window:online)': 'offline.set(false)',
+    '(window:offline)': 'offline.set(true)',
+  },
   standalone: true,
   imports: [RouterOutlet, SkipLinkComponent, SidebarComponent],
   template: `
@@ -43,6 +47,11 @@ import { RouteFocusService } from './core/a11y/route-focus.service';
           </div>
         </header>
         <main id="main-content" class="main-content" tabindex="-1">
+          <div role="status">
+            @if (offline()) {
+              <p>{{ language.text('Sin conexión. Comprueba tu red antes de volver a intentarlo.', 'Offline. Check your connection before trying again.') }}</p>
+            }
+          </div>
           <router-outlet></router-outlet>
         </main>
         <footer lang="en">
@@ -161,6 +170,7 @@ import { RouteFocusService } from './core/a11y/route-focus.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AppComponent implements OnInit {
+  readonly offline = signal(!navigator.onLine);
   readonly language = inject(LanguageService);
   readonly locales = ['es', 'en'] as const;
   private readonly router = inject(Router);

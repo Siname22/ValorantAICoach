@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neon Tactical · Catálogo local</title>
+<link rel="stylesheet" href="../src/styles/fonts.css">
+<link rel="stylesheet" href="../src/styles/tokens.css">
+<link rel="stylesheet" href="catalog.css">
+<header><img alt="" width="44" src="../src/assets/siname-mark.svg">
+<strong>SiNaMe AI Coach</strong><a href="#states">Estados ↓</a></header>
+<main>
+<nav aria-label="Secciones">
+<button id="menu" aria-expanded="false" aria-controls="links">Menú</button>
+<div id="links"><a href="#cards">01 / Análisis</a><a href="#controls">02 / Acciones</a><a href="#states">03 / Estados</a></div>
+</nav>
+<div>
+<small>CATÁLOGO LOCAL &nbsp; / &nbsp; DATOS FICTICIOS</small>
+<h1>Neon Tactical</h1>
+<section id="cards" aria-label="Análisis">
+<article><small>01 &nbsp; / &nbsp; ENFOQUE</small><h2>Juega el intercambio</h2>
+<p>Entra con un compañero a distancia de apoyo.</p>
+<span>Platino 2</span> <span>Iniciador</span></article>
+<article><small>RENDIMIENTO</small><h2>Victorias <b>↑ 5 pp</b></h2>
+<label>60 % de 10 partidas<meter min="0" max="10" value="6">6/10</meter></label>
+<p class="risk">△ Muestra pequeña</p></article>
+<article><h2>Evidencia</h2>
+<table><caption>Primeros duelos</caption><thead><tr><th>Mapa</th><th>Ganados</th></tr></thead>
+<tbody><tr><th scope="row">Ascent</th><td>4 / 7</td></tr><tr><th scope="row">Haven</th><td>2 / 6</td></tr></tbody></table></article>
+<article><h2>Objetivo semanal</h2><label>3 de 5 sesiones<progress max="5" value="3">60 %</progress></label>
+<button id="hint" aria-describedby="tip">¿Cómo se cuenta?</button><div role="tooltip" id="tip" hidden>Una sesión por día de práctica.</div></article>
+</section>
+<h2 id="controls">02 / Acciones</h2>
+<form><label>Nombre del ejercicio<input required maxlength="40" value="Intercambios"></label>
+<button class="primary">Probar</button><button type="reset">Restablecer</button>
+<button type="button" class="danger" id="open">Descartar</button><output></output></form>
+<dialog aria-labelledby="confirm"><h2 id="confirm">¿Descartar el ejemplo?</h2><form method="dialog">
+<button autofocus>Cancelar</button><button class="danger" value="discard">Descartar</button></form></dialog>
+<h2 id="states">03 / Estados</h2>
+<section aria-label="Estados de ejemplo">
+<article><small>VACÍO</small><h3>Sin partidas</h3><p>Selecciona un perfil para empezar.</p></article>
+<article><small class="danger">ERROR</small><h3>No se pudo cargar el informe</h3><p>Comprueba tu conexión e inténtalo de nuevo.</p></article>
+<article><p role="status">Cargando partidas…</p><div class="skeleton" aria-hidden="true"></div></article>
+<article><small class="risk">AVISO</small><p>Sin conexión. Los datos pueden estar desactualizados.</p></article>
+</section></div></main>
+<script>
+const find = selector => document.querySelector(selector);
+const menu = find('#menu'), tip = find('#tip'), hint = find('#hint');
+menu.onclick = () => menu.setAttribute('aria-expanded', String(menu.getAttribute('aria-expanded') !== 'true'));
+hint.onfocus = hint.onmouseenter = () => tip.hidden = false;
+hint.onblur = () => tip.hidden = true;
+hint.parentElement.onmouseleave = () => tip.hidden = document.activeElement !== hint;
+document.addEventListener('keydown', e => { if(e.key === 'Escape') tip.hidden = true; });
+const dialog = find('dialog'), form = find('form'), output = find('output');
+find('#open').onclick = () => { dialog.returnValue = ''; dialog.showModal(); };
+dialog.onclose = () => { if(dialog.returnValue === 'discard') form.reset(); };
+form.onsubmit = e => { e.preventDefault(); output.value = 'Ejemplo válido. Sin guardar.'; };
+form.onreset = () => output.value = '';
+</script></html>

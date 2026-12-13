@@ -71,36 +71,6 @@ let nextCardId = 0;
       flex-direction: column;
     }
 
-    /* Variant: Highlight (Violet #6D3FE0 with white text) */
-    .bento-card.variant-highlight {
-      background-color: var(--color-card-highlight);
-      border-color: rgba(255, 255, 255, 0.15);
-      color: var(--color-card-highlight-text);
-    }
-
-    .bento-card.variant-highlight .bento-card-title {
-      color: var(--color-card-highlight-text);
-    }
-
-    .bento-card.variant-highlight .bento-card-subtitle {
-      color: rgba(255, 255, 255, 0.8);
-    }
-
-    /* Variant: Lime (#C6FF3D with dark text) */
-    .bento-card.variant-lime {
-      background-color: var(--color-action-primary);
-      border-color: transparent;
-      color: var(--color-action-text);
-    }
-
-    .bento-card.variant-lime .bento-card-title {
-      color: var(--color-action-text);
-    }
-
-    .bento-card.variant-lime .bento-card-subtitle {
-      color: rgba(11, 13, 18, 0.75);
-    }
-
     /* Spans for Bento Grid Layout */
     .bento-card.span-2 {
       grid-column: span 2;

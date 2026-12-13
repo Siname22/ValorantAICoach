@@ -62,6 +62,24 @@ describe('MatchesComponent', () => {
     expect(table.querySelectorAll('th[scope="col"]').length).toBe(7);
   });
 
+  it('distinguishes draws and missing outcomes from losses in both languages', () => {
+    const matches = [MATCH, LOSS, { ...MATCH, match_id: 'm-3', result: 'Draw' },
+      { ...MATCH, match_id: 'm-4', result: 'Unknown' }];
+    apiSpy.getPlayerMatches.and.returnValue(of({ matches, count: matches.length }));
+    const f = create();
+    const table: HTMLTableElement = f.nativeElement.querySelector('table');
+    expect(table.querySelectorAll('.text-defeat').length).toBe(1);
+    expect(table.textContent).toContain('Empate');
+    expect(table.textContent).toContain('Sin resultado');
+    expect(table.textContent).toContain('Puntos totales');
+    f.componentInstance.language.setLanguage('en');
+    f.detectChanges();
+    expect(table.textContent).toContain('Total points');
+    expect(table.textContent).toContain('Draw');
+    expect(table.textContent).toContain('Unknown result');
+    f.componentInstance.language.setLanguage('es');
+  });
+
   it('filters matches by result', () => {
     const f = create();
     f.componentInstance.filterResult = 'Victory';

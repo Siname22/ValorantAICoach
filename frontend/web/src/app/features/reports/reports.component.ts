@@ -60,7 +60,7 @@ export function toReportSummary(rep: ReportLike): CoachingReportSummary {
               (click)="onGenerateReport()"
               [disabled]="generating() || !player()"
             >
-              {{ generating() ? language.text('Generando informe...', 'Generating report...') : language.text('⚡ Generar Nuevo Informe', '⚡ Generate new report') }}
+              {{ generating() ? language.text('Generando informe...', 'Generating report...') : language.text('Generar Nuevo Informe', 'Generate new report') }}
             </button>
           </div>
         </div>
@@ -88,8 +88,26 @@ export function toReportSummary(rep: ReportLike): CoachingReportSummary {
       </app-bento-card>
 
       <!-- Progression Overview -->
-      @if (progression()) {
+      @if (progression(); as progress) {
         <app-bento-card span="full" [title]="language.text('Progresión Táctica Histórica', 'Tactical progress')" [subtitle]="language.text('Evolución en el tiempo', 'Changes over time')">
+          <div class="nt-metrics">
+            @for (metric of [progress.kd_metric, progress.win_rate_metric, progress.headshot_metric]; track $index) {
+              @if (metric) {
+                <div>
+                  <span>{{ $index === 0 ? 'K/D' : $index === 1 ? language.text('Victorias','Win rate') : language.text('Tiros a la cabeza','Headshots') }}</span>
+                  <strong>{{ metric.current === null ? '—' : metric.current + ($index === 0 ? '' : '%') }}</strong>
+                  @if (metric.current !== null && metric.historical_avg !== null && metric.trend !== 'insufficient_data' && (metric.data_points?.length ?? 0) > 1) {
+                    <small>{{ language.text('Media histórica', 'Historical average') }} · {{ metric.historical_avg }}{{ $index === 0 ? '' : '%' }}</small>
+                    <span class="nt-trend" [attr.data-trend]="metric.trend">
+                      {{ metric.trend === 'improving' ? language.text('↗ Al alza','↗ Rising') : metric.trend === 'declining' ? language.text('↘ A la baja','↘ Falling') : language.text('→ Estable','→ Stable') }}
+                    </span>
+                  } @else {
+                    <small>{{ language.text('Sin comparación suficiente','Not enough data to compare') }}</small>
+                  }
+                </div>
+              }
+            }
+          </div>
           <div class="progression-container">
             <p><strong>{{ language.text('Jugador:', 'Player:') }}</strong> {{ progression()?.game_name }}#{{ progression()?.tag_line }}</p>
             <p><strong>{{ language.text('Tendencia global:', 'Overall trend:') }}</strong> {{ progression()?.trajectory_narrative || progression()?.overall_trend || language.text('Sin datos de tendencia suficientes.', 'Not enough data for a trend.') }}</p>

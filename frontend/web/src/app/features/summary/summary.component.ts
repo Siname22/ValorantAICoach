@@ -1,3 +1,4 @@
+import { TacticalTabsDirective } from '../../shared/ui/tactical-tabs.directive';
 import { I18N_ES } from '../../core/i18n/es';
 import { I18N_EN } from '../../core/i18n/en';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, linkedSignal, OnInit, signal, untracked } from '@angular/core';
@@ -19,18 +20,37 @@ import {
 @Component({
   selector: 'app-summary',
   standalone: true,
-  imports: [FormsModule, BentoCardComponent, ScrollableTableDirective],
+  imports: [TacticalTabsDirective, FormsModule, BentoCardComponent, ScrollableTableDirective],
   template: `
     <div class="bento-grid">
       <!-- 1. Hero Card (Full Width): H1 + Search Form (role="search") -->
       <app-bento-card span="full" customId="hero-heading">
         <div class="hero-content">
+          <div class="nt-label">{{ language.text('Resumen competitivo','Competitive overview') }}</div>
           <h1 id="hero-heading" class="hero-title">
+            @if (playerProfile(); as profile) {
+              {{ profile.game_name }}<wbr><span class="highlight-lime nt-tag">#{{ profile.tag_line }}</span>
+            } @else {
             {{ i18n.hero.titlePrefix }}
             <span class="highlight-lime">{{ i18n.hero.titleHighlight }}</span>
             {{ i18n.hero.titleSuffix }}
+            }
           </h1>
 
+          @if (playerProfile(); as player) {
+            <div class="nt-profile">
+              @if (player.rank_name || player.rank_tier) {
+                <span class="nt-badge">{{ player.rank_name || player.rank_tier }}</span>
+              }
+              @if (player.region) { <span>{{ player.region.toUpperCase() }}</span> }
+              <span>{{ matches().length }} {{ language.text('partidas disponibles','available matches') }}</span>
+            </div>
+          } @else {
+            <p class="nt-lead">{{ language.text('Elige tu región y consulta el perfil vinculado a tu cuenta.', 'Choose your region and look up the profile linked to your account.') }}
+              @if (!signedIn()) {
+                <a class="nt-start" href="/cuenta#panel-auth">{{ language.text('Inicia sesión o regístrate', 'Sign in or register') }} →</a>
+              }</p>
+          }
           <form class="hero-search-form" role="search" (ngSubmit)="onSearch()">
             <div class="input-field">
               <label for="riot-id-search" class="input-label">
@@ -86,6 +106,9 @@ import {
             }
           </form>
 
+          @if (loading()) {
+            <p class="nt-busy" role="status">{{ i18n.hero.searching }}</p>
+          }
           @if (errorMessage()) {
             <p class="search-error" role="alert" aria-live="polite">
               {{ errorMessage() }}
@@ -112,6 +135,11 @@ import {
         <div class="metric-display">
           <span class="featured-number">{{ calculatedAcs() !== null ? calculatedAcs() : '—' }}</span>
           @if (calculatedAcs() !== null) {
+            <div class="nt-chart" aria-hidden="true">
+              @for (bar of acsBars(); track $index) {
+                <div><small>{{ bar.value }}</small><i [style.height.%]="bar.height"></i></div>
+              }
+            </div>
             <div class="metric-diff" [attr.aria-label]="language.text('Media basada en partidas analizadas', 'Average of analyzed matches')">
               <span class="diff-tag">{{ language.text('Calculado con partidas disponibles', 'Based on available matches') }}</span>
             </div>
@@ -132,7 +160,7 @@ import {
           <ol class="plan-list" [attr.aria-label]="language.text('Pasos de mejora recomendados por el coach', 'Steps recommended by the coach')">
             @for (item of latestPlanItems(); track item.title) {
               <li class="plan-item">
-                <strong>{{ item.title }}:</strong> {{ item.description }}
+                <strong>{{ item.title }}</strong> {{ item.description }}
               </li>
             }
           </ol>
@@ -147,12 +175,13 @@ import {
         [subtitle]="i18n.bento.economyCard.subtitle"
       >
         <div class="economy-container">
-          <div class="economy-view-switch" role="tablist" [attr.aria-label]="language.text('Modo de visualización económica', 'Economy view')">
+          <div class="economy-view-switch" role="tablist" appTacticalTabs [attr.aria-label]="language.text('Modo de visualización económica', 'Economy view')">
             <button
               type="button"
               role="tab"
               [attr.aria-selected]="economyMode() === 'trend'"
               id="tab-econ-trend"
+              [attr.tabindex]="economyMode() === 'trend' ? 0 : -1"
               aria-controls="panel-econ-chart"
               class="econ-tab-btn"
               [class.active]="economyMode() === 'trend'"
@@ -165,6 +194,7 @@ import {
               role="tab"
               [attr.aria-selected]="economyMode() === 'rounds'"
               id="tab-econ-rounds"
+              [attr.tabindex]="economyMode() === 'rounds' ? 0 : -1"
               aria-controls="panel-econ-chart"
               class="econ-tab-btn"
               [class.active]="economyMode() === 'rounds'"
@@ -208,8 +238,8 @@ import {
                 @for (m of matches(); track m.match_id) {
                   <tr>
                     <th scope="row">
-                      <span [class.text-victory]="m.result === 'Victory'" [class.text-defeat]="m.result !== 'Victory'">
-                        {{ m.result === 'Victory' ? i18n.bento.matchesCard.victory : i18n.bento.matchesCard.defeat }}
+                      <span [class.text-victory]="m.result === 'Victory'" [class.text-defeat]="m.result === 'Defeat'">
+                        {{ language.matchResult(m.result) }}
                       </span>
                     </th>
                     <td>{{ m.map_name }}</td>
@@ -264,11 +294,11 @@ import {
           type="button"
           class="upload-zone-btn"
           (click)="fileInput.click()"
-          [attr.aria-label]="language.text('Abrir selector para subir captura de pantalla del marcador', 'Browse for a scoreboard screenshot to upload')"
+
         >
-          <div class="upload-prompt" aria-hidden="true">
-            <span class="upload-icon">📷</span>
-            <span class="upload-text">{{ i18n.bento.uploadCard.subtitle }}</span>
+          <div class="upload-prompt">
+            <span class="upload-icon" aria-hidden="true"></span>
+            <span class="upload-text">{{ i18n.bento.uploadCard.button }}</span>
             <span class="upload-subtext">{{ i18n.bento.uploadCard.formats }}</span>
           </div>
           @if (uploadedFileName()) {
@@ -559,6 +589,7 @@ export class SummaryComponent implements OnInit {
   private readonly api = inject(ApiClientService);
   private readonly activePlayer = inject(ActivePlayerService);
   private readonly token = inject(TokenService);
+  readonly signedIn = computed(() => Boolean(this.token.currentToken()) && !this.token.isExpired());
   private observedVersion = this.activePlayer.version();
   private observedToken = this.token.currentToken();
 
@@ -630,6 +661,14 @@ export class SummaryComponent implements OnInit {
     return rounds > 0 ? Math.round(score / rounds) : null;
   }
 
+  // Same measurements and row order as the accessible match table below.
+  readonly acsBars = computed(() => {
+    const values = this.matches().map(m => this.matchAcs(m))
+      .filter((n): n is number => n !== null).slice(0, 6);
+    const top = Math.max(1, ...values);
+    return values.map(value => ({ value, height: 72 * value / top }));
+  });
+
   calculatedAcs(): number | null {
     const acsValues = this.matches()
       .map((match) => this.matchAcs(match))
@@ -656,7 +695,7 @@ export class SummaryComponent implements OnInit {
     const m = this.matches();
     if (m.length > 0) {
       const last = m[0];
-      return this.language.text(`Última partida registrada en ${last.map_name} con ${last.agent_name} (${last.result}). No hay telemetría económica por ronda disponible aquí.`, `Last match on ${last.map_name} with ${last.agent_name} (${last.result}). No round-by-round economy data available.`);
+      return this.language.text(`Última partida registrada en ${last.map_name} con ${last.agent_name} (${this.language.matchResult(last.result)}). No hay telemetría económica por ronda disponible aquí.`, `Last match on ${last.map_name} with ${last.agent_name} (${this.language.matchResult(last.result)}). No round-by-round economy data available.`);
     }
     return this.language.text('No hay datos de rondas disponibles para la última partida. Juega una partida o sube un marcador para visualizar la evolución económica.', 'No round data available for the latest match. Play a match or upload a scoreboard to view economy trends.');
   });

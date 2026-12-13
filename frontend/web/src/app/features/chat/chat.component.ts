@@ -38,6 +38,7 @@ import { ChatSessionService } from './chat-session.service';
             }
           </div>
         }
+        <p class="nt-note">{{ language.text('Usa el chat después de jugar. Contrasta las sugerencias con los datos del informe y evita compartir información personal.', 'Use chat after a match. Check suggestions against your report and avoid sharing personal information.') }}</p>
         <ol class="messages" [attr.aria-label]="language.text('Mensajes del chat', 'Chat messages')" aria-live="polite">
           @for (message of session.messages(); track $index) {
             <li [class.assistant]="message.role === 'assistant'">

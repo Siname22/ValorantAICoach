@@ -1,3 +1,4 @@
+import { TacticalTabsDirective } from '../../shared/ui/tactical-tabs.directive';
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -11,7 +12,7 @@ import { LinkedAccountResponse, TokenResponse, UserResponse } from '../../core/a
 @Component({
   selector: 'app-account',
   standalone: true,
-  imports: [FormsModule, BentoCardComponent],
+  imports: [TacticalTabsDirective, FormsModule, BentoCardComponent],
   template: `
     <div class="account-page">
       <app-bento-card span="full" customId="account-title">
@@ -72,6 +73,7 @@ import { LinkedAccountResponse, TokenResponse, UserResponse } from '../../core/a
 
             <!-- Form to Link a new Riot Account -->
             <form class="link-form" (ngSubmit)="linkNewAccount()">
+              <p class="nt-note">{{ language.text('Vincula solo tu propio perfil. Elige la región correspondiente en Resumen para iniciar el análisis. La vinculación no verifica tu identidad con Riot.', 'Link only your own profile. Choose its region in Overview to start your analysis. Linking does not verify your identity with Riot.') }}</p>
               <h2 class="link-form-title">{{ language.text('Vincular nuevo Riot ID', 'Link another Riot ID') }}</h2>
               <div class="form-row">
                 <div class="input-field">
@@ -224,13 +226,19 @@ import { LinkedAccountResponse, TokenResponse, UserResponse } from '../../core/a
       } @else {
         <!-- Auth Tabs: Login / Register -->
         <div class="auth-grid">
+          <aside class="nt-access">
+            <span class="nt-label">SINAME // AI COACH</span>
+            <h2>{{ language.text('Tu próxima sesión empieza aquí.', 'Your next session starts here.') }}</h2>
+            <p>{{ language.text('Accede con tu cuenta de SiNaMe. El inicio de sesión con Riot (RSO) sigue pendiente.', 'Use your SiNaMe account. Riot Sign On (RSO) is pending.') }}</p>
+          </aside>
           <app-bento-card [title]="isRegisterMode() ? i18n.auth.registerTitle : i18n.auth.loginTitle">
-            <div class="auth-tabs" role="tablist" [attr.aria-label]="language.text('Opciones de autenticación', 'Sign-in options')">
+            <div class="auth-tabs" role="tablist" appTacticalTabs [attr.aria-label]="language.text('Opciones de autenticación', 'Sign-in options')">
               <button
                 type="button"
                 role="tab"
                 [attr.aria-selected]="!isRegisterMode()"
                 id="tab-login"
+                [attr.tabindex]="!isRegisterMode() ? 0 : -1"
                 aria-controls="panel-auth"
                 class="tab-btn"
                 [class.active]="!isRegisterMode()"
@@ -243,6 +251,7 @@ import { LinkedAccountResponse, TokenResponse, UserResponse } from '../../core/a
                 role="tab"
                 [attr.aria-selected]="isRegisterMode()"
                 id="tab-register"
+                [attr.tabindex]="isRegisterMode() ? 0 : -1"
                 aria-controls="panel-auth"
                 class="tab-btn"
                 [class.active]="isRegisterMode()"
@@ -254,6 +263,7 @@ import { LinkedAccountResponse, TokenResponse, UserResponse } from '../../core/a
 
             <form
               id="panel-auth"
+              ngNativeValidate
               role="tabpanel"
               [attr.aria-labelledby]="isRegisterMode() ? 'tab-register' : 'tab-login'"
               (ngSubmit)="onSubmit()"
@@ -281,8 +291,12 @@ import { LinkedAccountResponse, TokenResponse, UserResponse } from '../../core/a
                   [(ngModel)]="password"
                   class="form-input"
                   required
-                  autocomplete="current-password"
+                  [attr.autocomplete]="isRegisterMode() ? 'new-password' : 'current-password'"
+                  [attr.aria-describedby]="isRegisterMode() ? 'password-policy' : null"
                 />
+                @if (isRegisterMode()) {
+                  <small id="password-policy">{{ language.text('Usa entre 8 y 128 caracteres.', 'Use 8 to 128 characters.') }}</small>
+                }
               </div>
 
               @if (errorMessage()) {
