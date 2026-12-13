@@ -1087,6 +1087,9 @@ app-reports .report-placeholder {
   color: var(--nt-cyan);
   font-weight: 600;
 }
+.nt-preview[open] > summary {
+  margin-bottom: 12px;
+}
 .nt-preview summary:focus-visible {
   outline: 3px solid var(--color-focus);
 }

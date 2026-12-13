@@ -73,6 +73,14 @@ test('Guests can inspect the static coaching example without requesting player d
   await preview.locator('summary').focus();
   await page.keyboard.press('Enter');
   await expect(preview.locator('ol')).toContainText('27 bajas');
+  const focusClearance = await preview.evaluate(panel => {
+    const toggle = panel.querySelector('summary')!;
+    const title = panel.querySelector('h2')!;
+    const style = getComputedStyle(toggle);
+    return title.getBoundingClientRect().top - toggle.getBoundingClientRect().bottom
+      - parseFloat(style.outlineOffset) - parseFloat(style.outlineWidth);
+  });
+  expect(focusClearance).toBeGreaterThan(0);
   await page.locator('[data-lang="en"]').click();
   await expect(preview.locator('ol')).toContainText('27 kills');
   await expect(preview.locator('p')).toContainText('Never enter your Riot password');
