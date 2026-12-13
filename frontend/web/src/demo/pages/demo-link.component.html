@@ -1,0 +1,17 @@
+<div class="demo-stack" data-testid="demo-link-page">
+  <header class="demo-page-header">
+    <span class="eyebrow">{{ i18n.pick('Step 02 / 07 · Linking', 'Paso 02 / 07 · Vínculo') }}</span>
+    <h1>{{ i18n.pick('Linking by consent', 'Vinculación voluntaria') }}</h1>
+    <p>{{ i18n.pick('Riot Sign On (RSO) is planned and pending approval. This example does not open a login, request credentials or connect an account.', 'Riot Sign On (RSO) está previsto y pendiente de aprobación. Este ejemplo no abre una sesión, solicita credenciales ni conecta una cuenta.') }}</p>
+  </header>
+  <div class="notice"><strong>{{ i18n.pick('Illustration only · RSO inactive','Solo ilustración · RSO inactivo') }}</strong></div>
+<ol class="panels three">
+  <li><span class="index">01</span><h2>{{i18n.pick('Request access','Solicitar acceso')}}</h2><p>{{i18n.pick('A player would first sign in to their private SiNaMe account and choose whether to link their profile.','El jugador iniciaría sesión en su cuenta privada de SiNaMe y decidiría si quiere vincular su perfil.')}}</p></li>
+  <li><span class="index">02</span><h2>{{i18n.pick('Authorize with Riot','Autorizar con Riot')}}</h2><p>{{i18n.pick('Riot would handle sign-in and request explicit permission. SiNaMe would never ask for your Riot password.','Riot gestionaría el acceso y pediría permiso explícito. SiNaMe nunca solicitaría tu contraseña de Riot.')}}</p></li>
+  <li><span class="index">03</span><h2>{{i18n.pick('Confirm profile','Confirmar perfil')}}</h2><p>{{i18n.pick('After verification the owner could review their matches and later unlink the profile in account settings.','Tras la verificación, el titular podría revisar sus partidas y desvincular el perfil desde los ajustes.')}}</p></li>
+</ol>
+  <div class="step-actions">
+    <a class="demo-btn demo-btn--ghost" routerLink="/demo"><span aria-hidden="true">←</span> {{ i18n.pick('Back','Atrás') }}</a>
+    <a class="demo-btn demo-btn--primary" routerLink="/demo/perfil" data-testid="demo-next-profile">{{i18n.pick('Next · Profile','Siguiente · Perfil')}} <span aria-hidden="true">→</span></a>
+  </div>
+</div>

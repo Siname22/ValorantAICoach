@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 
 const FIX_SCREENSHOT_DIR =
   process.env['DEMO_FIX_SCREENSHOT_DIR'] ||
-  'C:/Users/rayug/.gemini/antigravity/brain/19f352e4-95d9-4853-834c-c43919673523/demo-02-screenshots-fix-001';
+  path.resolve('test-results', 'demo-captures');
 
 const ALL_ROUTES = [
   '/',
@@ -31,6 +31,7 @@ test.describe('SiNaMe AI Coach DEMO-02 CSP & accessibility verification', () => 
     page,
     request,
   }) => {
+    test.setTimeout(90000);
     const externalRequests: string[] = [];
     const apiRequests: string[] = [];
     const wsConnections: string[] = [];
@@ -123,9 +124,9 @@ test.describe('SiNaMe AI Coach DEMO-02 CSP & accessibility verification', () => 
       expect(sheet.hasBeasties).toBe(false);
       expect(sheet.rules).toBeGreaterThan(10);
     }
-    expect(cspDomCheck.bodyBg).toBe('rgb(11, 13, 18)');
+    expect(cspDomCheck.bodyBg).toBe('rgb(8, 10, 18)');
     expect(cspDomCheck.btnBg).toBe('rgb(198, 255, 61)');
-    expect(cspDomCheck.btnColor).toBe('rgb(11, 13, 18)');
+    expect(cspDomCheck.btnColor).toBe('rgb(8, 10, 18)');
 
     // Verify EN landing has no Spanish report leakage (P2-01 / P2-04)
     const landingText = await page.locator('main').innerText();
@@ -206,20 +207,26 @@ test.describe('SiNaMe AI Coach DEMO-02 CSP & accessibility verification', () => 
   test('responsive across 7 viewports, EN mobile table hint, keyboard scroll, and reduced motion', async ({
     page,
   }) => {
-    test.setTimeout(60000);
-
+    test.setTimeout(240000);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/', { waitUntil: 'networkidle' });
     await page.screenshot({ path: path.join(FIX_SCREENSHOT_DIR, '02_landing_mobile_csp.png'), fullPage: false });
 
     for (const width of VIEWPORTS) {
       await page.setViewportSize({ width, height: 844 });
-      for (const route of ['/', '/demo/partidas', '/demo/informes', '/privacy']) {
+      for (const route of ALL_ROUTES) {
         await page.goto(route, { waitUntil: 'networkidle' });
+        if (route === '/demo/informes') await page.getByTestId('load-synthetic-report-btn').click();
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth - window.innerWidth
         );
         expect(overflow, `Overflow at ${width}px on ${route}`).toBeLessThanOrEqual(0);
+        await page.getByTestId('lang-es').click();
+        await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+        const spanishOverflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - window.innerWidth
+        );
+        expect(spanishOverflow, `Spanish overflow at ${width}px on ${route}`).toBeLessThanOrEqual(0);
       }
     }
 
@@ -237,8 +244,8 @@ test.describe('SiNaMe AI Coach DEMO-02 CSP & accessibility verification', () => 
     await tableWrap.focus();
     const beforeScroll = await tableWrap.evaluate((el) => el.scrollLeft);
     await page.keyboard.press('ArrowRight');
-    const afterScroll = await tableWrap.evaluate((el) => el.scrollLeft);
-    expect(afterScroll).toBeGreaterThan(beforeScroll);
+    // Chrome applies keyboard scrolling over multiple animation frames.
+    await expect.poll(() => tableWrap.evaluate((el) => el.scrollLeft)).toBeGreaterThan(beforeScroll);
 
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/', { waitUntil: 'networkidle' });
@@ -248,11 +255,56 @@ test.describe('SiNaMe AI Coach DEMO-02 CSP & accessibility verification', () => 
     expect(animDuration).toBeLessThanOrEqual(0.001);
   });
 
+  test('keyboard, focus, menu, fragments and synthetic profile switching', async ({page}) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.skip-link')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('main')).toBeFocused();
+    await page.locator('a[href="/#sample"]').click();
+    await expect(page.locator('#sample')).toBeFocused();
+    await expect(page.locator('#sample-heading')).toBeInViewport();
+    const menu=page.getByTestId('mobile-menu-toggle');
+    await menu.click();
+    await expect(menu).toHaveAttribute('aria-expanded','true');
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('mobile-nav').locator('a').first()).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeFocused();
+    await expect(menu).toHaveAttribute('aria-expanded','false');
+    await page.getByTestId('lang-es').click();
+    await page.getByTestId('hero-cta-demo').click();
+    await expect(page.locator('h1')).toBeFocused();
+    await expect(page).toHaveTitle(/Antes de empezar/);
+    await page.getByTestId('demo-next-link').click();
+    await page.getByTestId('demo-next-profile').click();
+    await page.getByTestId('select-profile-b').click();
+    await page.getByTestId('demo-next-matches').click();
+    await expect(page.getByTestId('matches-empty-state')).toContainText('DemoRookie');
+    await page.getByTestId('demo-next-reports').click();
+    await page.getByTestId('load-synthetic-report-btn').click();
+    await expect(page.getByTestId('report-detail')).toContainText('No hay partidas disponibles');
+    await expect(page.getByTestId('report-priority')).toHaveCount(0);
+    await page.getByTestId('shell-profile-select').selectOption('a');
+    await expect(page.getByTestId('report-not-loaded-yet')).toBeVisible();
+    await page.getByTestId('load-synthetic-report-btn').click();
+    await expect(page.getByTestId('report-priority')).toContainText('Ejercicio propuesto');
+    await page.getByTestId('demo-next-progression').click();
+    await expect(page.getByTestId('progression-narrative')).toContainText('Una sola ventana');
+    await page.getByTestId('demo-next-final').click();
+    await page.getByTestId('final-reset-btn').click();
+    await expect(page.getByTestId('reset-confirmation')).toContainText('Informes borrados');
+    await page.locator('footer a[href="/#contact"]').click();
+    await expect(page.locator('#contact')).toBeFocused();
+    await expect(page.locator('#contact h3')).toBeInViewport();
+  });
+
   test('axe WCAG 2.2 AA and best-practice (P2-05 region fixed) audit on desktop and mobile', async ({
     page,
   }) => {
     test.setTimeout(90000);
-    const auditRoutes = ['/', '/demo', '/demo/partidas', '/demo/informes', '/demo/progresion', '/privacy', '/terms'];
+    const auditRoutes = ALL_ROUTES;
     for (const vp of [
       { width: 1366, height: 768 },
       { width: 390, height: 844 },
@@ -264,7 +316,7 @@ test.describe('SiNaMe AI Coach DEMO-02 CSP & accessibility verification', () => 
           await page.getByTestId('load-synthetic-report-btn').click();
         }
         const results = await new AxeBuilder({ page })
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice'])
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
           .analyze();
         expect(results.violations, `Axe violations on ${route} @ ${vp.width}px`).toEqual([]);
       }

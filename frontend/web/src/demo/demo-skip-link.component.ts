@@ -22,7 +22,7 @@ export class DemoSkipLinkComponent {
         mainEl.setAttribute('tabindex', '-1');
       }
       mainEl.focus();
-      mainEl.scrollIntoView({ behavior: 'smooth' });
+      mainEl.scrollIntoView({ behavior: 'instant' });
     }
   }
 }

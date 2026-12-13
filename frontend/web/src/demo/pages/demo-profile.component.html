@@ -1,0 +1,23 @@
+<div class="demo-stack" data-testid="demo-profile-page">
+  <header class="demo-page-header">
+    <span class="eyebrow">{{ i18n.pick('Step 03 / 07 · Profile', 'Paso 03 / 07 · Perfil') }}</span>
+    <h1>{{ i18n.pick('Choose a profile', 'Elige un perfil') }}</h1>
+    <p>{{ i18n.pick('Both profiles are fictional. Switching profiles closes the current report.', 'Ambos perfiles son ficticios. Al cambiar de perfil se cierra el informe actual.') }}</p>
+  </header>
+  <div class="panels profiles">
+  @for (key of profileKeys; track key) {
+    <article [attr.data-testid]="'persona-card-'+key" [class.chosen]="state.activeKey() === key">
+      <div class="profile-head"><span class="avatar" aria-hidden="true">{{key}}</span><span class="tag">{{key==='a'?'EU':'NA'}}</span></div>
+      <h2>{{key==='a'?'DemoAgent#DEMO1':'DemoRookie#DEMO2'}}</h2>
+      <p>{{key==='a'?i18n.pick('5 matches · One training focus','5 partidas · Una prioridad'):i18n.pick('0 matches · No recommendation','0 partidas · Sin recomendación')}}</p>
+      <button type="button" class="demo-btn demo-btn--ghost" (click)="choose(key)" [attr.aria-pressed]="state.activeKey()===key" [attr.data-testid]="'select-profile-'+key">
+        {{state.activeKey()===key?i18n.pick('✓ Selected','✓ Seleccionado'):i18n.pick('Select profile','Elegir perfil')}}
+      </button>
+    </article>
+  }
+</div>
+  <div class="step-actions">
+    <a class="demo-btn demo-btn--ghost" routerLink="/demo/vinculo"><span aria-hidden="true">←</span> {{ i18n.pick('Back','Atrás') }}</a>
+    <a class="demo-btn demo-btn--primary" routerLink="/demo/partidas" data-testid="demo-next-matches">{{i18n.pick('Next · Matches','Siguiente · Partidas')}} <span aria-hidden="true">→</span></a>
+  </div>
+</div>

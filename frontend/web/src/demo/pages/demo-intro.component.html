@@ -1,0 +1,16 @@
+<div class="demo-stack" data-testid="demo-intro-page">
+  <header class="demo-page-header">
+    <span class="eyebrow">{{ i18n.pick('Step 01 / 07 · Start', 'Paso 01 / 07 · Inicio') }}</span>
+    <h1>{{ i18n.pick('A short briefing', 'Antes de empezar') }}</h1>
+    <p>{{ i18n.pick('See how five scores become a practice plan. Switch profiles at any step to see how the coach handles missing data.', 'Descubre cómo cinco marcadores se convierten en un plan de práctica. Cambia de perfil en cualquier paso para ver qué ocurre si faltan datos.') }}</p>
+  </header>
+  <div class="panels three">
+  <article><span class="index">A</span><h2>{{i18n.pick('With history','Con historial')}}</h2><p>{{i18n.pick('DemoAgent played five competitive matches. Open a report to see how the coach links its recommendation to specific games.','DemoAgent jugó cinco partidas competitivas. Abre el informe para ver qué partidas respaldan la recomendación.')}}</p></article>
+  <article><span class="index">B</span><h2>{{i18n.pick('Without history','Sin historial')}}</h2><p>{{i18n.pick('DemoRookie has no matches to review. The coach leaves the training plan empty and explains why.','DemoRookie no tiene partidas para revisar. El entrenador deja el plan vacío y explica el motivo.')}}</p></article>
+  <article><span class="index" aria-hidden="true">↺</span><h2>{{i18n.pick('Start fresh','Empezar de cero')}}</h2><p>{{i18n.pick('Reset at any time. This walkthrough runs in memory, without registration, a live account or external APIs.','Reinicia cuando quieras. El recorrido funciona en memoria, sin registro, cuenta real ni API externas.')}}</p></article>
+</div>
+  <div class="step-actions">
+    <a class="demo-btn demo-btn--ghost" routerLink="/"><span aria-hidden="true">←</span> {{ i18n.pick('Back','Atrás') }}</a>
+    <a class="demo-btn demo-btn--primary" routerLink="/demo/vinculo" data-testid="demo-next-link">{{i18n.pick('Next · Linking','Siguiente · Vínculo')}} <span aria-hidden="true">→</span></a>
+  </div>
+</div>

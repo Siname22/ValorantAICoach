@@ -1,0 +1,23 @@
+<div class="demo-stack" data-testid="demo-progression-page">
+  <header class="demo-page-header">
+    <span class="eyebrow">{{ i18n.pick('Step 06 / 07 · Progression', 'Paso 06 / 07 · Progresión') }}</span>
+    <h1>{{ i18n.pick('What changed?', '¿Qué ha cambiado?') }}</h1>
+    <p>{{ i18n.pick('A comparison needs two separate groups of matches. Reopening the same report adds no new evidence.', 'Para comparar hacen falta dos grupos distintos de partidas. Abrir el mismo informe no aporta información nueva.') }}</p>
+  </header>
+  @if(state.progression(); as prog){
+  <div class="panels three progression">
+    <article><h2>{{i18n.pick('Matches analyzed','Partidas analizadas')}}</h2><b>{{prog.total_matches_analyzed}}</b></article>
+    <article><h2>{{i18n.pick('Resolved focus areas','Prioridades resueltas')}}</h2><b>{{prog.resolved_focus_areas?.length ?? 0}}</b></article>
+    <article><h2>{{i18n.pick('Overall trend','Tendencia global')}}</h2><p>{{i18n.pick('Not enough data','Sin datos suficientes')}}</p><strong data-testid="progression-trend">{{prog.overall_trend}}</strong></article>
+  </div>
+  <div class="notice"><strong data-testid="progression-narrative">{{narrativeText(prog.trajectory_narrative)}}</strong>
+    <p>{{i18n.pick('K/D trend','Tendencia K/D')}} · {{prog.kd_metric.trend}}</p>
+  </div>
+  <div class="panels"><article><h2>{{i18n.pick('Separate samples','Muestras independientes')}}</h2><p>{{i18n.pick('Use matches from a new time window before evaluating a change. Reusing the same matches would distort the comparison.','Usa partidas de otro periodo para evaluar un cambio. Repetir las mismas partidas distorsionaría la comparación.')}}</p></article>
+  <article><h2>{{i18n.pick('What the data cannot show','Límites de los datos')}}</h2><p>{{i18n.pick('A scoreboard alone cannot establish decision quality, communication or round-by-round economy.','El marcador por sí solo no permite evaluar las decisiones, la comunicación ni la economía de cada ronda.')}}</p></article></div>
+}
+  <div class="step-actions">
+    <a class="demo-btn demo-btn--ghost" routerLink="/demo/informes"><span aria-hidden="true">←</span> {{ i18n.pick('Back','Atrás') }}</a>
+    <a class="demo-btn demo-btn--primary" routerLink="/demo/final" data-testid="demo-next-final">{{i18n.pick('Next · Finish','Siguiente · Final')}} <span aria-hidden="true">→</span></a>
+  </div>
+</div>

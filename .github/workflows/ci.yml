@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, develop, 'codex/**', 'feature/**', 'antigravity/**']
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, 'antigravity/riot-demo-02']
   workflow_dispatch:
 
 permissions:
@@ -213,10 +213,38 @@ jobs:
         run: npm run test
       - name: Build production Angular bundle
         run: npm run build
+      - name: Build static demo and verify separation from the normal app
+        run: |
+          npm run build:demo
+          node scripts/check-demo-bundles.mjs
+      - name: Check static demo Nginx routing and headers
+        shell: bash
+        run: |
+          docker run -d --name demo-nginx -p 127.0.0.1:4206:8080 \
+            -v "$PWD/dist/siname-demo-02/browser:/usr/share/nginx/html:ro" \
+            -v "$GITHUB_WORKSPACE/docker/nginx-demo-02.conf:/etc/nginx/conf.d/default.conf:ro" \
+            nginx:1.27-alpine
+          trap 'docker logs demo-nginx; docker rm -f demo-nginx' EXIT
+          base=http://127.0.0.1:4206
+          curl -fsS --retry 10 --retry-delay 1 --retry-all-errors "$base/demo/informes" -o demo-index.html
+          cmp dist/siname-demo-02/browser/index.html demo-index.html
+          for route in /demo/informes /assets/siname-mark.svg /riot.txt; do
+            curl -sSI "$base$route" > demo-headers.txt
+            grep -i "^Content-Security-Policy: .*script-src 'self'; .*connect-src 'none';" demo-headers.txt
+            grep -i '^X-Content-Type-Options: nosniff' demo-headers.txt
+          done
+          grep -i '^Content-Type: text/plain' demo-headers.txt
+          grep -i '^Cache-Control: no-store' demo-headers.txt
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$base/riot.txt")" = 404
+          curl -fsSI "$base/assets/siname-mark.svg" | grep -i '^Cache-Control: no-cache'
       - name: Install Playwright Chromium browser
         run: npx playwright install chromium
       - name: Run Playwright E2E and WCAG 2.2 AA accessibility suite
         run: npm run e2e
+      - name: Verify static demo, CSP, responsive layout and accessibility
+        env:
+          PLAYWRIGHT_CHANNEL: chromium
+        run: npm run e2e:demo
       - name: Upload Playwright report on failure
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
