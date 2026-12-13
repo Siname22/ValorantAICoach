@@ -1,0 +1,30 @@
+* {box-sizing:border-box}
+body {margin:auto;max-width:1200px;background:var(--nt-grid),var(--nt-ink);background-size:38px 38px;color:var(--color-text-primary);font:16px/1.5 var(--font-family-body);padding:4vw}
+header,form {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header {padding-bottom:24px;border-bottom:1px solid var(--color-border);margin-bottom:32px}
+header a {margin-left:auto}
+a {display:block;color:var(--nt-cyan);padding:10px 0}
+main {display:grid;grid-template-columns:180px 1fr;gap:28px}
+h1,h2,h3,strong {font-family:var(--font-family-display)}
+h1 {font-size:clamp(30px,6vw,72px);line-height:1;margin:12px 0 32px}
+section {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+article,dialog {background:var(--nt-panel);color:inherit;border:1px solid var(--color-border);border-radius:16px;box-shadow:var(--nt-shadow);padding:22px}
+small,b {color:var(--nt-lime)}
+small {font:600 14px var(--nt-mono)}
+span {display:inline-block;background:var(--nt-raised);color:var(--nt-violet);padding:4px 12px;border-radius:20px}
+table,label,input,progress,meter {width:100%;display:block}
+table {display:table;text-align:left}
+caption {text-align:left;color:var(--color-text-secondary)}
+td,th {border-bottom:1px solid var(--color-border);padding:6px}
+progress,meter {accent-color:var(--nt-lime);margin:12px 0;height:18px}
+button,input {background:var(--nt-raised);color:inherit;border:1px solid var(--color-border-input);padding:10px 16px;min-height:44px;font:inherit;border-radius:8px}
+button {cursor:pointer;font-weight:600}
+button:hover {border-color:var(--nt-cyan)}
+:focus-visible {outline:3px solid var(--color-focus);outline-offset:3px}
+.primary {background:var(--nt-lime);color:var(--nt-ink)}
+.danger {color:var(--color-status-defeat)}
+.risk {color:var(--color-focus)}
+dialog::backdrop {background:#080a12cc}
+.skeleton {height:40px;background:repeating-linear-gradient(var(--nt-raised) 0 14px,transparent 14px 22px)}
+#menu {display:none}
+@media(max-width:760px){main{grid-template-columns:100%}#menu{display:block}#menu[aria-expanded=false]+div{display:none}}

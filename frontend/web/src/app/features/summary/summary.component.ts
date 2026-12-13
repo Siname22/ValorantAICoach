@@ -1,8 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, OnInit, signal, untracked } from '@angular/core';
+import { TacticalTabsDirective } from '../../shared/ui/tactical-tabs.directive';
+import { I18N_ES } from '../../core/i18n/es';
+import { I18N_EN } from '../../core/i18n/en';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, linkedSignal, OnInit, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { BentoCardComponent } from '../../shared/ui/bento-card/bento-card.component';
 import { ScrollableTableDirective } from '../../shared/ui/scrollable-table.directive';
-import { I18N_ES } from '../../core/i18n/es';
+import { LanguageService } from '../../core/i18n/language.service';
 import { ApiClientService } from '../../core/api/api-client.service';
 import { formatRateLimitMessage, formatUnavailableMessage } from '../../core/api/api-error.util';
 import { ActivePlayerService, parseRiotId } from '../../core/player/active-player.service';
@@ -17,18 +20,50 @@ import {
 @Component({
   selector: 'app-summary',
   standalone: true,
-  imports: [FormsModule, BentoCardComponent, ScrollableTableDirective],
+  imports: [TacticalTabsDirective, FormsModule, BentoCardComponent, ScrollableTableDirective],
   template: `
     <div class="bento-grid">
       <!-- 1. Hero Card (Full Width): H1 + Search Form (role="search") -->
       <app-bento-card span="full" customId="hero-heading">
         <div class="hero-content">
+          <div class="nt-label">{{ language.text('Resumen competitivo','Competitive overview') }}</div>
           <h1 id="hero-heading" class="hero-title">
+            @if (playerProfile(); as profile) {
+              {{ profile.game_name }}<wbr><span class="highlight-lime nt-tag">#{{ profile.tag_line }}</span>
+            } @else {
             {{ i18n.hero.titlePrefix }}
             <span class="highlight-lime">{{ i18n.hero.titleHighlight }}</span>
             {{ i18n.hero.titleSuffix }}
+            }
           </h1>
 
+          @if (playerProfile(); as player) {
+            <div class="nt-profile">
+              @if (player.rank_name || player.rank_tier) {
+                <span class="nt-badge">{{ player.rank_name || player.rank_tier }}</span>
+              }
+              @if (player.region) { <span>{{ player.region.toUpperCase() }}</span> }
+              <span>{{ matches().length }} {{ language.text('partidas disponibles','available matches') }}</span>
+            </div>
+          } @else {
+            @if (!signedIn()) {
+              <p class="nt-lead">{{ language.text('Convierte partidas terminadas en un ejercicio concreto. Revisa las cifras y los límites de cada recomendación.', 'Turn completed matches into a focused drill. See the numbers and limits behind each recommendation.') }}
+                <a class="nt-start" href="/cuenta#panel-auth">{{ language.text('Inicia sesión o regístrate', 'Sign in or register') }} →</a>
+              </p>
+              <details class="nt-preview">
+                <summary>{{ language.text('Ver demostración con datos ficticios', 'Preview with fictional data') }}</summary>
+                <h2>{{ language.text('Ejemplo de informe · 3 partidas', 'Sample report · 3 matches') }}</h2>
+                <ol>
+                  <li><strong>{{ language.text('Evidencia', 'Evidence') }}</strong> · {{ language.text('27 bajas y 30 muertes. El K/D de 0,90 no explica por qué perdiste cada duelo.', '27 kills and 30 deaths. A 0.90 K/D does not explain why you lost each duel.') }}</li>
+                  <li><strong>{{ language.text('Prioridad', 'Priority') }}</strong> · {{ language.text('Revisa si tenías apoyo al empezar cada duelo.', 'Check whether you had support when you took each duel.') }}</li>
+                  <li><strong>{{ language.text('Ejercicio', 'Drill') }}</strong> · {{ language.text('En la próxima partida, anota tres duelos y comprueba si un compañero podía cubrirte.', 'Log three duels next match and check whether a teammate could cover you.') }}</li>
+                </ol>
+                <p>{{ language.text('Este ejemplo no consulta cuentas. Para tu análisis, selecciona tu región y usa solo un perfil propio vinculado. Nunca escribas aquí tu contraseña de Riot.', 'This example does not look up accounts. For your analysis, choose your region and use only your own linked profile. Never enter your Riot password here.') }}</p>
+              </details>
+            } @else {
+              <p class="nt-lead">{{ language.text('Elige tu región y consulta el perfil vinculado a tu cuenta.', 'Choose your region and look up the profile linked to your account.') }}</p>
+            }
+          }
           <form class="hero-search-form" role="search" (ngSubmit)="onSearch()">
             <div class="input-field">
               <label for="riot-id-search" class="input-label">
@@ -44,7 +79,7 @@ import {
                 aria-describedby="search-hint"
                 required
               />
-              <span id="search-hint" class="sr-only">Introduce tu nombre de invocador y lema separados por almohadilla (ej. TenZ#0001).</span>
+              <span id="search-hint" class="sr-only">{{ language.text('Introduce tu nombre de invocador y lema separados por almohadilla (ej. Nova#0001).', 'Enter your game name and tagline separated by a hash (e.g. Nova#0001).') }}</span>
             </div>
 
             <div class="input-field region-field">
@@ -58,17 +93,17 @@ import {
                 class="region-select"
                 [attr.aria-label]="i18n.hero.regionAriaLabel"
               >
-                <option value="eu">EU (Europa)</option>
-                <option value="na">NA (Norteamérica)</option>
-                <option value="ap">AP (Asia-Pacífico)</option>
-                <option value="kr">KR (Corea)</option>
-                <option value="latam">LATAM (Latinoamérica)</option>
-                <option value="br">BR (Brasil)</option>
+                <option value="eu">{{ language.text('EU (Europa)', 'EU (Europe)') }}</option>
+                <option value="na">{{ language.text('NA (Norteamérica)', 'NA (North America)') }}</option>
+                <option value="ap">{{ language.text('AP (Asia-Pacífico)', 'AP (Asia Pacific)') }}</option>
+                <option value="kr">{{ language.text('KR (Corea)', 'KR (Korea)') }}</option>
+                <option value="latam">{{ language.text('LATAM (Latinoamérica)', 'LATAM (Latin America)') }}</option>
+                <option value="br">{{ language.text('BR (Brasil)', 'BR (Brazil)') }}</option>
               </select>
             </div>
 
             <button type="submit" class="btn-primary hero-btn">
-              {{ loading() ? 'ACTUALIZAR BÚSQUEDA' : i18n.hero.searchButton }}
+              {{ loading() ? language.text('ACTUALIZAR BÚSQUEDA', 'UPDATE SEARCH') : i18n.hero.searchButton }}
             </button>
 
             @if (playerProfile()) {
@@ -77,13 +112,16 @@ import {
                 class="btn-sync"
                 (click)="onSync()"
                 [disabled]="syncing()"
-                aria-label="Sincronizar partidas recientes desde Riot"
+                [attr.aria-label]="language.text('Sincronizar partidas recientes desde Riot', 'Sync recent Riot matches')"
               >
-                {{ syncing() ? 'Sincronizando...' : '↻ Sincronizar' }}
+                {{ syncing() ? language.text('Sincronizando...', 'Syncing...') : language.text('↻ Sincronizar', '↻ Sync') }}
               </button>
             }
           </form>
 
+          @if (loading()) {
+            <p class="nt-busy" role="status">{{ i18n.hero.searching }}</p>
+          }
           @if (errorMessage()) {
             <p class="search-error" role="alert" aria-live="polite">
               {{ errorMessage() }}
@@ -110,11 +148,16 @@ import {
         <div class="metric-display">
           <span class="featured-number">{{ calculatedAcs() !== null ? calculatedAcs() : '—' }}</span>
           @if (calculatedAcs() !== null) {
-            <div class="metric-diff" aria-label="Media basada en partidas analizadas">
-              <span class="diff-tag">Calculado con partidas disponibles</span>
+            <div class="nt-chart" aria-hidden="true">
+              @for (bar of acsBars(); track $index) {
+                <div><small>{{ bar.value }}</small><i [style.height.%]="bar.height"></i></div>
+              }
+            </div>
+            <div class="metric-diff" [attr.aria-label]="language.text('Media basada en partidas analizadas', 'Average of analyzed matches')">
+              <span class="diff-tag">{{ language.text('Calculado con partidas disponibles', 'Based on available matches') }}</span>
             </div>
           } @else {
-            <div class="metric-diff" aria-label="Sin datos de combate suficientes">
+            <div class="metric-diff" [attr.aria-label]="language.text('Sin datos de combate suficientes', 'Not enough combat data')">
               <span class="diff-tag">{{ i18n.bento.acsCard.noData }}</span>
             </div>
           }
@@ -127,10 +170,10 @@ import {
         [subtitle]="i18n.bento.planCard.subtitle"
       >
         @if (latestPlanItems().length > 0) {
-          <ol class="plan-list" aria-label="Pasos de mejora recomendados por el coach">
+          <ol class="plan-list" [attr.aria-label]="language.text('Pasos de mejora recomendados por el coach', 'Steps recommended by the coach')">
             @for (item of latestPlanItems(); track item.title) {
               <li class="plan-item">
-                <strong>{{ item.title }}:</strong> {{ item.description }}
+                <strong>{{ item.title }}</strong> {{ item.description }}
               </li>
             }
           </ol>
@@ -145,30 +188,32 @@ import {
         [subtitle]="i18n.bento.economyCard.subtitle"
       >
         <div class="economy-container">
-          <div class="economy-view-switch" role="tablist" aria-label="Modo de visualización económica">
+          <div class="economy-view-switch" role="tablist" appTacticalTabs [attr.aria-label]="language.text('Modo de visualización económica', 'Economy view')">
             <button
               type="button"
               role="tab"
               [attr.aria-selected]="economyMode() === 'trend'"
               id="tab-econ-trend"
+              [attr.tabindex]="economyMode() === 'trend' ? 0 : -1"
               aria-controls="panel-econ-chart"
               class="econ-tab-btn"
               [class.active]="economyMode() === 'trend'"
               (click)="economyMode.set('trend')"
             >
-              Tendencia Global
+              {{ language.text('Tendencia Global', 'Overall trend') }}
             </button>
             <button
               type="button"
               role="tab"
               [attr.aria-selected]="economyMode() === 'rounds'"
               id="tab-econ-rounds"
+              [attr.tabindex]="economyMode() === 'rounds' ? 0 : -1"
               aria-controls="panel-econ-chart"
               class="econ-tab-btn"
               [class.active]="economyMode() === 'rounds'"
               (click)="economyMode.set('rounds')"
             >
-              Ronda por Ronda
+              {{ language.text('Ronda por Ronda', 'Round by round') }}
             </button>
           </div>
 
@@ -188,7 +233,7 @@ import {
 
       <!-- 5. Últimas Partidas (Full Width, Semantic Table with Caption, th scope) -->
       <app-bento-card span="full" [title]="i18n.bento.matchesCard.title">
-        <div class="table-responsive-container" appScrollableTable="Historial de las últimas partidas">
+        <div class="table-responsive-container" [appScrollableTable]="language.text('Historial de las últimas partidas', 'Recent match history')">
           <table aria-describedby="matches-caption">
             <caption id="matches-caption" class="sr-only">{{ i18n.bento.matchesCard.caption }}</caption>
             <thead>
@@ -206,8 +251,8 @@ import {
                 @for (m of matches(); track m.match_id) {
                   <tr>
                     <th scope="row">
-                      <span [class.text-victory]="m.result === 'Victory'" [class.text-defeat]="m.result !== 'Victory'">
-                        {{ m.result === 'Victory' ? i18n.bento.matchesCard.victory : i18n.bento.matchesCard.defeat }}
+                      <span [class.text-victory]="m.result === 'Victory'" [class.text-defeat]="m.result === 'Defeat'">
+                        {{ language.matchResult(m.result) }}
                       </span>
                     </th>
                     <td>{{ m.map_name }}</td>
@@ -222,7 +267,7 @@ import {
                   <td colspan="6" class="empty-matches-cell">{{ i18n.bento.matchesCard.empty }}</td>
                 </tr>
               } @else {
-                <tr><td colspan="6" class="empty-matches-cell">Busca un jugador para ver sus partidas.</td></tr>
+                <tr><td colspan="6" class="empty-matches-cell">{{ language.text('Busca un jugador para ver sus partidas.', 'Find a player to view their matches.') }}</td></tr>
               }
             </tbody>
           </table>
@@ -255,23 +300,23 @@ import {
           (change)="onFileSelected($event)"
           class="sr-only"
           id="scoreboard-file-upload"
-          aria-label="Seleccionar captura de pantalla del marcador"
+          [attr.aria-label]="language.text('Seleccionar captura de pantalla del marcador', 'Select scoreboard screenshot')"
           tabindex="-1"
         />
         <button
           type="button"
           class="upload-zone-btn"
           (click)="fileInput.click()"
-          aria-label="Abrir selector para subir captura de pantalla del marcador"
+
         >
-          <div class="upload-prompt" aria-hidden="true">
-            <span class="upload-icon">📷</span>
-            <span class="upload-text">{{ i18n.bento.uploadCard.subtitle }}</span>
+          <div class="upload-prompt">
+            <span class="upload-icon" aria-hidden="true"></span>
+            <span class="upload-text">{{ i18n.bento.uploadCard.button }}</span>
             <span class="upload-subtext">{{ i18n.bento.uploadCard.formats }}</span>
           </div>
           @if (uploadedFileName()) {
             <p class="upload-status" role="status" aria-live="polite">
-              Archivo seleccionado: <strong>{{ uploadedFileName() }}</strong>
+              {{ language.text('Archivo seleccionado:', 'Selected file:') }} <strong>{{ uploadedFileName() }}</strong>
             </p>
           }
         </button>
@@ -552,10 +597,12 @@ import {
 })
 export class SummaryComponent implements OnInit {
   private matchRequestVersion = 0;
-  readonly i18n = I18N_ES;
+  readonly language = inject(LanguageService);
+  get i18n() { return this.language.dictionary(); }
   private readonly api = inject(ApiClientService);
   private readonly activePlayer = inject(ActivePlayerService);
   private readonly token = inject(TokenService);
+  readonly signedIn = computed(() => Boolean(this.token.currentToken()) && !this.token.isExpired());
   private observedVersion = this.activePlayer.version();
   private observedToken = this.token.currentToken();
 
@@ -577,13 +624,13 @@ export class SummaryComponent implements OnInit {
 
   searchQuery = '';
   selectedRegion = 'eu';
-  readonly dataError = signal<string | null>(null);
+  readonly dataError = this.language.message<string | null>(null);
   readonly planEmptyMessage = computed(() =>
     this.latestReport()
-      ? 'El último informe no contiene prioridades con evidencia suficiente para mostrar un plan.'
+      ? this.language.text('El último informe no contiene prioridades con evidencia suficiente para mostrar un plan.', 'The latest report has insufficient evidence to show a plan.')
       : this.playerProfile()
-        ? 'Aún no hay informe de coaching para este jugador. Genera uno en Informes.'
-        : 'Busca un jugador para ver su plan de mejora.'
+        ? this.language.text('Aún no hay informe de coaching para este jugador. Genera uno en Informes.', 'This player has no coaching report yet. Generate one in Reports.')
+        : this.language.text('Busca un jugador para ver su plan de mejora.', 'Find a player to view their improvement plan.')
   );
 
   ngOnInit(): void {
@@ -596,15 +643,25 @@ export class SummaryComponent implements OnInit {
   }
   readonly loading = signal(false);
   readonly syncing = signal(false);
-  readonly errorMessage = signal<string | null>(null);
-  readonly syncMessage = signal<string | null>(null);
+  readonly errorMessage = this.language.message<string | null>(null);
+  readonly syncMessage = this.language.message<string | null>(null);
 
   readonly playerProfile = signal<PlayerProfile | null>(null);
   readonly matches = signal<PlayerMatch[]>([]);
   readonly uploadedFileName = signal<string | null>(null);
   readonly economyMode = signal<'trend' | 'rounds'>('trend');
-  readonly latestPlanItems = signal<{ title: string; description: string }[]>([]);
   readonly latestReport = signal<CoachingReportSummary | null>(null);
+  readonly latestPlanItems = linkedSignal(() => {
+    const report = this.latestReport();
+    if (!report) return [];
+    return evidencedPriorities({ payload: report.payload ?? {}, evidence: report.evidence }, this.language.lang()).map((item) => ({
+      title: item.conclusion,
+      description: this.language.text(
+        `Evidencia: ${item.evidence.join('; ')}${item.exercise ? `. Ejercicio: ${item.exercise}` : ''}`,
+        `Evidence: ${item.evidence.join('; ')}${item.exercise ? `. Drill: ${item.exercise}` : ''}`
+      ),
+    }));
+  });
 
   matchAcs(match: PlayerMatch): number | null {
     if (match.provider === 'vision' && typeof match.provider_score === 'number' && match.provider_score >= 0) {
@@ -616,6 +673,14 @@ export class SummaryComponent implements OnInit {
     const rounds = Number(roundScore[1]) + Number(roundScore[2]);
     return rounds > 0 ? Math.round(score / rounds) : null;
   }
+
+  // Same measurements and row order as the accessible match table below.
+  readonly acsBars = computed(() => {
+    const values = this.matches().map(m => this.matchAcs(m))
+      .filter((n): n is number => n !== null).slice(0, 6);
+    const top = Math.max(1, ...values);
+    return values.map(value => ({ value, height: 72 * value / top }));
+  });
 
   calculatedAcs(): number | null {
     const acsValues = this.matches()
@@ -632,28 +697,28 @@ export class SummaryComponent implements OnInit {
   readonly economyTrendSummary = computed(() => {
     const report = this.latestReport();
     if (report) {
-      const priority = evidencedPriorities({ payload: report.payload ?? {}, evidence: report.evidence })
+      const priority = evidencedPriorities({ payload: report.payload ?? {}, evidence: report.evidence }, this.language.lang())
         .find((item) => item.focus === 'economy');
-      if (priority) return `Diagnóstico del informe: ${priority.conclusion}. Evidencia: ${priority.evidence[0]}`;
+      if (priority) return this.language.text(`Diagnóstico del informe: ${priority.conclusion}. Evidencia: ${priority.evidence[0]}`, `Report diagnosis: ${priority.conclusion}. Evidence: ${priority.evidence[0]}`);
     }
-    return 'Sin telemetría económica suficiente. Sincroniza partidas o genera un informe táctico para analizar la disciplina de compra.';
+    return this.language.text('Sin telemetría económica suficiente. Sincroniza partidas o genera un informe táctico para analizar la disciplina de compra.', 'Insufficient economy data. Sync matches or generate a tactical report to analyze buying discipline.');
   });
 
   readonly economyRoundsSummary = computed(() => {
     const m = this.matches();
     if (m.length > 0) {
       const last = m[0];
-      return `Última partida registrada en ${last.map_name} con ${last.agent_name} (${last.result}). No hay telemetría económica por ronda disponible aquí.`;
+      return this.language.text(`Última partida registrada en ${last.map_name} con ${last.agent_name} (${this.language.matchResult(last.result)}). No hay telemetría económica por ronda disponible aquí.`, `Last match on ${last.map_name} with ${last.agent_name} (${this.language.matchResult(last.result)}). No round-by-round economy data available.`);
     }
-    return 'No hay datos de rondas disponibles para la última partida. Juega una partida o sube un marcador para visualizar la evolución económica.';
+    return this.language.text('No hay datos de rondas disponibles para la última partida. Juega una partida o sube un marcador para visualizar la evolución económica.', 'No round data available for the latest match. Play a match or upload a scoreboard to view economy trends.');
   });
 
   readonly roleCoachSummary = computed(() => {
     const report = this.latestReport();
     if (report) {
-      const priority = evidencedPriorities({ payload: report.payload ?? {}, evidence: report.evidence })
+      const priority = evidencedPriorities({ payload: report.payload ?? {}, evidence: report.evidence }, this.language.lang())
         .find((item) => item.focus === 'role');
-      if (priority) return `Diagnóstico de rol del informe: ${priority.conclusion}. Evidencia: ${priority.evidence[0]}`;
+      if (priority) return this.language.text(`Diagnóstico de rol del informe: ${priority.conclusion}. Evidencia: ${priority.evidence[0]}`, `Role diagnosis: ${priority.conclusion}. Evidence: ${priority.evidence[0]}`);
     }
     const m = this.matches();
     if (m.length > 0) {
@@ -672,16 +737,19 @@ export class SummaryComponent implements OnInit {
         }
       }
       if (topAgent) {
-        return `Agente más jugado recientemente: ${topAgent} (${topCount} partida${topCount > 1 ? 's' : ''}).`;
+        return this.language.text(`Agente más jugado recientemente: ${topAgent} (${topCount} partida${topCount > 1 ? 's' : ''}).`, `Most played agent recently: ${topAgent} (${topCount} match${topCount > 1 ? 'es' : ''}).`);
       }
     }
-    return 'Sincroniza tus partidas para obtener un análisis personalizado de tu rol y utilidad en cada mapa.';
+    return this.language.text('Sincroniza tus partidas para obtener un análisis personalizado de tu rol y utilidad en cada mapa.', 'Sync your matches for a personalized analysis of your role and utility on each map.');
   });
 
   onSearch(): void {
     const id = parseRiotId(this.searchQuery);
     if (!id) {
-      this.errorMessage.set(this.i18n.hero.errorEmpty);
+      this.errorMessage.set(
+        I18N_ES.hero.errorEmpty,
+        I18N_EN.hero.errorEmpty
+      );
       return;
     }
     const { gameName, tagLine } = id;
@@ -711,15 +779,24 @@ export class SummaryComponent implements OnInit {
         if (!this.activePlayer.isCurrent(gameName, tagLine, region, version)) return;
         this.loading.set(false);
         if (err?.status === 429) {
-          this.errorMessage.set(formatRateLimitMessage(err));
+          this.errorMessage.set(
+            formatRateLimitMessage(err),
+            formatRateLimitMessage(err, undefined, 'en')
+          );
           return;
         }
         if (err?.status === 503) {
-          this.errorMessage.set(formatUnavailableMessage('El proveedor de perfiles'));
+          this.errorMessage.set(
+            formatUnavailableMessage('El proveedor de perfiles'),
+            formatUnavailableMessage('The profile provider', 'en')
+          );
           return;
         }
         this.activePlayer.clear();
-        this.errorMessage.set(this.i18n.status.notFound);
+        this.errorMessage.set(
+          I18N_ES.status.notFound,
+          I18N_EN.status.notFound
+        );
       },
     });
   }
@@ -739,13 +816,19 @@ export class SummaryComponent implements OnInit {
       next: () => {
         if (!this.activePlayer.isCurrent(gameName, tagLine, effectiveRegion, version)) return;
         this.syncing.set(false);
-        this.syncMessage.set('Sincronización completada exitosamente.');
+        this.syncMessage.set(
+          'Sincronización completada exitosamente.',
+          'Sync completed successfully.'
+        );
         this.loadRecentMatches(gameName, tagLine, effectiveRegion, version);
       },
       error: (err: { error?: { detail?: string } }) => {
         if (!this.activePlayer.isCurrent(gameName, tagLine, effectiveRegion, version)) return;
         this.syncing.set(false);
-        this.syncMessage.set(err?.error?.detail || 'Error al sincronizar partidas.');
+        this.syncMessage.set(
+          err?.error?.detail || 'Error al sincronizar partidas.',
+          err?.error?.detail || 'Could not sync matches.'
+        );
       },
     });
   }
@@ -764,17 +847,22 @@ export class SummaryComponent implements OnInit {
             !this.activePlayer.isCurrent(gameName, tagLine, region, version)) return;
         this.loading.set(false);
         if (err?.status === 429) {
-          this.dataError.set(formatRateLimitMessage(err));
+          this.dataError.set(
+            formatRateLimitMessage(err),
+            formatRateLimitMessage(err, undefined, 'en')
+          );
           return;
         }
         if (err?.status === 503) {
           this.dataError.set(
-            formatUnavailableMessage('El servicio de partidas') + ' No se muestran datos de ejemplo.'
+            formatUnavailableMessage('El servicio de partidas') + ' No se muestran datos de ejemplo.',
+            formatUnavailableMessage('The match service', 'en') + ' No sample data is shown.'
           );
           return;
         }
         this.dataError.set(
-          'No se pudieron cargar las partidas recientes. No se muestran datos de ejemplo.'
+          'No se pudieron cargar las partidas recientes. No se muestran datos de ejemplo.',
+          'Could not load recent matches. No sample data is shown.'
         );
       },
     });
@@ -788,16 +876,14 @@ export class SummaryComponent implements OnInit {
         if (res.reports && res.reports.length > 0) {
           const report = res.reports[0];
           this.latestReport.set(report);
-          const priorities = evidencedPriorities({ payload: report.payload ?? {}, evidence: report.evidence });
-          this.latestPlanItems.set(priorities.map((item) => ({
-            title: item.conclusion,
-            description: `Evidencia: ${item.evidence.join('; ')}${item.exercise ? `. Ejercicio: ${item.exercise}` : ''}`,
-          })));
         }
       },
       error: () => {
         if (token === this.token.getToken() && this.activePlayer.isCurrent(gameName, tagLine, region, version)) {
-          this.dataError.set('No se pudo cargar el último informe.');
+          this.dataError.set(
+            'No se pudo cargar el último informe.',
+            'Could not load the latest report.'
+          );
         }
       },
     });

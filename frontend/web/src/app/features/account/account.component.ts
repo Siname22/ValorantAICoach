@@ -1,8 +1,9 @@
+import { TacticalTabsDirective } from '../../shared/ui/tactical-tabs.directive';
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { BentoCardComponent } from '../../shared/ui/bento-card/bento-card.component';
-import { I18N_ES } from '../../core/i18n/es';
+import { LanguageService } from '../../core/i18n/language.service';
 import { TokenService } from '../../core/auth/token.service';
 import { ActivePlayerService } from '../../core/player/active-player.service';
 import { ApiClientService } from '../../core/api/api-client.service';
@@ -11,28 +12,28 @@ import { LinkedAccountResponse, TokenResponse, UserResponse } from '../../core/a
 @Component({
   selector: 'app-account',
   standalone: true,
-  imports: [FormsModule, BentoCardComponent],
+  imports: [TacticalTabsDirective, FormsModule, BentoCardComponent],
   template: `
     <div class="account-page">
       <app-bento-card span="full" customId="account-title">
         <h1 id="account-title" class="page-title">{{ i18n.nav.account }}</h1>
         <p class="page-subtitle">
-          Gestiona tu perfil, credenciales de acceso y cuentas de Riot Games vinculadas.
+          {{ language.text('Gestiona tu perfil, credenciales de acceso y cuentas de Riot Games vinculadas.', 'Manage your profile, sign-in details and linked Riot Games accounts.') }}
         </p>
       </app-bento-card>
 
       @if (tokenService.hasToken()) {
         <!-- User Profile Card -->
-        <app-bento-card span="full" title="Sesión Activa" subtitle="Información de tu cuenta de usuario">
+        <app-bento-card span="full" [title]="language.text('Sesión Activa', 'Active session')" [subtitle]="language.text('Información de tu cuenta de usuario', 'Your account details')">
           <div class="profile-card">
             @if (user()) {
               <div class="profile-details">
                 <p><strong>Email:</strong> {{ user()?.email }}</p>
-                <p><strong>Rol:</strong> {{ user()?.is_admin ? 'Administrador' : 'Jugador' }}</p>
-                <p><strong>Riot ID principal:</strong> {{ user()?.riot_id || 'Ninguno vinculado' }}</p>
+                <p><strong>{{ language.text('Rol:', 'Role:') }}</strong> {{ user()?.is_admin ? language.text('Administrador', 'Admin') : language.text('Jugador', 'Player') }}</p>
+                <p><strong>{{ language.text('Riot ID principal:', 'Primary Riot ID:') }}</strong> {{ user()?.riot_id || language.text('Ninguno vinculado', 'None linked') }}</p>
               </div>
             } @else {
-              <p>Cargando información del perfil...</p>
+              <p>{{ language.text('Cargando información del perfil...', 'Loading profile...') }}</p>
             }
 
             <button type="button" class="btn-primary logout-btn" (click)="onLogout()">
@@ -42,7 +43,7 @@ import { LinkedAccountResponse, TokenResponse, UserResponse } from '../../core/a
         </app-bento-card>
 
         <!-- Linked Riot Accounts Card -->
-        <app-bento-card span="full" title="Cuentas Riot Vinculadas" subtitle="Tus perfiles de jugador asociados">
+        <app-bento-card span="full" [title]="language.text('Cuentas Riot Vinculadas', 'Linked Riot accounts')" [subtitle]="language.text('Tus perfiles de jugador asociados', 'Your linked player profiles')">
           <div class="linked-accounts-section">
             @if (linkedAccounts().length > 0) {
               <ul class="accounts-list" role="list">
@@ -51,7 +52,7 @@ import { LinkedAccountResponse, TokenResponse, UserResponse } from '../../core/a
                     <div class="account-item-info">
                       <span class="account-name">{{ acc.game_name }}#{{ acc.tag_line }}</span>
                       @if (acc.is_primary) {
-                        <span class="badge-primary">Principal</span>
+                        <span class="badge-primary">{{ language.text('Principal', 'Primary') }}</span>
                       }
                     </div>
                     <button
@@ -59,42 +60,43 @@ import { LinkedAccountResponse, TokenResponse, UserResponse } from '../../core/a
                       class="btn-unlink"
                       (click)="unlinkAccount(acc.id)"
                       [disabled]="actionLoading()"
-                      [attr.aria-label]="'Desvincular ' + acc.game_name + '#' + acc.tag_line"
+                      [attr.aria-label]="language.text('Desvincular ', 'Unlink ') + acc.game_name + '#' + acc.tag_line"
                     >
-                      Desvincular
+                      {{ language.text('Desvincular', 'Unlink') }}
                     </button>
                   </li>
                 }
               </ul>
             } @else {
-              <p class="no-accounts">No tienes cuentas Riot vinculadas actualmente.</p>
+              <p class="no-accounts">{{ language.text('No tienes cuentas Riot vinculadas actualmente.', 'You have no linked Riot accounts.') }}</p>
             }
 
             <!-- Form to Link a new Riot Account -->
             <form class="link-form" (ngSubmit)="linkNewAccount()">
-              <h2 class="link-form-title">Vincular nuevo Riot ID</h2>
+              <p class="nt-note">{{ language.text('Vincula solo tu propio perfil. Elige la región correspondiente en Resumen para iniciar el análisis. La vinculación no verifica tu identidad con Riot.', 'Link only your own profile. Choose its region in Overview to start your analysis. Linking does not verify your identity with Riot.') }}</p>
+              <h2 class="link-form-title">{{ language.text('Vincular nuevo Riot ID', 'Link another Riot ID') }}</h2>
               <div class="form-row">
                 <div class="input-field">
-                  <label for="link-game-name" class="input-label">Nombre en el juego</label>
+                  <label for="link-game-name" class="input-label">{{ language.text('Nombre en el juego', 'Game name') }}</label>
                   <input
                     id="link-game-name"
                     name="gameName"
                     type="text"
                     [(ngModel)]="linkGameName"
                     class="form-input"
-                    placeholder="Ej. TenZ"
+                    [placeholder]="language.text('Ej. Nova', 'e.g. Nova')"
                     required
                   />
                 </div>
                 <div class="input-field">
-                  <label for="link-tag-line" class="input-label">Lema (Tag)</label>
+                  <label for="link-tag-line" class="input-label">{{ language.text('Lema (Tag)', 'Tagline') }}</label>
                   <input
                     id="link-tag-line"
                     name="tagLine"
                     type="text"
                     [(ngModel)]="linkTagLine"
                     class="form-input"
-                    placeholder="Ej. 0001"
+                    [placeholder]="language.text('Ej. 0001', 'e.g. 0001')"
                     required
                   />
                 </div>
@@ -108,7 +110,7 @@ import { LinkedAccountResponse, TokenResponse, UserResponse } from '../../core/a
                   [(ngModel)]="linkIsPrimary"
                   class="form-checkbox"
                 />
-                <label for="link-is-primary" class="checkbox-label">Establecer como cuenta principal</label>
+                <label for="link-is-primary" class="checkbox-label">{{ language.text('Establecer como cuenta principal', 'Set as primary account') }}</label>
               </div>
 
               @if (linkError()) {
@@ -120,7 +122,7 @@ import { LinkedAccountResponse, TokenResponse, UserResponse } from '../../core/a
               }
 
             <button type="submit" class="btn-primary" [disabled]="actionLoading()">
-              {{ actionLoading() ? 'Vinculando...' : 'Vincular Riot ID' }}
+              {{ actionLoading() ? language.text('Vinculando...', 'Linking...') : language.text('Vincular Riot ID', 'Link Riot ID') }}
             </button>
             </form>
           </div>
@@ -129,13 +131,13 @@ import { LinkedAccountResponse, TokenResponse, UserResponse } from '../../core/a
         <!-- Account Deletion Card (SEC-003) -->
         <app-bento-card
           span="full"
-          title="Zona de peligro — Eliminar cuenta"
-          subtitle="Eliminación definitiva de tu cuenta y datos exclusivos"
+          [title]="language.text('Zona de peligro — Eliminar cuenta', 'Danger zone — Delete account')"
+          [subtitle]="language.text('Eliminación definitiva de tu cuenta y datos exclusivos', 'Permanently remove your account and its exclusive data')"
         >
           <div class="danger-zone">
             <p class="danger-summary">
-              Puedes solicitar el borrado definitivo de tu cuenta en cualquier momento.
-              Esta acción es irreversible y no dispone de mecanismo de recuperación.
+              {{ language.text('Puedes solicitar el borrado definitivo de tu cuenta en cualquier momento.', 'You may request permanent deletion at any time.') }}
+              {{ language.text('Esta acción es irreversible y no dispone de mecanismo de recuperación.', 'This action cannot be undone. Your account cannot be recovered.') }}
             </p>
 
             @if (!deleteConfirmOpen()) {
@@ -146,7 +148,7 @@ import { LinkedAccountResponse, TokenResponse, UserResponse } from '../../core/a
                 (click)="openDeleteConfirm()"
                 [disabled]="deletingAccount()"
               >
-                Eliminar mi cuenta
+                {{ language.text('Eliminar mi cuenta', 'Delete my account') }}
               </button>
             } @else {
               <div
@@ -156,19 +158,19 @@ import { LinkedAccountResponse, TokenResponse, UserResponse } from '../../core/a
                 aria-labelledby="delete-account-confirm-title"
               >
                 <h2 id="delete-account-confirm-title" class="delete-confirm-title">
-                  Confirmar eliminación definitiva
+                  {{ language.text('Confirmar eliminación definitiva', 'Confirm permanent deletion') }}
                 </h2>
                 <p class="delete-confirm-text">
-                  Al confirmar, el sistema eliminará de forma permanente e irreversible:
+                  {{ language.text('Al confirmar, el sistema eliminará de forma permanente e irreversible:', 'If you confirm, the following will be permanently deleted:') }}
                 </p>
                 <ul class="delete-scope-list">
-                  <li>Tu cuenta de usuario y tus credenciales de acceso (cerrando la sesión).</li>
-                  <li>Todos tus vínculos de cuentas de Riot Games.</li>
-                  <li>Los informes de coaching generados bajo tu cuenta.</li>
-                  <li>Los perfiles, historiales de partidas y cachés exclusivos que no dependan de otros usuarios.</li>
+                  <li>{{ language.text('Tu cuenta de usuario y tus credenciales de acceso (cerrando la sesión).', 'Your account and login credentials. You will be signed out.') }}</li>
+                  <li>{{ language.text('Todos tus vínculos de cuentas de Riot Games.', 'All links to your Riot Games accounts.') }}</li>
+                  <li>{{ language.text('Los informes de coaching generados bajo tu cuenta.', 'Coaching reports generated under your account.') }}</li>
+                  <li>{{ language.text('Los perfiles, historiales de partidas y cachés exclusivos que no dependan de otros usuarios.', 'Profiles, match histories and cached data used only by your account.') }}</li>
                 </ul>
                 <p class="delete-scope-note">
-                  Permanecerán intactos los datos de partidas compartidos necesarios para otras cuentas activas y los registros históricos sin propietario asignado.
+                  {{ language.text('Permanecerán intactos los datos de partidas compartidos necesarios para otras cuentas activas y los registros históricos sin propietario asignado.', 'Shared match data required by other active accounts and historical records with no assigned owner will be retained.') }}
                 </p>
 
                 <div class="checkbox-field">
@@ -182,7 +184,7 @@ import { LinkedAccountResponse, TokenResponse, UserResponse } from '../../core/a
                     [disabled]="deletingAccount()"
                   />
                   <label for="confirm-account-delete" class="checkbox-label">
-                    Entiendo que esta acción es irreversible y deseo eliminar mi cuenta.
+                    {{ language.text('Entiendo que esta acción es irreversible y deseo eliminar mi cuenta.', 'I understand that this cannot be undone and I want to delete my account.') }}
                   </label>
                 </div>
 
@@ -205,7 +207,7 @@ import { LinkedAccountResponse, TokenResponse, UserResponse } from '../../core/a
                     (click)="cancelDeleteConfirm()"
                     [disabled]="deletingAccount()"
                   >
-                    Cancelar
+                    {{ language.text('Cancelar', 'Cancel') }}
                   </button>
                   <button
                     type="button"
@@ -214,7 +216,7 @@ import { LinkedAccountResponse, TokenResponse, UserResponse } from '../../core/a
                     (click)="confirmDeleteAccount()"
                     [disabled]="!deleteAcknowledged() || deletingAccount()"
                   >
-                    {{ deletingAccount() ? 'Eliminando cuenta...' : 'Confirmar eliminación definitiva' }}
+                    {{ deletingAccount() ? language.text('Eliminando cuenta...', 'Deleting account...') : language.text('Confirmar eliminación definitiva', 'Confirm permanent deletion') }}
                   </button>
                 </div>
               </div>
@@ -224,13 +226,19 @@ import { LinkedAccountResponse, TokenResponse, UserResponse } from '../../core/a
       } @else {
         <!-- Auth Tabs: Login / Register -->
         <div class="auth-grid">
+          <aside class="nt-access">
+            <span class="nt-label">SINAME // AI COACH</span>
+            <h2>{{ language.text('Tu próxima sesión empieza aquí.', 'Your next session starts here.') }}</h2>
+            <p>{{ language.text('Accede con tu cuenta de SiNaMe. El inicio de sesión con Riot (RSO) sigue pendiente.', 'Use your SiNaMe account. Riot Sign On (RSO) is pending.') }}</p>
+          </aside>
           <app-bento-card [title]="isRegisterMode() ? i18n.auth.registerTitle : i18n.auth.loginTitle">
-            <div class="auth-tabs" role="tablist" aria-label="Opciones de autenticación">
+            <div class="auth-tabs" role="tablist" appTacticalTabs [attr.aria-label]="language.text('Opciones de autenticación', 'Sign-in options')">
               <button
                 type="button"
                 role="tab"
                 [attr.aria-selected]="!isRegisterMode()"
                 id="tab-login"
+                [attr.tabindex]="!isRegisterMode() ? 0 : -1"
                 aria-controls="panel-auth"
                 class="tab-btn"
                 [class.active]="!isRegisterMode()"
@@ -243,6 +251,7 @@ import { LinkedAccountResponse, TokenResponse, UserResponse } from '../../core/a
                 role="tab"
                 [attr.aria-selected]="isRegisterMode()"
                 id="tab-register"
+                [attr.tabindex]="isRegisterMode() ? 0 : -1"
                 aria-controls="panel-auth"
                 class="tab-btn"
                 [class.active]="isRegisterMode()"
@@ -254,6 +263,7 @@ import { LinkedAccountResponse, TokenResponse, UserResponse } from '../../core/a
 
             <form
               id="panel-auth"
+              ngNativeValidate
               role="tabpanel"
               [attr.aria-labelledby]="isRegisterMode() ? 'tab-register' : 'tab-login'"
               (ngSubmit)="onSubmit()"
@@ -281,8 +291,12 @@ import { LinkedAccountResponse, TokenResponse, UserResponse } from '../../core/a
                   [(ngModel)]="password"
                   class="form-input"
                   required
-                  autocomplete="current-password"
+                  [attr.autocomplete]="isRegisterMode() ? 'new-password' : 'current-password'"
+                  [attr.aria-describedby]="isRegisterMode() ? 'password-policy' : null"
                 />
+                @if (isRegisterMode()) {
+                  <small id="password-policy">{{ language.text('Usa entre 8 y 128 caracteres.', 'Use 8 to 128 characters.') }}</small>
+                }
               </div>
 
               @if (errorMessage()) {
@@ -298,7 +312,7 @@ import { LinkedAccountResponse, TokenResponse, UserResponse } from '../../core/a
               }
 
               <button type="submit" class="btn-primary submit-btn" [disabled]="loading()">
-                {{ loading() ? 'Procesando...' : (isRegisterMode() ? i18n.auth.registerSubmit : i18n.auth.loginSubmit) }}
+                {{ loading() ? language.text('Procesando...', 'Processing...') : (isRegisterMode() ? i18n.auth.registerSubmit : i18n.auth.loginSubmit) }}
               </button>
             </form>
           </app-bento-card>
@@ -605,21 +619,22 @@ export class AccountComponent implements OnInit {
   private readonly api = inject(ApiClientService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  readonly i18n = I18N_ES;
+  readonly language = inject(LanguageService);
+  get i18n() { return this.language.dictionary(); }
 
   readonly isRegisterMode = signal(false);
   readonly loading = signal(false);
   readonly actionLoading = signal(false);
-  readonly errorMessage = signal('');
-  readonly successMessage = signal('');
-  readonly linkError = signal('');
-  readonly linkSuccess = signal('');
+  readonly errorMessage = this.language.message<string>('');
+  readonly successMessage = this.language.message<string>('');
+  readonly linkError = this.language.message<string>('');
+  readonly linkSuccess = this.language.message<string>('');
   readonly user = signal<UserResponse | null>(null);
   readonly linkedAccounts = signal<LinkedAccountResponse[]>([]);
   readonly deleteConfirmOpen = signal(false);
   readonly deleteAcknowledged = signal(false);
   readonly deletingAccount = signal(false);
-  readonly deleteError = signal('');
+  readonly deleteError = this.language.message<string>('');
 
   email = '';
   password = '';
@@ -669,12 +684,18 @@ export class AccountComponent implements OnInit {
       }).subscribe({
         next: () => {
           this.loading.set(false);
-          this.successMessage.set('Registro exitoso. Ya puedes iniciar sesión.');
+          this.successMessage.set(
+            'Registro exitoso. Ya puedes iniciar sesión.',
+            'Registration successful. You can now sign in.'
+          );
           this.setRegisterMode(false);
         },
         error: (err: { error?: { detail?: string } }) => {
           this.loading.set(false);
-          this.errorMessage.set(err?.error?.detail || 'Error al registrar usuario.');
+          this.errorMessage.set(
+            err?.error?.detail || 'Error al registrar usuario.',
+            err?.error?.detail || 'Could not register the account.'
+          );
         }
       });
     } else {
@@ -696,7 +717,10 @@ export class AccountComponent implements OnInit {
         },
         error: (err: { error?: { detail?: string } }) => {
           this.loading.set(false);
-          this.errorMessage.set(err?.error?.detail || 'Credenciales incorrectas.');
+          this.errorMessage.set(
+            err?.error?.detail || 'Credenciales incorrectas.',
+            err?.error?.detail || 'Incorrect credentials.'
+          );
         }
       });
     }
@@ -704,7 +728,10 @@ export class AccountComponent implements OnInit {
 
   linkNewAccount(): void {
     if (!this.linkGameName.trim() || !this.linkTagLine.trim()) {
-      this.linkError.set('Introduce tanto el nombre como el lema.');
+      this.linkError.set(
+        'Introduce tanto el nombre como el lema.',
+        'Enter both your game name and tagline.'
+      );
       return;
     }
 
@@ -719,14 +746,20 @@ export class AccountComponent implements OnInit {
     }).subscribe({
       next: () => {
         this.actionLoading.set(false);
-        this.linkSuccess.set('Cuenta vinculada correctamente.');
+        this.linkSuccess.set(
+          'Cuenta vinculada correctamente.',
+          'Account linked successfully.'
+        );
         this.linkGameName = '';
         this.linkTagLine = '';
         this.loadUserData();
       },
       error: (err: { error?: { detail?: string } }) => {
         this.actionLoading.set(false);
-        this.linkError.set(err?.error?.detail || 'Error al vincular cuenta.');
+        this.linkError.set(
+          err?.error?.detail || 'Error al vincular cuenta.',
+          err?.error?.detail || 'Could not link the account.'
+        );
       }
     });
   }
@@ -740,7 +773,10 @@ export class AccountComponent implements OnInit {
       },
       error: (err: { error?: { detail?: string } }) => {
         this.actionLoading.set(false);
-        this.linkError.set(err?.error?.detail || 'Error al desvincular cuenta.');
+        this.linkError.set(
+          err?.error?.detail || 'Error al desvincular cuenta.',
+          err?.error?.detail || 'Could not unlink the account.'
+        );
       }
     });
   }
@@ -776,7 +812,8 @@ export class AccountComponent implements OnInit {
         this.resetAccountViewState();
         this.isRegisterMode.set(false);
         this.successMessage.set(
-          'Tu cuenta ha sido eliminada correctamente y tu sesión se ha cerrado.'
+          'Tu cuenta ha sido eliminada correctamente y tu sesión se ha cerrado.',
+          'Your account has been deleted and you have been signed out.'
         );
         this.router.navigate(['/cuenta'], { queryParams: {}, replaceUrl: true });
       },
@@ -784,18 +821,23 @@ export class AccountComponent implements OnInit {
         this.deletingAccount.set(false);
         if (err?.status === 503) {
           this.deleteError.set(
-            'El almacenamiento persistente no está disponible ahora. Tu cuenta no se ha eliminado; inténtalo de nuevo más tarde.'
+            'El almacenamiento persistente no está disponible ahora. Tu cuenta no se ha eliminado; inténtalo de nuevo más tarde.',
+            'Persistent storage is unavailable. Your account has not been deleted. Please try again later.'
           );
           return;
         }
         if (err?.status === 401) {
           this.tokenService.clearToken();
           this.resetAccountViewState();
-          this.errorMessage.set('Tu sesión ha caducado. Inicia sesión para gestionar tu cuenta.');
+          this.errorMessage.set(
+            'Tu sesión ha caducado. Inicia sesión para gestionar tu cuenta.',
+            'Your session has expired. Sign in to manage your account.'
+          );
           return;
         }
         this.deleteError.set(
-          err?.error?.detail || 'No se pudo eliminar la cuenta. Inténtalo de nuevo.'
+          err?.error?.detail || 'No se pudo eliminar la cuenta. Inténtalo de nuevo.',
+          err?.error?.detail || 'Could not delete the account. Try again.'
         );
       }
     });

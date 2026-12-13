@@ -1,3 +1,4 @@
+import { LanguageService } from '../../core/i18n/language.service';
 import { effect, inject, Injectable, signal } from '@angular/core';
 import { ApiClientService } from '../../core/api/api-client.service';
 import { ChatMessage, ChatRequest } from '../../core/api/api-models';
@@ -6,6 +7,7 @@ import { ActivePlayerService } from '../../core/player/active-player.service';
 
 @Injectable({ providedIn: 'root' })
 export class ChatSessionService {
+  private readonly language = inject(LanguageService);
   private readonly api = inject(ApiClientService);
   private readonly token = inject(TokenService);
   private readonly active = inject(ActivePlayerService);
@@ -15,7 +17,7 @@ export class ChatSessionService {
 
   readonly messages = signal<ChatMessage[]>([]);
   readonly loading = signal(false);
-  readonly error = signal<string | null>(null);
+  readonly error = this.language.message<string | null>(null);
   readonly fallbackModel = signal<string | null>(null);
   readonly canRetry = this.failedPrompt.asReadonly();
 
@@ -53,7 +55,8 @@ export class ChatSessionService {
     const message = raw.trim();
     if (!this.token.hasToken() || this.token.isExpired()) return false;
     if (!message || message.length > 4000 || this.loading()) {
-      if (message.length > 4000) this.error.set('Máximo 4000 caracteres por mensaje.');
+      if (message.length > 4000) this.error.set('Máximo 4000 caracteres por mensaje.',
+        'Maximum 4000 characters per message.');
       return false;
     }
     const player = this.active.player();
@@ -87,11 +90,22 @@ export class ChatSessionService {
         this.messages.set(this.messages().slice(0, -1));
         this.loading.set(false);
         this.failedPrompt.set(message);
-        this.error.set(failure.status === 503
-          ? 'El servicio de IA no está disponible ahora. Puedes reintentar.'
-          : failure.status === 401 || failure.status === 403
-            ? 'La sesión ha terminado. Inicia sesión de nuevo.'
-            : 'El coach tuvo un problema. Puedes reintentar.');
+        if (failure.status === 503) {
+          this.error.set(
+            'El servicio de IA no está disponible ahora. Puedes reintentar.',
+            'The AI service is currently unavailable. Try again.'
+          );
+        } else if (failure.status === 401 || failure.status === 403) {
+          this.error.set(
+            'La sesión ha terminado. Inicia sesión de nuevo.',
+            'Your session has ended. Sign in again.'
+          );
+        } else {
+          this.error.set(
+            'El coach tuvo un problema. Puedes reintentar.',
+            'The coach encountered a problem. Try again.'
+          );
+        }
       },
     });
     return true;

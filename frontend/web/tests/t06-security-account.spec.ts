@@ -54,7 +54,7 @@ test.describe('T06 — Seguridad de sesión, borrado de cuenta y accesibilidad',
 
     // Auditoría WCAG 2.2 AA con el panel de borrado visible
     const axeResults = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();
     expect(axeResults.violations).toEqual([]);
 

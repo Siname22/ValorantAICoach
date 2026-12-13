@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { I18N_ES } from '../../../core/i18n/es';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { LanguageService } from '../../../core/i18n/language.service';
 
 @Component({
   selector: 'app-skip-link',
@@ -9,10 +9,13 @@ import { I18N_ES } from '../../../core/i18n/es';
       {{ text }}
     </a>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SkipLinkComponent {
-  readonly text = I18N_ES.app.skipLink;
+  private readonly language = inject(LanguageService);
+  get text() {
+    return this.language.dictionary().app.skipLink;
+  }
 
   onSkipToContent(event: MouseEvent): void {
     event.preventDefault();
@@ -22,7 +25,7 @@ export class SkipLinkComponent {
         mainEl.setAttribute('tabindex', '-1');
       }
       mainEl.focus();
-      mainEl.scrollIntoView({ behavior: 'smooth' });
+      mainEl.scrollIntoView({ behavior: 'auto' });
     }
   }
 }

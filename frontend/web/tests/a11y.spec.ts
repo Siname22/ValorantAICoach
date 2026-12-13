@@ -59,7 +59,7 @@ test.describe('Valorant AI Coach - WCAG 2.2 AA Accessibility Audits', () => {
       expect(overflowFree, `${routePath} horizontal overflow`).toBe(true);
 
       const accessibilityScanResults = await new AxeBuilder({ page })
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
         .analyze();
 
       expect(accessibilityScanResults.violations).toEqual([]);

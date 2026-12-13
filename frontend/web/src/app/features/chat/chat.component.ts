@@ -1,3 +1,4 @@
+import { LanguageService } from '../../core/i18n/language.service';
 import { ChangeDetectionStrategy, Component, effect, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -17,54 +18,55 @@ import { ChatSessionService } from './chat-session.service';
         <div class="heading">
           <div>
             <h1 id="chat-title">AI Coach</h1>
-            <p>Entrenamiento práctico para tu próxima partida.</p>
+            <p>{{ language.text('Entrenamiento práctico para tu próxima partida.', 'Practical training for your next match.') }}</p>
             @if (active.player(); as player) {
-              <p class="context">Contexto: {{ player.gameName }}#{{ player.tagLine }} · {{ player.region | uppercase }}</p>
+              <p class="context">{{ language.text('Contexto:', 'Context:') }} {{ player.gameName }}#{{ player.tagLine }} · {{ player.region | uppercase }}</p>
             } @else {
-              <p class="context">Sin jugador seleccionado. Puedes hacer preguntas generales.</p>
+              <p class="context">{{ language.text('Sin jugador seleccionado. Puedes hacer preguntas generales.', 'No player selected. You can ask general questions.') }}</p>
             }
           </div>
-          <button type="button" class="btn-secondary" (click)="reset()" [disabled]="!session.messages().length && !session.error() && !draft">Reiniciar chat</button>
+          <button type="button" class="btn-secondary" (click)="reset()" [disabled]="!session.messages().length && !session.error() && !draft">{{ language.text('Reiniciar chat', 'Reset chat') }}</button>
         </div>
       </app-bento-card>
 
-      <app-bento-card span="full" title="Conversación" subtitle="Respuestas del coach con contexto verificado">
+      <app-bento-card span="full" [title]="language.text('Conversación', 'Conversation')" [subtitle]="language.text('Respuestas del coach con contexto verificado', 'Coaching with verified context')">
         @if (!session.messages().length) {
-          <p>Pregunta por economía, posicionamiento o decisiones de ronda.</p>
-          <div class="starters" role="group" aria-label="Preguntas iniciales">
+          <p>{{ language.text('Pregunta por economía, posicionamiento o decisiones de ronda.', 'Ask about economy, positioning or round decisions.') }}</p>
+          <div class="starters" role="group" [attr.aria-label]="language.text('Preguntas iniciales', 'Suggested questions')">
             @for (starter of starters; track starter) {
               <button type="button" class="starter" (click)="ask(starter)" [disabled]="session.loading()">{{ starter }}</button>
             }
           </div>
         }
-        <ol class="messages" aria-label="Mensajes del chat" aria-live="polite">
+        <p class="nt-note">{{ language.text('Usa el chat después de jugar. Contrasta las sugerencias con los datos del informe y evita compartir información personal.', 'Use chat after a match. Check suggestions against your report and avoid sharing personal information.') }}</p>
+        <ol class="messages" [attr.aria-label]="language.text('Mensajes del chat', 'Chat messages')" aria-live="polite">
           @for (message of session.messages(); track $index) {
             <li [class.assistant]="message.role === 'assistant'">
-              <strong>{{ message.role === 'assistant' ? 'AI Coach' : 'Tú' }}</strong>
+              <strong>{{ message.role === 'assistant' ? 'AI Coach' : language.text('Tú', 'You') }}</strong>
               <p>{{ message.content }}</p>
             </li>
           }
         </ol>
-        @if (session.loading()) { <p role="status">Analizando la situación...</p> }
-        @if (session.fallbackModel(); as model) { <p role="status">Respondido por el modelo de respaldo: {{ model }}</p> }
+        @if (session.loading()) { <p role="status">{{ language.text('Analizando la situación...', 'Analyzing the situation...') }}</p> }
+        @if (session.fallbackModel(); as model) { <p role="status">{{ language.text('Respondido por el modelo de respaldo:', 'Answered by the fallback model:') }} {{ model }}</p> }
         @if (session.error(); as error) {
           <div role="alert">
             <p>{{ error }}</p>
-            @if (session.canRetry()) { <button type="button" class="btn-secondary" (click)="session.retry()">Reintentar</button> }
+            @if (session.canRetry()) { <button type="button" class="btn-secondary" (click)="session.retry()">{{ language.text('Reintentar', 'Retry') }}</button> }
           </div>
         }
       </app-bento-card>
 
-      <app-bento-card span="full" title="Tu pregunta">
+      <app-bento-card span="full" [title]="language.text('Tu pregunta', 'Your question')">
         <form (ngSubmit)="submit()">
-          <label for="chat-input">Escribe tu pregunta al coach</label>
+          <label for="chat-input">{{ language.text('Escribe tu pregunta al coach', 'Ask your coach a question') }}</label>
           <textarea id="chat-input" name="message" [(ngModel)]="draft" maxlength="4000" rows="4" [disabled]="session.loading()"></textarea>
           <div class="actions">
-            <span>{{ draft.length }}/4000 caracteres</span>
-            <button type="submit" class="btn-primary" [disabled]="session.loading() || !draft.trim() || !auth.hasToken()">Enviar</button>
+            <span>{{ draft.length }}{{ language.text('/4000 caracteres', '/4000 characters') }}</span>
+            <button type="submit" class="btn-primary" [disabled]="session.loading() || !draft.trim() || !auth.hasToken()">{{ language.text('Enviar', 'Send') }}</button>
           </div>
         </form>
-        @if (!auth.hasToken()) { <a routerLink="/cuenta">Inicia sesión para hablar con el coach.</a> }
+        @if (!auth.hasToken()) { <a routerLink="/cuenta">{{ language.text('Inicia sesión para hablar con el coach.', 'Sign in to chat with the coach.') }}</a> }
       </app-bento-card>
     </section>
   `,
@@ -85,15 +87,23 @@ import { ChatSessionService } from './chat-session.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChatComponent {
+  readonly language = inject(LanguageService);
   readonly session = inject(ChatSessionService);
   readonly active = inject(ActivePlayerService);
   readonly auth = inject(TokenService);
-  readonly starters = [
-    '¿Cómo mejoro mis intercambios?',
-    '¿Cuándo debo ahorrar créditos?',
-    '¿Cómo puedo posicionarme mejor?',
-    '¿Qué debería practicar esta semana?',
-  ];
+  get starters() {
+    return this.language.lang() === 'en' ? [
+      'How can I improve my trades?',
+      'When should I save credits?',
+      'How can I improve my positioning?',
+      'What should I practice this week?',
+    ] : [
+      '¿Cómo mejoro mis intercambios?',
+      '¿Cuándo debo ahorrar créditos?',
+      '¿Cómo puedo posicionarme mejor?',
+      '¿Qué debería practicar esta semana?',
+    ];
+  }
   draft = '';
 
   constructor() {

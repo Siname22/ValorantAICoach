@@ -1,30 +1,41 @@
 /**
- * D · HUD Bento Design Tokens
+ * SINAME // NEON TACTICAL Design Tokens
  * Single Dark Theme compliant with WCAG 2.2 AA (4.5:1 text, 3:1 UI & focus)
  */
 
 :root {
+  --nt-ink: #080a12;
+  --nt-panel: #101321;
+  --nt-raised: #191d30;
+  --nt-lime: #c6ff3d;
+  --nt-violet: #b094ff;
+  --nt-cyan: #54deef;
+  --nt-cut: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+  --nt-shadow: 0 18px 48px #02041340;
+  --nt-grid: linear-gradient(#a6a6ff09 1px, transparent 1px), linear-gradient(90deg,#a6a6ff09 1px,transparent 1px);
+  --nt-mono: ui-monospace, Consolas, monospace;
+  --nt-unit: 4px;
   /* Surfaces & Backgrounds */
-  --color-bg-page: #0B0D12;
-  --color-bg-sidebar: #11141B;
-  --color-bg-card: #151A23;
-  --color-border: #262C38;
-  --color-border-input: #5F6B80;
+  --color-bg-page: #080a12;
+  --color-bg-sidebar: #0d101c;
+  --color-bg-card: #131725;
+  --color-border: #30354a;
+  --color-border-input: #777f9b;
   --color-border-upload: #7C879A;
 
   /* Typography Colors */
   --color-text-primary: #F2F4F8;
-  --color-text-secondary: #C3CAD6;
-  --color-text-inverse: #0B0D12;
+  --color-text-secondary: #b0b9d1;
+  --color-text-inverse: #080a12;
   --color-text-white: #FFFFFF;
 
   /* Semantic Action - Lime is the ONLY action color */
   --color-action-primary: #C6FF3D;
   --color-action-primary-hover: #b4f526;
-  --color-action-text: #0B0D12;
+  --color-action-text: #080a12;
 
   /* Highlight Card - Violet */
-  --color-card-highlight: #6D3FE0;
+  --color-card-highlight: #6134ce;
   --color-card-highlight-text: #FFFFFF;
 
   /* Game Results */
@@ -52,12 +63,12 @@
   --line-height-heading: 1.15;
 
   /* Border Radii */
-  --radius-card: 20px;
-  --radius-control: 12px;
+  --radius-card: 10px;
+  --radius-control: 6px;
   --radius-nav: 10px;
 
   /* Layout Measurements */
-  --sidebar-width: 240px;
+  --sidebar-width: 226px;
   --main-padding: 32px;
   --main-gap: 16px;
   --min-touch-target: 44px;
@@ -69,7 +80,7 @@
 
 @media (min-width: 1200px) {
   :root {
-    --main-padding: 40px;
+    --main-padding: clamp(24px, 3vw, 56px);
   }
 }
 

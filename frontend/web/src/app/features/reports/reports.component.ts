@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked }
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { BentoCardComponent } from '../../shared/ui/bento-card/bento-card.component';
-import { I18N_ES } from '../../core/i18n/es';
+import { LanguageService } from '../../core/i18n/language.service';
 import { ApiClientService } from '../../core/api/api-client.service';
 import { formatRateLimitMessage } from '../../core/api/api-error.util';
 import { ActivePlayerService } from '../../core/player/active-player.service';
@@ -44,11 +44,11 @@ export function toReportSummary(rep: ReportLike): CoachingReportSummary {
           <div>
             <h1 id="reports-heading" class="page-title">{{ i18n.nav.reports }}</h1>
             <p class="page-subtitle">
-              Informe de partidas competitivas con métricas verificables y límites explícitos.
+              {{ language.text('Informe de partidas competitivas con métricas verificables y límites explícitos.', 'Competitive match reports with verifiable metrics and clear data limitations.') }}
             </p>
             @if (player(); as p) {
               <p class="active-player" data-testid="active-player">
-                Jugador: <strong>{{ p.gameName }}#{{ p.tagLine }}</strong> · Región {{ p.region | uppercase }}
+                {{ language.text('Jugador:', 'Player:') }} <strong>{{ p.gameName }}#{{ p.tagLine }}</strong> {{ language.text('· Región', '· Region') }} {{ p.region | uppercase }}
               </p>
             }
           </div>
@@ -60,7 +60,7 @@ export function toReportSummary(rep: ReportLike): CoachingReportSummary {
               (click)="onGenerateReport()"
               [disabled]="generating() || !player()"
             >
-              {{ generating() ? 'Generando informe...' : '⚡ Generar Nuevo Informe' }}
+              {{ generating() ? language.text('Generando informe...', 'Generating report...') : language.text('Generar Nuevo Informe', 'Generate new report') }}
             </button>
           </div>
         </div>
@@ -72,44 +72,62 @@ export function toReportSummary(rep: ReportLike): CoachingReportSummary {
         }
       </app-bento-card>
 
-      <app-bento-card span="full" title="Conclusiones y plan" subtitle="Contenido del informe guardado">
-        @if (loadingDetail()) {
-          <p role="status" data-testid="detail-loading">Cargando informe...</p>
+      <app-bento-card span="full" [title]="language.text('Conclusiones y plan', 'Findings and plan')" [subtitle]="language.text('Contenido del informe guardado', 'Saved report details')">
+        @if (loadingDetail() || (loadingHistory() && !selectedReport())) {
+          <p class="report-placeholder" role="status" data-testid="detail-loading">{{ language.text('Cargando informe...', 'Loading report...') }}</p>
         } @else if (detailError()) {
           <div role="alert" data-testid="detail-error">
             <p>{{ detailError() }}</p>
-            <button type="button" class="btn-primary" (click)="retryDetail()">Reintentar</button>
+            <button type="button" class="btn-primary" (click)="retryDetail()">{{ language.text('Reintentar', 'Retry') }}</button>
           </div>
         } @else if (selectedReport()) {
           <app-report-detail [report]="selectedReport()!" />
         } @else {
-          <p data-testid="detail-empty">Selecciona un informe del historial o genera uno nuevo.</p>
+          <p data-testid="detail-empty">{{ language.text('Selecciona un informe del historial o genera uno nuevo.', 'Choose a saved report or generate a new one.') }}</p>
         }
       </app-bento-card>
 
       <!-- Progression Overview -->
-      @if (progression()) {
-        <app-bento-card span="full" title="Progresión Táctica Histórica" subtitle="Evolución en el tiempo">
+      @if (progression(); as progress) {
+        <app-bento-card span="full" [title]="language.text('Progresión Táctica Histórica', 'Tactical progress')" [subtitle]="language.text('Evolución en el tiempo', 'Changes over time')">
+          <div class="nt-metrics">
+            @for (metric of [progress.kd_metric, progress.win_rate_metric, progress.headshot_metric]; track $index) {
+              @if (metric) {
+                <div>
+                  <span>{{ $index === 0 ? 'K/D' : $index === 1 ? language.text('Victorias','Win rate') : language.text('Tiros a la cabeza','Headshots') }}</span>
+                  <strong>{{ metric.current === null ? '—' : metric.current + ($index === 0 ? '' : '%') }}</strong>
+                  @if (metric.current !== null && metric.historical_avg !== null && metric.trend !== 'insufficient_data' && (metric.data_points?.length ?? 0) > 1) {
+                    <small>{{ language.text('Media histórica', 'Historical average') }} · {{ metric.historical_avg }}{{ $index === 0 ? '' : '%' }}</small>
+                    <span class="nt-trend" [attr.data-trend]="metric.trend">
+                      {{ metric.trend === 'improving' ? language.text('↗ Al alza','↗ Rising') : metric.trend === 'declining' ? language.text('↘ A la baja','↘ Falling') : language.text('→ Estable','→ Stable') }}
+                    </span>
+                  } @else {
+                    <small>{{ language.text('Sin comparación suficiente','Not enough data to compare') }}</small>
+                  }
+                </div>
+              }
+            }
+          </div>
           <div class="progression-container">
-            <p><strong>Jugador:</strong> {{ progression()?.game_name }}#{{ progression()?.tag_line }}</p>
-            <p><strong>Tendencia global:</strong> {{ progression()?.trajectory_narrative || progression()?.overall_trend || 'Sin datos de tendencia suficientes.' }}</p>
+            <p><strong>{{ language.text('Jugador:', 'Player:') }}</strong> {{ progression()?.game_name }}#{{ progression()?.tag_line }}</p>
+            <p><strong>{{ language.text('Tendencia global:', 'Overall trend:') }}</strong> {{ progression()?.trajectory_narrative || progression()?.overall_trend || language.text('Sin datos de tendencia suficientes.', 'Not enough data for a trend.') }}</p>
           </div>
         </app-bento-card>
       }
 
       <!-- Reports History -->
-      <app-bento-card span="full" title="Historial de Informes Generados" subtitle="Consultas anteriores">
+      <app-bento-card span="full" [title]="language.text('Historial de Informes Generados', 'Report history')" [subtitle]="language.text('Consultas anteriores', 'Previous reports')">
         @if (!player()) {
           <p class="empty-reports" role="status" data-testid="no-player">
-            Aún no has seleccionado un jugador.
-            <a routerLink="/resumen">Busca un Riot ID en Resumen</a> para ver sus informes.
+            {{ language.text('Aún no has seleccionado un jugador.', 'No player selected yet.') }}
+            <a routerLink="/resumen">{{ language.text('Busca un Riot ID en Resumen', 'Find a Riot ID in Overview') }}</a> {{ language.text('para ver sus informes.', 'to see their reports.') }}
           </p>
         } @else if (loadingHistory()) {
-          <p class="empty-reports" role="status" data-testid="loading">Cargando historial de informes...</p>
+          <p class="empty-reports" role="status" data-testid="loading">{{ language.text('Cargando historial de informes...', 'Loading report history...') }}</p>
         } @else if (historyError()) {
           <div class="empty-reports" role="alert" data-testid="history-error">
             <p>{{ historyError() }}</p>
-            <button type="button" class="btn-primary" (click)="loadHistory()">Reintentar</button>
+            <button type="button" class="btn-primary" (click)="loadHistory()">{{ language.text('Reintentar', 'Retry') }}</button>
           </div>
         } @else {
         <ul class="reports-list" role="list">
@@ -117,13 +135,13 @@ export function toReportSummary(rep: ReportLike): CoachingReportSummary {
             <li class="report-item">
               <div class="report-info">
                 <span class="report-date">{{ r.created_at | date:'dd/MM/yyyy HH:mm' }}</span>
-                <h2 class="report-summary-title">Informe guardado</h2>
-                <button type="button" class="btn-primary" (click)="openReport(r.id)">Abrir informe</button>
+                <h2 class="report-summary-title">{{ language.text('Informe guardado', 'Saved report') }}</h2>
+                <button type="button" class="btn-primary" (click)="openReport(r.id)">{{ language.text('Abrir informe', 'Open report') }}</button>
               </div>
             </li>
           } @empty {
             <li class="empty-reports" data-testid="empty-history">
-              No hay informes guardados para este jugador y región. Los informes antiguos sin región no aparecen aquí.
+              {{ language.text('No hay informes guardados para este jugador y región. Los informes antiguos sin región no aparecen aquí.', 'No saved reports for this player and region. Older reports without a region are not shown here.') }}
             </li>
           }
         </ul>
@@ -251,19 +269,20 @@ export class ReportsComponent {
   private historyRequestVersion = 0;
   private progressionRequestVersion = 0;
   private detailRequestVersion = 0;
-  readonly i18n = I18N_ES;
+  readonly language = inject(LanguageService);
+  get i18n() { return this.language.dictionary(); }
 
   readonly player = this.activePlayer.player;
   readonly generating = signal(false);
-  readonly statusMessage = signal('');
+  readonly statusMessage = this.language.message<string>('');
   readonly reports = signal<CoachingReportSummary[]>([]);
   readonly loadingHistory = signal(false);
-  readonly historyError = signal<string | null>(null);
+  readonly historyError = this.language.message<string | null>(null);
   readonly progression = signal<PlayerProgressionResponse | null>(null);
   readonly selectedReport = signal<CoachingReportDetailResponse | null>(null);
   readonly selectedReportId = signal<string | null>(null);
   readonly loadingDetail = signal(false);
-  readonly detailError = signal<string | null>(null);
+  readonly detailError = this.language.message<string | null>(null);
 
   constructor() {
     effect(() => {
@@ -307,19 +326,23 @@ export class ReportsComponent {
         this.loadingHistory.set(false);
         if (err?.status === 429) {
           this.historyError.set(
-            formatRateLimitMessage(err, 'Espera unos segundos antes de recargar el historial.')
+            formatRateLimitMessage(err, 'Espera unos segundos antes de recargar el historial.'),
+            formatRateLimitMessage(err, 'Wait a few seconds before reloading the history.', 'en')
           );
           return;
         }
         if (err?.status === 503) {
           this.historyError.set(
-            'El servicio de informes no está disponible temporalmente (503). No se muestran informes de ejemplo.'
+            'El servicio de informes no está disponible temporalmente (503). No se muestran informes de ejemplo.',
+            'The report service is temporarily unavailable (503). No sample reports are shown.'
           );
           return;
         }
         this.historyError.set(
           'No se pudo cargar el historial de informes de ' +
-            p.gameName + '#' + p.tagLine + '. No se muestran informes de ejemplo.'
+          p.gameName + '#' + p.tagLine + '. No se muestran informes de ejemplo.',
+          'Could not load the report history for ' +
+          p.gameName + '#' + p.tagLine + '. No sample reports are shown.'
         );
       },
     });
@@ -341,13 +364,17 @@ export class ReportsComponent {
             !this.activePlayer.isCurrent(p.gameName, p.tagLine, p.region, version)) return;
         this.loadingDetail.set(false);
         this.selectedReport.set(report?.id === reportId ? report : null);
-        if (!this.selectedReport()) this.detailError.set('El servidor no devolvió el informe solicitado.');
+        if (!this.selectedReport()) this.detailError.set('El servidor no devolvió el informe solicitado.',
+        'The server did not return the requested report.');
       },
       error: () => {
         if (requestVersion !== this.detailRequestVersion || token !== this.token.getToken() ||
             !this.activePlayer.isCurrent(p.gameName, p.tagLine, p.region, version)) return;
         this.loadingDetail.set(false);
-        this.detailError.set('No se pudo recuperar el informe para este jugador y región.');
+        this.detailError.set(
+          'No se pudo recuperar el informe para este jugador y región.',
+          'Could not retrieve the report for this player and region.'
+        );
       },
     });
   }
@@ -380,7 +407,10 @@ export class ReportsComponent {
     const token = this.token.getToken();
     const selectionAtStart = this.detailRequestVersion;
     this.generating.set(true);
-    this.statusMessage.set('Iniciando orquestación de agentes especializados...');
+    this.statusMessage.set(
+      'Iniciando orquestación de agentes especializados...',
+      'Starting the specialist agents...'
+    );
 
     this.api.generateCoachingReport(p.gameName, p.tagLine, 5, p.region).subscribe({
       next: (detail: CoachingReportDetailResponse) => {
@@ -401,7 +431,10 @@ export class ReportsComponent {
               this.selectedReport.set(detail);
               this.loadingDetail.set(false);
             }
-            this.statusMessage.set('Informe generado, pero no se pudo confirmar que esté guardado.');
+            this.statusMessage.set(
+              'Informe generado, pero no se pudo confirmar que esté guardado.',
+              'Report generated, but we could not confirm that it was saved.'
+            );
           };
           this.api.getCoachingReport(p.gameName, p.tagLine, detail.id, p.region)
             .pipe(timeout(15_000)).subscribe({
@@ -415,13 +448,19 @@ export class ReportsComponent {
                   this.selectedReport.set(saved);
                   this.loadingDetail.set(false);
                 }
-                this.statusMessage.set('¡Informe de coaching generado con éxito!');
+                this.statusMessage.set(
+                  '¡Informe de coaching generado con éxito!',
+                  'Coaching report generated successfully!'
+                );
                 this.loadProgression(version);
               },
               error: readbackFailed,
             });
         } else {
-          this.statusMessage.set('El servidor no devolvió un informe. No hay datos suficientes todavía.');
+          this.statusMessage.set(
+            'El servidor no devolvió un informe. No hay datos suficientes todavía.',
+            'The server did not return a report. There is not enough data yet.'
+          );
         }
       },
       error: (err: { status?: number; error?: { detail?: string } }) => {
@@ -429,19 +468,23 @@ export class ReportsComponent {
         this.generating.set(false);
         if (err?.status === 429) {
           this.statusMessage.set(
-            formatRateLimitMessage(err, 'Espera unos segundos antes de generar otro informe.')
+            formatRateLimitMessage(err, 'Espera unos segundos antes de generar otro informe.'),
+            formatRateLimitMessage(err, 'Wait a few seconds before generating another report.', 'en')
           );
           return;
         }
         if (err?.status === 503) {
           this.statusMessage.set(
             err?.error?.detail ||
-              'Servicio temporalmente no disponible (503). Inténtalo más tarde.'
+            'Servicio temporalmente no disponible (503). Inténtalo más tarde.',
+            err?.error?.detail ||
+            'Service temporarily unavailable (503). Try again later.'
           );
           return;
         }
         this.statusMessage.set(
-          err?.error?.detail || 'Error al conectar con los agentes de coaching.'
+          err?.error?.detail || 'Error al conectar con los agentes de coaching.',
+          err?.error?.detail || 'Could not connect to the coaching agents.'
         );
       },
     });

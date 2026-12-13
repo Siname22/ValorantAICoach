@@ -5,7 +5,7 @@
 
 export const I18N_ES = {
   app: {
-    title: 'VALORANT AI COACH',
+    title: 'SiNaMe AI Coach',
     tagline: 'HUD Táctico de Rendimiento y Coaching',
     skipLink: 'Saltar al contenido principal',
   },
@@ -25,7 +25,7 @@ export const I18N_ES = {
     titlePrefix: 'Mejora tu',
     titleHighlight: 'próxima',
     titleSuffix: 'partida.',
-    searchPlaceholder: 'Riot ID (ej. Mixwell#EU1 o TenZ#0001)',
+    searchPlaceholder: 'Riot ID (ej. Nova#EU1)',
     searchLabel: 'Buscar jugador por Riot ID',
     searchButton: 'ANALIZAR',
     searching: 'Analizando telemetría...',
@@ -43,7 +43,7 @@ export const I18N_ES = {
     },
     planCard: {
       title: 'Plan de Mejora Táctica',
-      subtitle: 'Recomendaciones prioritarias del orquestador de agentes',
+      subtitle: 'Prioridades de tu último informe',
       emptyState: 'No hay debilidades críticas registradas. ¡Sigue compitiendo!',
     },
     economyCard: {
@@ -72,7 +72,7 @@ export const I18N_ES = {
     },
     uploadCard: {
       title: 'Subida de Marcador',
-      subtitle: 'Arrastra o selecciona la captura de fin de partida (PNG o JPG)',
+      subtitle: 'Selecciona una captura del final de la partida',
       dropzone: 'Arrastra y suelta tu captura de pantalla aquí',
       formats: 'Formatos soportados: PNG, JPG, WEBP (hasta 10MB)',
       inputLabel: 'Archivo de imagen del marcador',
@@ -99,4 +99,5 @@ export const I18N_ES = {
   },
 } as const;
 
-export type I18nDictionary = typeof I18N_ES;
+type Translation<T> = T extends string ? string : { [K in keyof T]: Translation<T[K]> };
+export type I18nDictionary = Translation<typeof I18N_ES>;

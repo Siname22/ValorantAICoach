@@ -1,0 +1,98 @@
+import type { I18nDictionary } from './es';
+
+export const I18N_EN = {
+  app: {
+    title: 'SiNaMe AI Coach',
+    tagline: 'Tactical performance and coaching HUD',
+    skipLink: 'Skip to main content',
+  },
+  a11y: {
+    skipToContent: 'Skip to main content',
+  },
+  nav: {
+    ariaLabel: 'Main HUD navigation',
+    summary: 'Overview',
+    matches: 'Matches',
+    reports: 'Coaching reports',
+    coach: 'AI Coach',
+    vision: 'Scoreboard scan',
+    account: 'Account',
+  },
+  hero: {
+    titlePrefix: 'Improve your',
+    titleHighlight: 'next',
+    titleSuffix: 'match.',
+    searchPlaceholder: 'Riot ID (e.g. Nova#EU1)',
+    searchLabel: 'Find a player by Riot ID',
+    searchButton: 'ANALYZE',
+    searching: 'Analyzing match data...',
+    errorEmpty: 'Enter your Riot ID in the format Name#Tag.',
+    regionLabel: 'Region',
+    regionAriaLabel: 'Select a VALORANT server region',
+  },
+  bento: {
+    acsCard: {
+      title: 'Average ACS',
+      subtitle: 'Average combat score in recent matches',
+      diffPositive: '▲ above average for your rank',
+      diffNegative: '▼ below average for your rank',
+      noData: 'No recent data',
+    },
+    planCard: {
+      title: 'Tactical improvement plan',
+      subtitle: 'Priorities from your latest report',
+      emptyState: 'No critical weaknesses recorded. Keep competing!',
+    },
+    economyCard: {
+      title: 'Round economy',
+      subtitle: 'Credit management and buying patterns (full buy vs. eco)',
+      tabRecent: 'Last match',
+      tabAggregate: 'Overall trend',
+      chartAccessibleSummary:
+        'Economy trend summary: efficient spending in full-buy rounds with a win rate of',
+    },
+    matchesCard: {
+      title: 'Recent matches',
+      caption: 'Competitive match history and performance data',
+      colResult: 'Result',
+      colMap: 'Map',
+      colAgent: 'Agent',
+      colScore: 'Score',
+      colKda: 'K / D / A',
+      colAcs: 'ACS',
+      victory: '▲ Win',
+      defeat: '▼ Loss',
+      empty: 'No matches found for this player.',
+    },
+    roleCoachCard: {
+      title: 'Role Coach',
+      subtitle: 'Primary role and utility coverage',
+    },
+    uploadCard: {
+      title: 'Upload scoreboard',
+      subtitle: 'Select an end-of-match screenshot',
+      dropzone: 'Drop your screenshot here',
+      formats: 'Supported formats: PNG, JPG, WEBP (up to 10 MB)',
+      inputLabel: 'Scoreboard image file',
+      button: 'Choose file',
+      uploading: 'Analyzing screenshot...',
+      success: 'Scoreboard analyzed and added to your history.',
+      error: 'Unable to process the image. Check that it shows a valid scoreboard.',
+    },
+  },
+  auth: {
+    loginTitle: 'Sign in',
+    registerTitle: 'Register',
+    username: 'Username',
+    email: 'Email',
+    password: 'Password',
+    registerSubmit: 'Create account',
+    loginSubmit: 'Sign in',
+    logout: 'Sign out',
+  },
+  status: {
+    loading: 'Loading data...',
+    errorGeneric: 'Unable to reach the server.',
+    notFound: 'Player profile not found.',
+  },
+} as const satisfies I18nDictionary;
