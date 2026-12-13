@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { BentoCardComponent } from '../../shared/ui/bento-card/bento-card.component';
 import { ScrollableTableDirective } from '../../shared/ui/scrollable-table.directive';
-import { I18N_ES } from '../../core/i18n/es';
+import { LanguageService } from '../../core/i18n/language.service';
 import { ApiClientService } from '../../core/api/api-client.service';
 import { formatRateLimitMessage } from '../../core/api/api-error.util';
 import { TokenService } from '../../core/auth/token.service';
@@ -22,27 +22,27 @@ import { MatchTimelineResponse, PlayerMatch } from '../../core/api/api-models';
           <div>
             <h1 id="matches-heading" class="page-title">{{ i18n.nav.matches }}</h1>
             <p class="page-subtitle">
-              Historial completo de partidas competitivas y telemetría por ronda.
+              {{ language.text('Historial completo de partidas competitivas y telemetría por ronda.', 'Competitive match history and round-by-round data.') }}
             </p>
             @if (player(); as p) {
               <p class="active-player" data-testid="active-player">
-                Jugador: <strong>{{ p.gameName }}#{{ p.tagLine }}</strong> · Región {{ p.region | uppercase }}
+                {{ language.text('Jugador:', 'Player:') }} <strong>{{ p.gameName }}#{{ p.tagLine }}</strong> {{ language.text('· Región', '· Region') }} {{ p.region | uppercase }}
               </p>
             }
           </div>
 
           <!-- Filter Controls -->
-          <div class="filter-controls" role="group" aria-label="Filtros de historial de partidas">
-            <label for="filter-result" class="filter-label">Resultado:</label>
+          <div class="filter-controls" role="group" [attr.aria-label]="language.text('Filtros de historial de partidas', 'Match history filters')">
+            <label for="filter-result" class="filter-label">{{ language.text('Resultado:', 'Result:') }}</label>
             <select
               id="filter-result"
               [(ngModel)]="filterResult"
               (change)="applyFilter()"
               class="filter-select"
             >
-              <option value="all">Todas</option>
-              <option value="Victory">Solo Victorias</option>
-              <option value="Defeat">Solo Derrotas</option>
+              <option value="all">{{ language.text('Todas', 'All') }}</option>
+              <option value="Victory">{{ language.text('Solo Victorias', 'Wins only') }}</option>
+              <option value="Defeat">{{ language.text('Solo Derrotas', 'Losses only') }}</option>
             </select>
           </div>
         </div>
@@ -51,38 +51,38 @@ import { MatchTimelineResponse, PlayerMatch } from '../../core/api/api-models';
       @if (!player()) {
         <app-bento-card span="full">
           <p class="state-msg" role="status" data-testid="no-player">
-            Aún no has seleccionado un jugador.
-            <a routerLink="/resumen">Busca un Riot ID en Resumen</a> para ver sus partidas.
+            {{ language.text('Aún no has seleccionado un jugador.', 'No player selected yet.') }}
+            <a routerLink="/resumen">{{ language.text('Busca un Riot ID en Resumen', 'Find a Riot ID in Overview') }}</a> {{ language.text('para ver sus partidas.', 'to see their matches.') }}
           </p>
         </app-bento-card>
       } @else if (loading()) {
         <app-bento-card span="full">
-          <p class="state-msg" role="status" data-testid="loading">Cargando partidas...</p>
+          <p class="state-msg" role="status" data-testid="loading">{{ language.text('Cargando partidas...', 'Loading matches...') }}</p>
         </app-bento-card>
       } @else if (loadError()) {
         <app-bento-card span="full">
           <p class="state-msg state-error" role="alert" data-testid="load-error">
             {{ loadError() }}
           </p>
-          <button type="button" class="btn-primary" (click)="loadMatches()">Reintentar</button>
+          <button type="button" class="btn-primary" (click)="loadMatches()">{{ language.text('Reintentar', 'Retry') }}</button>
         </app-bento-card>
       } @else {
       <!-- Matches Table Card -->
-      <app-bento-card span="full" title="Partidas Recientes" subtitle="Últimas partidas disputadas">
-        <div class="table-responsive-container" appScrollableTable="Historial de partidas recientes">
+      <app-bento-card span="full" [title]="language.text('Partidas Recientes', 'Recent matches')" [subtitle]="language.text('Últimas partidas disputadas', 'Latest matches played')">
+        <div class="table-responsive-container" [appScrollableTable]="language.text('Historial de partidas recientes', 'Recent match history')">
           <table aria-describedby="matches-history-caption">
             <caption id="matches-history-caption" class="sr-only">
-              Tabla con el registro de partidas recientes, mostrando resultado, mapa, agente, marcador, KDA y ACS.
+              {{ language.text('Tabla con el registro de partidas recientes, mostrando resultado, mapa, agente, marcador, KDA y ACS.', 'Recent matches with result, map, agent, score, KDA and ACS.') }}
             </caption>
             <thead>
               <tr>
-                <th scope="col">Resultado</th>
-                <th scope="col">Mapa</th>
-                <th scope="col">Agente</th>
-                <th scope="col">Marcador</th>
+                <th scope="col">{{ language.text('Resultado', 'Result') }}</th>
+                <th scope="col">{{ language.text('Mapa', 'Map') }}</th>
+                <th scope="col">{{ language.text('Agente', 'Agent') }}</th>
+                <th scope="col">{{ language.text('Marcador', 'Score') }}</th>
                 <th scope="col">K / D / A</th>
-                <th scope="col">Puntuación / ACS</th>
-                <th scope="col">Acción</th>
+                <th scope="col">{{ language.text('Puntuación / ACS', 'Points / ACS') }}</th>
+                <th scope="col">{{ language.text('Acción', 'Action') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -90,7 +90,7 @@ import { MatchTimelineResponse, PlayerMatch } from '../../core/api/api-models';
                 <tr>
                   <th scope="row">
                     <span [class.text-victory]="m.result === 'Victory'" [class.text-defeat]="m.result !== 'Victory'">
-                      {{ m.result === 'Victory' ? '▲ Victoria' : '▼ Derrota' }}
+                      {{ m.result === 'Victory' ? language.text('▲ Victoria', '▲ Win') : language.text('▼ Derrota', '▼ Loss') }}
                     </span>
                   </th>
                   <td>{{ m.map_name }}</td>
@@ -103,9 +103,9 @@ import { MatchTimelineResponse, PlayerMatch } from '../../core/api/api-models';
                       type="button"
                       class="btn-timeline"
                       (click)="inspectTimeline(m.match_id)"
-                      [attr.aria-label]="'Inspeccionar rondas de la partida en ' + m.map_name"
+                      [attr.aria-label]="language.text('Inspeccionar rondas de la partida en ', 'Inspect match rounds on ') + m.map_name"
                     >
-                      Ver rondas
+                      {{ language.text('Ver rondas', 'View rounds') }}
                     </button>
                   </td>
                 </tr>
@@ -113,8 +113,8 @@ import { MatchTimelineResponse, PlayerMatch } from '../../core/api/api-models';
                 <tr>
                   <td colspan="7" class="empty-state">
                     {{ allMatches().length === 0
-                      ? 'No hay partidas registradas para este jugador. Sincroniza desde Resumen.'
-                      : 'No hay partidas que coincidan con los filtros seleccionados.' }}
+                      ? language.text('No hay partidas registradas para este jugador. Sincroniza desde Resumen.', 'No matches recorded for this player. Sync from Overview.')
+                      : language.text('No hay partidas que coincidan con los filtros seleccionados.', 'No matches fit the selected filters.') }}
                   </td>
                 </tr>
               }
@@ -132,36 +132,36 @@ import { MatchTimelineResponse, PlayerMatch } from '../../core/api/api-models';
       }
       @if (timelineLoading()) {
         <app-bento-card span="full">
-          <p class="state-msg" role="status">Cargando rondas...</p>
+          <p class="state-msg" role="status">{{ language.text('Cargando rondas...', 'Loading rounds...') }}</p>
         </app-bento-card>
       }
 
       <!-- Match Timeline Detail (when selected) -->
       @if (selectedTimeline()) {
-        <app-bento-card span="full" title="Desglose Ronda por Ronda" subtitle="Línea temporal táctica">
+        <app-bento-card span="full" [title]="language.text('Desglose Ronda por Ronda', 'Round breakdown')" [subtitle]="language.text('Línea temporal táctica', 'Tactical timeline')">
           <div class="timeline-detail-container">
             <div class="timeline-summary">
-              <p><strong>Partida:</strong> {{ selectedMatchId() }}</p>
-              <p><strong>Rondas registradas:</strong> {{ selectedTimeline()?.rounds?.length || 0 }}</p>
+              <p><strong>{{ language.text('Partida:', 'Match:') }}</strong> {{ selectedMatchId() }}</p>
+              <p><strong>{{ language.text('Rondas registradas:', 'Rounds recorded:') }}</strong> {{ selectedTimeline()?.rounds?.length || 0 }}</p>
             </div>
 
             <div class="rounds-grid">
               @for (r of selectedTimeline()?.rounds; track r.round_number) {
                 <div class="round-card" [class.round-won]="r.result === 'Won'" [class.round-lost]="r.result !== 'Won'">
                   <div class="round-header">
-                    <span class="round-num">Ronda {{ r.round_number }}</span>
-                    <span class="round-result">{{ r.result === 'Won' ? '▲ Victoria' : '▼ Derrota' }}</span>
+                    <span class="round-num">{{ language.text('Ronda', 'Round') }} {{ r.round_number }}</span>
+                    <span class="round-result">{{ r.result === 'Won' ? language.text('▲ Victoria', '▲ Win') : language.text('▼ Derrota', '▼ Loss') }}</span>
                   </div>
                   <div class="round-body">
-                    <p class="round-metric">Banca: {{ r.loadout_value }} creds</p>
-                    <p class="round-metric">Gasto: {{ r.spent_credits }} creds</p>
+                    <p class="round-metric">{{ language.text('Banca:', 'Loadout:') }} {{ r.loadout_value }} creds</p>
+                    <p class="round-metric">{{ language.text('Gasto:', 'Spent:') }} {{ r.spent_credits }} creds</p>
                   </div>
                 </div>
               }
             </div>
 
             <button type="button" class="btn-primary close-timeline-btn" (click)="closeTimeline()">
-              Cerrar desglose
+              {{ language.text('Cerrar desglose', 'Close breakdown') }}
             </button>
           </div>
         </app-bento-card>
@@ -304,17 +304,18 @@ export class MatchesComponent implements OnInit {
   private readonly token = inject(TokenService);
   private observedVersion = this.activePlayer.version();
   private observedToken = this.token.currentToken();
-  readonly i18n = I18N_ES;
+  readonly language = inject(LanguageService);
+  get i18n() { return this.language.dictionary(); }
 
   readonly player = this.activePlayer.player;
   readonly allMatches = signal<PlayerMatch[]>([]);
   readonly loading = signal(false);
-  readonly loadError = signal<string | null>(null);
+  readonly loadError = this.language.message<string | null>(null);
   readonly filteredMatches = signal<PlayerMatch[]>([]);
   readonly selectedTimeline = signal<MatchTimelineResponse | null>(null);
   readonly selectedMatchId = signal<string | null>(null);
   readonly timelineLoading = signal(false);
-  readonly timelineError = signal<string | null>(null);
+  readonly timelineError = this.language.message<string | null>(null);
   filterResult = 'all';
 
   constructor() {
@@ -362,20 +363,25 @@ export class MatchesComponent implements OnInit {
         this.loading.set(false);
         if (err?.status === 429) {
           this.loadError.set(
-            formatRateLimitMessage(err, 'Espera unos segundos antes de reintentar.')
+            formatRateLimitMessage(err, 'Espera unos segundos antes de reintentar.'),
+            formatRateLimitMessage(err, 'Wait a few seconds before trying again.', 'en')
           );
           return;
         }
         if (err?.status === 503) {
           this.loadError.set(
-            'El servicio de partidas no está disponible temporalmente (503). Inténtalo más tarde; no se muestran datos de ejemplo.'
+            'El servicio de partidas no está disponible temporalmente (503). Inténtalo más tarde; no se muestran datos de ejemplo.',
+            'The match service is temporarily unavailable (503). Try again later. No sample data is shown.'
           );
           return;
         }
         this.loadError.set(
           'No se pudieron cargar las partidas de ' +
-            p.gameName + '#' + p.tagLine +
-            '. Inténtalo de nuevo; no se muestran datos de ejemplo.'
+          p.gameName + '#' + p.tagLine +
+          '. Inténtalo de nuevo; no se muestran datos de ejemplo.',
+          'Could not load matches for ' +
+          p.gameName + '#' + p.tagLine +
+          '. Try again. No sample data is shown.'
         );
       },
     });
@@ -403,7 +409,10 @@ export class MatchesComponent implements OnInit {
         if (this.selectedMatchId() !== matchId || !this.activePlayer.isCurrent(p.gameName, p.tagLine, p.region, version)) return;
         this.timelineLoading.set(false);
         if (!tl.rounds || tl.rounds.length === 0) {
-          this.timelineError.set('Esta partida no tiene desglose por rondas disponible.');
+          this.timelineError.set(
+            'Esta partida no tiene desglose por rondas disponible.',
+            'No round breakdown is available for this match.'
+          );
           return;
         }
         this.selectedTimeline.set(tl);
@@ -412,7 +421,8 @@ export class MatchesComponent implements OnInit {
         if (this.selectedMatchId() !== matchId || !this.activePlayer.isCurrent(p.gameName, p.tagLine, p.region, version)) return;
         this.timelineLoading.set(false);
         this.timelineError.set(
-          'No se pudo cargar el desglose por rondas de esta partida. No se muestran datos de ejemplo.'
+          'No se pudo cargar el desglose por rondas de esta partida. No se muestran datos de ejemplo.',
+          'Could not load the round breakdown for this match. No sample data is shown.'
         );
       },
     });

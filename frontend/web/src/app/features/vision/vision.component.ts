@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { BentoCardComponent } from '../../shared/ui/bento-card/bento-card.component';
-import { I18N_ES } from '../../core/i18n/es';
+import { LanguageService } from '../../core/i18n/language.service';
 import { ApiClientService } from '../../core/api/api-client.service';
 import { TokenService } from '../../core/auth/token.service';
 import { VisionAnalysisResponse } from '../../core/api/api-models';
@@ -15,7 +15,7 @@ import { VisionAnalysisResponse } from '../../core/api/api-models';
       <app-bento-card span="full" customId="vision-title">
         <h1 id="vision-title" class="page-title">{{ i18n.nav.vision }}</h1>
         <p class="page-subtitle">
-          Sube una captura de pantalla del marcador de Valorant para extraer estadísticas automáticamente con visión multimodal.
+          {{ language.text('Sube una captura de pantalla del marcador de Valorant para extraer estadísticas automáticamente con visión multimodal.', 'Upload a VALORANT scoreboard screenshot to extract stats with computer vision.') }}
         </p>
       </app-bento-card>
 
@@ -34,7 +34,7 @@ import { VisionAnalysisResponse } from '../../core/api/api-models';
             accept="image/png,image/jpeg,image/webp"
             class="sr-only"
             (change)="onFileSelected($event)"
-            aria-label="Seleccionar captura de pantalla del marcador"
+            [attr.aria-label]="language.text('Seleccionar captura de pantalla del marcador', 'Select scoreboard screenshot')"
             aria-describedby="upload-help"
             tabindex="-1"
           />
@@ -59,12 +59,12 @@ import { VisionAnalysisResponse } from '../../core/api/api-models';
             (click)="fileInput.click()"
             [disabled]="loading()"
           >
-            {{ selectedFileName() ? 'Cambiar archivo' : i18n.bento.uploadCard.button }}
+            {{ selectedFileName() ? language.text('Cambiar archivo', 'Change file') : i18n.bento.uploadCard.button }}
           </button>
 
           @if (selectedFileName()) {
             <p class="selected-file-info" aria-live="polite">
-              Archivo seleccionado: <strong>{{ selectedFileName() }}</strong>
+              {{ language.text('Archivo seleccionado:', 'Selected file:') }} <strong>{{ selectedFileName() }}</strong>
             </p>
           }
         </div>
@@ -77,7 +77,7 @@ import { VisionAnalysisResponse } from '../../core/api/api-models';
               (click)="analyzeScoreboard()"
               [disabled]="loading()"
             >
-              {{ loading() ? 'Analizando captura...' : 'Procesar con IA' }}
+              {{ loading() ? language.text('Analizando captura...', 'Analyzing screenshot...') : language.text('Procesar con IA', 'Analyze with AI') }}
             </button>
           </div>
         }
@@ -90,8 +90,8 @@ import { VisionAnalysisResponse } from '../../core/api/api-models';
       </app-bento-card>
 
       @if (analysisResult()) {
-        <app-bento-card [span]="2" title="Resultado del Análisis de Marcador" subtitle="Datos extraídos por Gemini Vision">
-          <div class="result-container" tabindex="0" aria-label="Datos extraídos del marcador">
+        <app-bento-card [span]="2" [title]="language.text('Resultado del Análisis de Marcador', 'Scoreboard analysis')" [subtitle]="language.text('Datos extraídos por Gemini Vision', 'Data extracted by Gemini Vision')">
+          <div class="result-container" tabindex="0" [attr.aria-label]="language.text('Datos extraídos del marcador', 'Scoreboard data')">
             <pre class="result-raw">{{ analysisResult() | json }}</pre>
           </div>
         </app-bento-card>
@@ -181,13 +181,14 @@ export class VisionComponent {
   private readonly api = inject(ApiClientService);
   private readonly token = inject(TokenService);
   private observedToken = this.token.currentToken();
-  readonly i18n = I18N_ES;
+  readonly language = inject(LanguageService);
+  get i18n() { return this.language.dictionary(); }
 
   readonly isDragging = signal(false);
   readonly selectedFile = signal<File | null>(null);
   readonly selectedFileName = signal<string>('');
   readonly loading = signal(false);
-  readonly errorMessage = signal<string>('');
+  readonly errorMessage = this.language.message<string>('');
   readonly analysisResult = signal<VisionAnalysisResponse | null>(null);
 
   constructor() {
@@ -233,7 +234,10 @@ export class VisionComponent {
   private handleFile(file: File): void {
     this.errorMessage.set('');
     if (!file.type.startsWith('image/')) {
-      this.errorMessage.set('Por favor, selecciona un archivo de imagen válido (PNG, JPG, WEBP).');
+      this.errorMessage.set(
+        'Por favor, selecciona un archivo de imagen válido (PNG, JPG, WEBP).',
+        'Select a valid image file (PNG, JPG, WEBP).'
+      );
       return;
     }
     this.selectedFile.set(file);
@@ -257,7 +261,10 @@ export class VisionComponent {
       },
       error: (err: { error?: { detail?: string } }) => {
         this.loading.set(false);
-        this.errorMessage.set(err?.error?.detail || 'Error al analizar la captura del marcador.');
+        this.errorMessage.set(
+          err?.error?.detail || 'Error al analizar la captura del marcador.',
+          err?.error?.detail || 'Could not analyze the scoreboard screenshot.'
+        );
       }
     });
   }

@@ -20,8 +20,13 @@ export function extractRetryAfterSeconds(err: unknown): number | null {
   return null;
 }
 
-export function formatRateLimitMessage(err: unknown, actionHint?: string): string {
+export function formatRateLimitMessage(err: unknown, actionHint?: string, lang: 'es' | 'en' = 'es'): string {
   const retryAfter = extractRetryAfterSeconds(err);
+  if (lang === 'en') {
+    return retryAfter !== null
+      ? `Rate limit reached (429). Retry in ${retryAfter} s.`
+      : `Rate limit reached (429). ${actionHint || 'Wait a few seconds and try again.'}`;
+  }
   if (retryAfter !== null) {
     return `Límite de solicitudes alcanzado (429). Reintenta en ${retryAfter} s.`;
   }
@@ -30,6 +35,7 @@ export function formatRateLimitMessage(err: unknown, actionHint?: string): strin
     : 'Límite de solicitudes alcanzado (429). Espera unos segundos antes de reintentar.';
 }
 
-export function formatUnavailableMessage(subject = 'El servicio de datos'): string {
+export function formatUnavailableMessage(subject = 'El servicio de datos', lang: 'es' | 'en' = 'es'): string {
+  if (lang === 'en') return `${subject} is temporarily unavailable (503). Please try again later.`;
   return `${subject} no está disponible temporalmente (503). Inténtalo más tarde.`;
 }
