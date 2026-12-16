@@ -21,9 +21,11 @@ class RiotProvider(BasePlayerDataProvider):
     Inherits from BaseProvider and utilizes BaseHTTPClient for communication.
     """
 
-    def __init__(self, config: RiotConfig) -> None:
+    def __init__(self, config: RiotConfig, *, quota=None, transport=None) -> None:
         super().__init__(config)
         self.config: RiotConfig = config
+        self._quota = quota
+        self._transport = transport
 
     @property
     def name(self) -> str:
@@ -33,7 +35,9 @@ class RiotProvider(BasePlayerDataProvider):
     def client(self) -> RiotHTTPClient:
         """Lazily initializes and returns the RiotHTTPClient."""
         if self._client is None:
-            self._client = RiotHTTPClient(self.config, self.name)
+            self._client = RiotHTTPClient(
+                self.config, self.name, quota=self._quota, transport=self._transport
+            )
         return self._client
 
     async def health_check(self) -> ProviderHealth:
@@ -83,7 +87,7 @@ class RiotProvider(BasePlayerDataProvider):
             raise RiotResponseError("Invalid JSON response from Riot API") from error
         if not isinstance(data, dict):
             raise RiotResponseError(
-                f"Invalid Riot response for {endpoint}: expected an object"
+                "Invalid Riot account or match response: expected an object"
             )
         return data
 
@@ -123,6 +127,54 @@ class RiotProvider(BasePlayerDataProvider):
             )
         return matches
 
+    async def get_match_ids(self, puuid: str, *, limit: int = 20) -> list[str]:
+        """Official matchlist has no documented pagination or count parameter."""
+        if not 1 <= limit <= 20:
+            raise ValueError("Riot match history limit must be between 1 and 20")
+        data = await self._get_json(
+            f"/val/match/v1/matchlists/by-puuid/{quote(puuid, safe='')}"
+        )
+        if data.get("puuid") != puuid or not isinstance(data.get("history"), list):
+            raise RiotResponseError("Invalid Riot matchlist identity or history")
+        entries = []
+        for item in data["history"]:
+            mid = item.get("matchId") if isinstance(item, dict) else None
+            if (
+                not isinstance(mid, str)
+                or not mid
+                or mid == "manifest"
+                or len(mid) > 128
+            ):
+                raise RiotResponseError("Invalid Riot matchlist identifier")
+            timestamp = item.get("gameStartTimeMillis", 0)
+            if type(timestamp) is not int or timestamp < 0:
+                raise RiotResponseError("Invalid Riot matchlist timestamp")
+            entries.append((timestamp, mid))
+        # The reference does not promise wire ordering. Sort before truncation.
+        ids = []
+        for _, mid in sorted(entries, key=lambda entry: entry[0], reverse=True):
+            if mid not in ids:
+                ids.append(mid)
+            if len(ids) == limit:
+                break
+        return ids
+
+    async def get_active_shard(self, puuid: str) -> str:
+        data = await self._get_json(
+            f"{self.config.account_base_url.rstrip('/')}"
+            "/riot/account/v1/active-shards/by-game/val/by-puuid/"
+            f"{quote(puuid, safe='')}"
+        )
+        shard = data.get("activeShard")
+        if (
+            data.get("puuid") != puuid
+            or data.get("game") != "val"
+            or not isinstance(shard, str)
+            or shard not in {"eu", "na", "latam", "br", "ap", "kr"}
+        ):
+            raise RiotResponseError("Invalid Riot active shard identity")
+        return shard
+
     @staticmethod
     def _summarize_match(detail: dict[str, Any], puuid: str) -> Match | None:
         try:
@@ -148,9 +200,16 @@ class RiotProvider(BasePlayerDataProvider):
                 return None
             stats = player["stats"]
             rounds = stats.get("roundsPlayed", 0)
-            if not all(
-                field in stats for field in ("kills", "deaths", "assists", "score")
-            ) and (not isinstance(rounds, int) or rounds <= 0):
+            fields = ("kills", "deaths", "assists", "score")
+            if any(
+                type(stats[k]) is not int or stats[k] < 0
+                for k in (*fields, "roundsPlayed")
+                if k in stats
+            ):
+                return None
+            if not all(field in stats for field in fields) and (
+                not isinstance(rounds, int) or rounds <= 0
+            ):
                 logger.warning("Skipping Riot match with incomplete numeric stats")
                 return None
             # Riot may omit zero-valued numeric fields from otherwise valid stats.
@@ -227,7 +286,7 @@ class RiotProvider(BasePlayerDataProvider):
         if (
             not isinstance(info, dict)
             or not isinstance(info.get("matchId"), str)
-            or not info["matchId"]
+            or info["matchId"] != match_id
         ):
             raise RiotResponseError(
                 "Invalid Riot match detail: missing matchInfo.matchId"
