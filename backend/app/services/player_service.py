@@ -4,7 +4,6 @@ import math
 from datetime import UTC, datetime
 from typing import Any, NoReturn
 
-from backend.app.content.catalog import resolve_agent_name, resolve_map_name
 from backend.app.domain.coaching_metrics import is_low_kd
 from backend.app.domain.models import (
     CompletePlayerProfile,
@@ -38,7 +37,7 @@ logger = logging.getLogger(__name__)
 
 
 class PlayerService:
-    """Coordinate configured providers with Tracker -> Henrik -> Riot fallback."""
+    """Coordinate configured providers with Tracker -> Henrik fallback."""
 
     def __init__(
         self,
@@ -80,7 +79,7 @@ class PlayerService:
             and math.isfinite(value)
             and value > 0
         ):
-            return max(1, math.ceil(value))
+            return max(1, math.ceil(value)) if value <= 2**31 - 1 else None
         return None
 
     @staticmethod
@@ -211,21 +210,6 @@ class PlayerService:
                 )
             except Exception as error:
                 self._record_failure("henrik", error, errors)
-
-        if self.riot is not None:
-            try:
-                data = await self.riot.get_player_by_riot_id(game_name, tag_line)
-                # Riot's model.region is its configured shard, not account evidence.
-                return PlayerProfile(
-                    puuid=data.puuid,
-                    game_name=data.game_name,
-                    tag_line=data.tag_line,
-                    region=region or data.region,
-                    account_level=data.account_level,
-                    source="riot",
-                )
-            except Exception as error:
-                self._record_failure("riot", error, errors)
 
         self._raise_failure(errors, "Player")
 
@@ -468,56 +452,36 @@ class PlayerService:
             except Exception as error:
                 self._record_failure("henrik", error, errors)
 
-        if self.riot is not None and (
-            region is None or getattr(self.riot.config, "region", None) == region
-        ):
-            try:
-                if not puuid:
-                    player = await self.riot.get_player_by_riot_id(game_name, tag_line)
-                    puuid = player.puuid
-                matches = await self.riot.get_player_match_history(puuid, limit=limit)
-                return [
-                    PlayerMatch(
-                        match_id=m.match_id,
-                        map_name=resolve_map_name(m.map_id),
-                        mode=m.game_mode,
-                        timestamp=m.game_start_time,
-                        result=m.result,
-                        kills=m.player_stats.kills,
-                        deaths=m.player_stats.deaths,
-                        assists=m.player_stats.assists,
-                        score=m.player_stats.score,
-                        round_score=getattr(m, "round_score", None),
-                        provider="riot",
-                        agent_name=resolve_agent_name(m.player_stats.agent_name),
-                    )
-                    for m in matches[:limit]
-                ], "riot"
-            except Exception as error:
-                self._record_failure("riot", error, errors)
-
         self._raise_failure(errors, "Match history")
 
     async def get_match(self, match_id: str) -> dict[str, Any]:
         errors: list[Exception] = []
-        if self.riot is not None:
-            try:
-                return await self.riot.get_match(match_id)
-            except Exception as error:
-                self._record_failure("riot", error, errors)
         self._raise_failure(errors, "Match details")
+
+    def local_health(self):
+        providers = {
+            name: {"status": reason, "message": "Provider is not configured"}
+            for name, reason in self._disabled_providers.items()
+        }
+        for provider in self._providers:
+            providers[provider.name] = {
+                "status": "degraded",
+                "message": "Configured, not probed",
+            }
+        return {"status": "degraded", "providers": providers}
 
     async def health(self) -> dict[str, Any]:
         results = {
             name: {"status": reason, "message": "Provider is not configured"}
             for name, reason in self._disabled_providers.items()
         }
+        providers = [p for p in self._providers if p is not self.riot]
         checks = await asyncio.gather(
-            *(provider.health_check() for provider in self._providers),
+            *(provider.health_check() for provider in providers),
             return_exceptions=True,
         )
         statuses = []
-        for provider, health in zip(self._providers, checks, strict=True):
+        for provider, health in zip(providers, checks, strict=True):
             if isinstance(health, Exception):
                 results[provider.name] = {
                     "status": ProviderStatus.UNHEALTHY,

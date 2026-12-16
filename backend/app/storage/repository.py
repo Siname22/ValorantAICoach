@@ -6,7 +6,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import create_engine, delete, event, func, select, update
+from sqlalchemy import create_engine, delete, event, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import make_url
@@ -200,8 +200,30 @@ class SQLPlayerStore:
 
     def get(self, key: str) -> Any | None:
         with Session(self.engine) as session:
-            snapshot = session.get(PlayerSnapshot, key)
+            snapshot = session.scalar(
+                select(PlayerSnapshot).where(
+                    PlayerSnapshot.key == key,
+                    PlayerSnapshot.linked_account_id.is_(None),
+                    PlayerSnapshot.operation != "riot_acquisition",
+                )
+            )
             if snapshot is None or snapshot.expires_at <= datetime.now(UTC):
+                return None
+            if (
+                "riot" in snapshot.providers
+                or snapshot.operation == "match_detail"
+                or any(
+                    isinstance(entry, dict)
+                    and (
+                        entry.get("provider") == "riot" or entry.get("source") == "riot"
+                    )
+                    for entry in (
+                        snapshot.payload
+                        if isinstance(snapshot.payload, list)
+                        else [snapshot.payload]
+                    )
+                )
+            ):
                 return None
             return snapshot.payload
 
@@ -483,7 +505,10 @@ class SQLPlayerStore:
         with Session(self.engine) as session:
             statement = (
                 select(PlayerMatchHistory)
-                .where(PlayerMatchHistory.player_id == player_id)
+                .where(
+                    PlayerMatchHistory.player_id == player_id,
+                    PlayerMatchHistory.provider != "riot",
+                )
                 .order_by(PlayerMatchHistory.observed_at.desc())
                 .limit(limit)
             )
@@ -505,6 +530,7 @@ class SQLPlayerStore:
                 )
                 .where(
                     PlayerMatchHistory.player_id == player_id,
+                    MatchRecord.provider != "riot",
                     MatchRecord.detail.isnot(None),
                 )
                 .order_by(PlayerMatchHistory.observed_at.desc())
@@ -572,7 +598,19 @@ class SQLPlayerStore:
     def prune_expired_snapshots(self) -> int:
         now = datetime.now(UTC)
         with Session(self.engine) as session, session.begin():
-            statement = delete(PlayerSnapshot).where(PlayerSnapshot.expires_at <= now)
+            if self.engine.dialect.name == "postgresql":
+                session.execute(text("SET LOCAL lock_timeout='500ms'"))
+                session.execute(text("SET LOCAL statement_timeout='2s'"))
+            keys = (
+                select(PlayerSnapshot.key)
+                .where(PlayerSnapshot.expires_at <= now)
+                .order_by(PlayerSnapshot.expires_at, PlayerSnapshot.key)
+                .limit(500)
+                .with_for_update(skip_locked=True)
+            )
+            statement = delete(PlayerSnapshot).where(
+                PlayerSnapshot.key.in_(keys), PlayerSnapshot.expires_at <= now
+            )
             result = session.execute(statement)
             return int(result.rowcount or 0)
 

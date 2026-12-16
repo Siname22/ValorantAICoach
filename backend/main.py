@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from backend import __version__
 from backend.app.api.auth_router import router as auth_router
 from backend.app.api.chat_router import router as chat_router
+from backend.app.api.data_engine_router import router as data_engine_router
 from backend.app.api.match_router import router as match_router
 from backend.app.api.player_router import router as player_router
 from backend.app.api.synergy_router import router as synergy_router
@@ -201,6 +202,7 @@ if settings.cors_allowed_origins:
 
 # Register routers
 app.include_router(auth_router)
+app.include_router(data_engine_router)
 app.include_router(chat_router)
 app.include_router(player_router)
 app.include_router(match_router)
@@ -254,7 +256,7 @@ async def health_check(
     """
     Checks the health of the application and all configured providers.
     """
-    health_data = await service.health()
+    health_data = service.local_health()
     return HealthResponse(
         status=health_data["status"],
         version=__version__,
