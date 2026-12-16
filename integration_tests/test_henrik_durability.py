@@ -234,9 +234,9 @@ async def test_clean_restart_reopens_only_after_expiry(ledger):
 
 @pytest.mark.asyncio
 async def test_postgres_outage_restart_and_dump_rollback(ledger):
-    # This isolated GitHub job owns the service, never stop a developer's server.
-    assert os.environ.get("GITHUB_ACTIONS") == "true"
-    container = os.environ["PG_CONTAINER"]
+    from tests.isolated_postgres import dedicated_container
+
+    container, username = dedicated_container(os.environ["TEST_POSTGRES_URL"])
     db = ledger.engine.url.database
     assert db.startswith("coach_storage_test_")
 
@@ -255,7 +255,7 @@ async def test_postgres_outage_restart_and_dump_rollback(ledger):
             container,
             "pg_dump",
             "-U",
-            "coach_test",
+            username,
             "-d",
             db,
             "--table=henrik_quota",
@@ -273,7 +273,7 @@ async def test_postgres_outage_restart_and_dump_rollback(ledger):
             "-v",
             "ON_ERROR_STOP=1",
             "-U",
-            "coach_test",
+            username,
             "-d",
             db,
             data=b"TRUNCATE henrik_quota;\n" + data,
@@ -301,7 +301,7 @@ async def test_postgres_outage_restart_and_dump_rollback(ledger):
                         container,
                         "pg_isready",
                         "-U",
-                        "coach_test",
+                        username,
                         "-d",
                         db,
                     ]

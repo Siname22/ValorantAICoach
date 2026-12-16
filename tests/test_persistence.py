@@ -31,6 +31,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 TABLES = {
+    "riot_quota",
     "henrik_quota",
     "players",
     "player_snapshots",
@@ -74,8 +75,11 @@ def test_real_migration_creates_storage_tables(storage_database):
 
 
 @pytest.fixture
-def storage_providers(monkeypatch):
+def storage_providers(monkeypatch, riot_mock_transport):
     monkeypatch.setattr(provider_deps, "_HENRIK_ACTIVATION_ALLOWED", True)
+    # Only this synthetic cache fixture opens the new Riot activation gate.
+    # respx intercepts transport; production activation remains closed.
+    monkeypatch.setattr(provider_deps, "_RIOT_ACTIVATION_ALLOWED", True)
     monkeypatch.setattr(
         provider_deps,
         "_henrik_options",
@@ -234,6 +238,11 @@ def test_successful_section_reads_are_cached_with_provenance(
         ).respond(200, json={"matchInfo": {"matchId": "match-one"}, "players": []})
     with TestClient(app) as client:
         first = client.get(path)
+        if operation == "match_detail":
+            assert first.status_code == 503 and route.call_count == 0
+            with Session(engine) as session:
+                assert not session.scalars(select(PlayerSnapshot)).all()
+            return
         assert first.status_code == 200, first.text
         second = client.get(path)
     assert second.status_code == 200
@@ -325,7 +334,7 @@ def test_expired_or_invalid_cache_is_refreshed(
 
 
 @respx.mock
-def test_invalid_cached_match_detail_is_refreshed(
+def test_invalid_cached_match_detail_cannot_trigger_riot(
     storage_database, storage_providers, monkeypatch
 ):
     config, engine, _ = storage_database
@@ -336,14 +345,17 @@ def test_invalid_cached_match_detail_is_refreshed(
         "https://riot-storage.test/val/match/v1/matches/match-one"
     ).respond(200, json={"matchInfo": {"matchId": "match-one"}, "players": []})
     with TestClient(app) as client:
-        assert client.get("/matches/match-one").status_code == 200
-        with Session(engine) as session, session.begin():
-            snapshot = session.scalars(select(PlayerSnapshot)).one()
-            snapshot.payload = {"matchInfo": {"matchId": ""}}
-        refreshed = client.get("/matches/match-one")
-        assert refreshed.status_code == 200
-        assert refreshed.json()["matchInfo"]["matchId"] == "match-one"
-    assert route.call_count == 2
+        store = app.state.player_service.store
+        params = {"match_id": "match-one"}
+        store.put(
+            request_key("match_detail", params),
+            "match_detail",
+            params,
+            {"matchInfo": {"matchId": ""}},
+            ["riot"],
+        )
+        assert client.get("/matches/match-one").status_code == 503
+    assert route.call_count == 0
 
 
 @pytest.mark.parametrize("status", [404, 503])
@@ -494,7 +506,7 @@ async def test_concurrent_cache_misses_share_one_provider_fetch(
 
 
 @respx.mock
-def test_provider_json_serialization_matches_cached_response(
+def test_invalid_json_never_enters_legacy_riot_cache(
     storage_database, storage_providers, monkeypatch
 ):
     config, engine, _ = storage_database
@@ -511,15 +523,10 @@ def test_provider_json_serialization_matches_cached_response(
     with TestClient(app) as client:
         first = client.get("/matches/match-one")
         cached = client.get("/matches/match-one")
-        assert first.status_code == cached.status_code == 200
-        assert (
-            first.json()
-            == cached.json()
-            == {"matchInfo": {"matchId": "match-one"}, "invalid": None}
-        )
-    assert route.call_count == 1
+        assert first.status_code == cached.status_code == 503
+        assert not route.called
     with Session(engine) as session:
-        assert session.scalars(select(PlayerSnapshot)).one().payload["invalid"] is None
+        assert not session.scalars(select(PlayerSnapshot)).all()
 
 
 @pytest.mark.asyncio
@@ -571,7 +578,9 @@ def test_shared_match_writes_have_stable_lock_order_without_reordering_history(
             ]
             key = request_key("matches", params)
             store.put(key, "matches", params, history, ["riot"])
-            assert store.get(key) == history
+            assert store.get(key) is None
+            with Session(store.engine) as session:
+                assert session.get(PlayerSnapshot, key).payload == history
         assert writes == [("riot", "a"), ("riot", "b")] * 2
     finally:
         event.remove(store.engine, "before_cursor_execute", record_query)

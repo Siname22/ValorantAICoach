@@ -324,15 +324,15 @@ def test_t06_two_user_postgresql_isolation_minimization_unlink_and_delete(
 
             # 2. Authorized access + SEC-005 match detail & timeline + SEC-004 chat
             detail_resp = client.get(f"/matches/{shared_match_id}", headers=headers_a)
-            assert detail_resp.status_code == 200
+            assert detail_resp.status_code == 404
             assert "StrangerThirdParty" not in detail_resp.text
-            assert shared in detail_resp.text
+            assert shared not in detail_resp.text
 
             tl_resp = client.get(
                 f"/matches/{shared_match_id}/timeline?player={shared}%23T06",
                 headers=headers_a,
             )
-            assert tl_resp.status_code == 200
+            assert tl_resp.status_code == 404
             assert "StrangerThirdParty" not in tl_resp.text
 
             gateway = AsyncMock()
@@ -434,7 +434,7 @@ def test_t06_two_user_postgresql_isolation_minimization_unlink_and_delete(
             )
             assert (
                 client.get(f"/matches/{shared_match_id}", headers=headers_b).status_code
-                == 200
+                == 404
             )
 
             # 4. Delete A account -> token invalidated (401), exclusive A data purged,

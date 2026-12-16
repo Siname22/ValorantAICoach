@@ -25,14 +25,15 @@ from sqlalchemy.orm import Session
 
 
 @pytest.fixture
-def postgres_app(monkeypatch):
+def postgres_app(monkeypatch, request):
     url = os.environ.get("T05_TEST_DATABASE_URL")
     if not url:
         pytest.skip("T05_TEST_DATABASE_URL is required for isolated PostgreSQL")
-    if not any(
-        f"127.0.0.1:55455/{name}" in url for name in ("t05_test", "t05_privacy")
-    ):
-        pytest.fail("T05 tests require the dedicated local PostgreSQL database")
+    from alembic import command
+    from alembic.config import Config
+    from tests.isolated_postgres import isolated_url
+
+    url = isolated_url(url, "t05", request)
     monkeypatch.setenv("DATABASE_URL", url)
     monkeypatch.setenv("DATABASE_ENABLED", "true")
     monkeypatch.setenv("APP_ENV", "test")
@@ -41,6 +42,7 @@ def postgres_app(monkeypatch):
         monkeypatch.setenv(f"{provider}_API_KEY", "")
     get_settings.cache_clear()
     try:
+        command.upgrade(Config("alembic.ini"), "head")
         with TestClient(app) as client:
             yield client, app.state.player_service.store
     finally:
@@ -452,14 +454,14 @@ def test_match_detail_requires_active_link_and_known_history(postgres_app):
     assert client.get(f"/players/{name}/T05/matches?region=eu").status_code == 401
     assert client.get(f"/matches/{match_id}").status_code == 401
     assert client.get(f"/matches/{match_id}", headers=headers_b).status_code == 404
-    assert client.get(f"/matches/{match_id}", headers=headers_a).status_code == 200
+    assert client.get(f"/matches/{match_id}", headers=headers_a).status_code == 404
     b_link = client.post(
         "/auth/me/accounts",
         headers=headers_b,
         json={"game_name": name, "tag_line": "T05", "region": "eu"},
     )
     assert b_link.status_code == 201
-    assert client.get(f"/matches/{match_id}", headers=headers_b).status_code == 200
+    assert client.get(f"/matches/{match_id}", headers=headers_b).status_code == 404
     assert (
         client.delete(
             f"/auth/me/accounts/{link.json()['id']}", headers=headers_a
@@ -477,13 +479,13 @@ def test_match_detail_requires_active_link_and_known_history(postgres_app):
         client.get(
             f"/players/{name}/T05/matches?region=eu", headers=headers_b
         ).status_code
-        == 200
+        == 503
     )
     assert (
         client.get(f"/matches/{match_id}/timeline", headers=headers_a).status_code
         == 404
     )
-    assert client.get(f"/matches/{match_id}", headers=headers_b).status_code == 200
+    assert client.get(f"/matches/{match_id}", headers=headers_b).status_code == 404
     with patch.object(
         app.state.player_service, "get_recent_matches", new_callable=AsyncMock
     ) as fetch:

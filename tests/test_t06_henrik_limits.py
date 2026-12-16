@@ -951,7 +951,7 @@ def test_21b_live_and_ready_endpoints_make_zero_henrik_calls(monkeypatch):
 
 @pytest.mark.asyncio
 @respx.mock
-async def test_22_henrik_cooldown_does_not_affect_riot_or_tracker():
+async def test_22_henrik_cooldown_does_not_affect_riot_or_tracker(riot_mock_transport):
     henrik_calls = 0
 
     def henrik_handler(request: httpx.Request) -> httpx.Response:

@@ -82,13 +82,13 @@ jobs:
       - name: Real PostgreSQL migrations, storage, and T06 two-user security
         env:
           TEST_POSTGRES_URL: postgresql+psycopg://coach_test:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/coach_storage_test_control
-        run: uv run --no-sync pytest -q integration_tests/test_postgres_storage.py integration_tests/test_t06_postgres_security.py
+        run: REQUIRED_POSTGRES_URLS=TEST_POSTGRES_URL uv run --no-sync pytest -p tests.mandatory_postgres -q integration_tests/test_postgres_storage.py integration_tests/test_t06_postgres_security.py
 
       - name: Henrik reservations, crash recovery and PostgreSQL restart/restore
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
           TEST_POSTGRES_URL: postgresql+psycopg://coach_test:synthetic-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/coach_storage_test_control
-        run: uv run --no-sync pytest -v integration_tests/test_henrik_durability.py
+        run: REQUIRED_POSTGRES_URLS=TEST_POSTGRES_URL uv run --no-sync pytest -p tests.mandatory_postgres -v integration_tests/test_henrik_durability.py
 
       - name: Run the seven original T05 cases on a fresh PostgreSQL 16 database
         env:
@@ -107,20 +107,10 @@ jobs:
           suite = ElementTree.parse(os.environ["RUNNER_TEMP"] + "/t05.xml").find("testsuite")
           assert suite is not None and suite.get("tests") == "7" and suite.get("skipped") == "0"
           PY
-          counts() {
-            docker exec "$PG_CONTAINER" psql -XAt -U coach_test -d t05_test -v ON_ERROR_STOP=1 -c \
-              'SELECT (SELECT count(*) FROM users), (SELECT count(*) FROM linked_player_accounts),
-                      (SELECT count(*) FROM coaching_reports), (SELECT count(*) FROM player_match_history);'
-          }
-          before="$(counts)"
-          docker restart "$PG_CONTAINER"
-          for attempt in {1..30}; do
-            if docker exec "$PG_CONTAINER" pg_isready -U coach_test -d t05_test; then break; fi
-            sleep 1
-          done
-          after="$(counts)"
-          test "$before" = "$after"
-          echo "T05 persisted before/after restart: $before / $after"
+          REQUIRED_POSTGRES_URLS=T05_TEST_DATABASE_URL uv run --no-sync pytest -p tests.mandatory_postgres -v integration_tests/test_t05_restart.py
+          docker exec "$PG_CONTAINER" createdb -U coach_test t11_test
+          export T11_TEST_DATABASE_URL="${T05_TEST_DATABASE_URL%/*}/t11_test"
+          REQUIRED_POSTGRES_URLS=T11_TEST_DATABASE_URL uv run --no-sync pytest -p tests.mandatory_postgres -v tests/test_data_engine.py tests/test_t11_consolidation.py tests/test_t11_batch.py tests/test_riot_quota_postgres.py tests/test_t11e.py tests/test_t11e_stack.py
 
   backend-image:
     name: Backend container

@@ -112,7 +112,7 @@ def test_get_player_matches_success(client, mock_player_service):
 
 def test_health_check_success(client, mock_player_service):
     # Setup
-    mock_player_service.health.return_value = {
+    mock_player_service.local_health = lambda: {
         "status": "healthy",
         "providers": {
             "tracker": {"status": "healthy"},

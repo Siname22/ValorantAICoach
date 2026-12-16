@@ -428,8 +428,12 @@ def test_sec005_match_detail_minimizes_unlinked_third_parties(sqlite_db):
             assert session.query(LinkedAccountRecord).count() == 2
 
         resp_a = client.get(f"/matches/{match_id}", headers=headers_a)
-        assert resp_a.status_code == 200
-        returned_names = {p["gameName"] for p in resp_a.json()["players"]}
+        assert resp_a.status_code == 404
+        assert "OwnerAlpha" not in resp_a.text
+        from backend.app.storage.repository import sanitize_match_detail
+
+        safe = sanitize_match_detail(detail, consented_riot_ids={("OwnerAlpha", "T06")})
+        returned_names = {p["gameName"] for p in safe["players"]}
         assert "OwnerAlpha" in returned_names
         assert "Chronicle" not in returned_names
         assert "Sacy" not in returned_names
@@ -439,14 +443,15 @@ def test_sec005_match_detail_minimizes_unlinked_third_parties(sqlite_db):
             f"/matches/{match_id}/timeline?player=OwnerAlpha%23T06",
             headers=headers_a,
         )
-        assert tl.status_code == 200
-        assert tl.json()["summary"]["total_rounds"] == len(detail["roundResults"])
+        assert tl.status_code == 404
+        parsed = TimelineService.parse_match_timeline(
+            safe, player_identifier="OwnerAlpha#T06"
+        )
+        assert parsed.summary.total_rounds == len(detail["roundResults"])
         baseline = TimelineService.parse_match_timeline(
             detail, player_identifier="OwnerAlpha#T06"
         )
-        assert (
-            tl.json()["summary"]["attack_win_rate"] == baseline.summary.attack_win_rate
-        )
+        assert parsed.summary.attack_win_rate == baseline.summary.attack_win_rate
 
 
 # ---------------------------------------------------------------------------
@@ -838,15 +843,15 @@ def test_sec001_to_sec005_two_user_end_to_end_isolation_unlink_and_delete(sqlite
         )
 
         detail_resp = client.get(f"/matches/{shared_match_id}", headers=headers_a)
-        assert detail_resp.status_code == 200
+        assert detail_resp.status_code == 404
         assert "StrangerThirdParty" not in detail_resp.text
-        assert shared in detail_resp.text
+        assert shared not in detail_resp.text
 
         tl_resp = client.get(
             f"/matches/{shared_match_id}/timeline?player={shared}%23T06",
             headers=headers_a,
         )
-        assert tl_resp.status_code == 200
+        assert tl_resp.status_code == 404
         assert "StrangerThirdParty" not in tl_resp.text
 
         gateway = AsyncMock()
@@ -936,7 +941,7 @@ def test_sec001_to_sec005_two_user_end_to_end_isolation_unlink_and_delete(sqlite
         )
         assert (
             client.get(f"/matches/{shared_match_id}", headers=headers_b).status_code
-            == 200
+            == 404
         )
 
         assert client.delete("/auth/me", headers=headers_a).status_code == 200

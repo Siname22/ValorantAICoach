@@ -193,21 +193,19 @@ async def test_riot_match_shard_must_match_verified_region(mock_henrik, mock_rio
 
 
 @pytest.mark.asyncio
-async def test_get_player_fallback_to_riot(
+async def test_get_player_never_falls_back_to_riot(
     player_service, mock_tracker, mock_henrik, mock_riot
 ):
-    # Tracker and Henrik fail, Riot succeeds
+    # Even a working Riot provider cannot be used as fallback.
     mock_tracker.get_player_profile.side_effect = NotFoundError("Not in Tracker")
     mock_henrik.get_account.side_effect = ServerError("Henrik Down")
     mock_riot.get_player_by_riot_id.return_value = RiotPlayer(
         puuid="r-123", gameName="Test", tagLine="NA1", region="latam", accountLevel=50
     )
 
-    profile = await player_service.get_player("Test", "NA1")
-
-    assert profile.puuid == "r-123"
-    assert profile.region == "latam"
-    mock_riot.get_player_by_riot_id.assert_called_once()
+    with pytest.raises(PlayerServiceError):
+        await player_service.get_player("Test", "NA1")
+    mock_riot.get_player_by_riot_id.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -281,7 +279,7 @@ async def test_health_check_aggregation(
 
     assert health["status"] == "degraded"
     assert health["providers"]["tracker"]["status"] == ProviderStatus.HEALTHY
-    assert health["providers"]["riot"]["status"] == ProviderStatus.UNHEALTHY
+    mock_riot.health_check.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -396,7 +394,7 @@ async def test_health_isolates_provider_exception(
 
 
 @pytest.mark.asyncio
-async def test_get_recent_matches_riot_resolves_map_and_agent_names(mock_riot):
+async def test_legacy_history_never_uses_riot(mock_riot):
     from backend.providers.riot.models import Match as RiotMatch
     from backend.providers.riot.models import MatchPlayerStats
 
@@ -417,10 +415,6 @@ async def test_get_recent_matches_riot_resolves_map_and_agent_names(mock_riot):
         )
     ]
     service = PlayerService(mock_riot, None, None)
-    matches = await service.get_recent_matches("Player", "Tag", puuid="test-puuid")
-
-    assert len(matches) == 1
-    assert matches[0].match_id == "riot-match-1"
-    assert matches[0].map_name == "Ascent"
-    assert matches[0].agent_name == "Jett"
-    assert matches[0].provider == "riot"
+    with pytest.raises(PlayerServiceError):
+        await service.get_recent_matches("Player", "Tag", puuid="test-puuid")
+    mock_riot.get_player_match_history.assert_not_called()
