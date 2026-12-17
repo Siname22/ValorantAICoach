@@ -5,7 +5,6 @@ import hashlib
 import json
 import logging
 import math
-import os
 import time
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime, timedelta
@@ -19,6 +18,7 @@ from sqlalchemy import Engine, select, text, update
 
 from backend.app.storage.models import HenrikQuotaRecord
 from backend.providers.base.exceptions import HTTPProviderError
+from backend.providers.base.quota_storage import write_witness
 
 from .rate_limit import (
     DEFAULT_RETRY_AFTER_SECONDS,
@@ -193,10 +193,7 @@ class DurableQuota:
                     # Write ahead of COMMIT. A torn write or rollback causes mismatch,
                     # never a valid old backup after an acknowledged reservation.
                     phase = "witness"
-                    file.seek(0)
-                    if file.write(state.digest()) != 64:
-                        raise QuotaUnavailable()
-                    os.fsync(file.fileno())
+                    write_witness(file, state.digest())
                 phase = "commit"
             return result
         except LocalRateLimitExceeded:

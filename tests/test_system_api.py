@@ -194,9 +194,10 @@ def test_henrik_history_pipeline_preserves_real_player_stats(
 @pytest.mark.parametrize("provider", ["RIOT", "HENRIK", "TRACKER"])
 @respx.mock
 def test_malformed_upstream_data_returns_502(
-    provider_environment, authorized_player, monkeypatch, provider
+    provider_environment, authorized_player, monkeypatch, provider, riot_mock_transport
 ):
     monkeypatch.setenv(f"{provider}_API_KEY", "test-key")
+    monkeypatch.setattr(provider_deps, "_RIOT_ACTIVATION_ALLOWED", True)
     monkeypatch.setenv("RIOT_ACCOUNT_BASE_URL", "https://europe.api.riotgames.com")
     monkeypatch.setenv("HENRIK_BASE_URL", "https://api.henrikdev.xyz/valorant/v1")
     monkeypatch.setenv(
@@ -206,7 +207,11 @@ def test_malformed_upstream_data_returns_502(
     respx.get(url__regex=r"https://.*").respond(200, json={"private": "upstream-body"})
     with TestClient(app) as client:
         response = client.get("/players/Test/EU1")
-    assert response.status_code == 502
+    if provider == "RIOT":
+        assert response.status_code == 503
+        assert not respx.calls
+    else:
+        assert response.status_code == 502
     assert "upstream-body" not in response.text
 
 

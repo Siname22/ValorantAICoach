@@ -333,6 +333,17 @@ export interface ReadinessResponse {
   providers_configured: number;
 }
 
+export interface RiotSyncResult {
+  contract_version?: number;
+  provider?: string;
+  status: string;
+  matches?: PlayerMatch[];
+  downloaded?: number;
+  reused?: number;
+  incomplete?: number;
+  last_synced_at?: string | null;
+}
+
 export interface RoundTimeline {
   round_num: number;
   winning_team: string;

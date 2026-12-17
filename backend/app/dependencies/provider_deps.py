@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 # Keep the application's live provider closed until durable quota accounting
 # and recovery of interrupted attempts have been verified.
 _HENRIK_ACTIVATION_ALLOWED = False
+_RIOT_ACTIVATION_ALLOWED = False  # RSO, assigned quota and durable ledger pending.
 
 
 def _henrik_options(store, config: HenrikConfig) -> dict:
@@ -66,6 +67,10 @@ def create_player_service() -> PlayerService:
         if name == "henrik" and not _HENRIK_ACTIVATION_ALLOWED:
             disabled[name] = "disabled"
             logger.warning("HenrikDev activation blocked by the quota safety gate")
+            continue
+        if name == "riot" and not _RIOT_ACTIVATION_ALLOWED:
+            disabled[name] = "disabled"
+            logger.warning("Riot activation blocked pending RSO and durable quota")
             continue
         options = _henrik_options(store, config) if name == "henrik" else {}
         providers[f"{name}_provider"] = provider_type(config, **options)

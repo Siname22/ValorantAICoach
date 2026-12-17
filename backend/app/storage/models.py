@@ -3,11 +3,13 @@ from typing import Any
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    Index,
     Integer,
     String,
     Text,
@@ -57,11 +59,24 @@ class PlayerRecord(Base):
 
 class PlayerSnapshot(Base):
     __tablename__ = "player_snapshots"
+    __table_args__ = (
+        Index(
+            "ix_snapshot_page",
+            "linked_account_id",
+            "operation",
+            "match_timestamp",
+            "key",
+        ),
+    )
+    match_timestamp: Mapped[int | None] = mapped_column(BigInteger)
 
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     operation: Mapped[str] = mapped_column(String(32))
     player_id: Mapped[str | None] = mapped_column(
         ForeignKey("players.id", ondelete="CASCADE")
+    )
+    linked_account_id: Mapped[str | None] = mapped_column(
+        ForeignKey("linked_player_accounts.id", ondelete="CASCADE"), index=True
     )
     payload: Mapped[Any] = mapped_column(JSON, nullable=False)
     providers: Mapped[list[str]] = mapped_column(JSON, nullable=False)
@@ -132,7 +147,10 @@ class UserRecord(Base):
         Boolean, default=True, server_default=true(), nullable=False
     )
     is_admin: Mapped[bool] = mapped_column(
-        Boolean, default=False, server_default=false(), nullable=False
+        Boolean,
+        default=False,
+        server_default=false(),
+        nullable=False,
     )
     created_at: Mapped[datetime] = mapped_column(UTCDateTime())
 
@@ -151,12 +169,21 @@ class LinkedAccountRecord(Base):
     puuid: Mapped[str | None] = mapped_column(Text, nullable=True)
     region: Mapped[str | None] = mapped_column(String(16), nullable=True)
     is_primary: Mapped[bool] = mapped_column(
-        Boolean, default=False, server_default=false(), nullable=False
+        Boolean,
+        default=False,
+        server_default=false(),
+        nullable=False,
     )
     linked_at: Mapped[datetime] = mapped_column(UTCDateTime())
     last_synced_at: Mapped[datetime | None] = mapped_column(
         UTCDateTime(), nullable=True, default=None
     )
+    # Only a future verified RSO callback may issue these; never inferred from links.
+    riot_consent_id: Mapped[str | None] = mapped_column(String(36))
+    riot_consent_puuid: Mapped[str | None] = mapped_column(Text)
+    riot_consent_expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    riot_sync_token: Mapped[str | None] = mapped_column(String(36))
+    riot_sync_until: Mapped[datetime | None] = mapped_column(UTCDateTime())
 
 
 class HenrikQuotaRecord(Base):
@@ -166,4 +193,14 @@ class HenrikQuotaRecord(Base):
     __table_args__ = (CheckConstraint("id = 1", name="ck_henrik_singleton"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    state: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+
+
+class RiotQuotaRecord(Base):
+    """One indexed serialization point per opaque application domain."""
+
+    __tablename__ = "riot_quota"
+    __table_args__ = (CheckConstraint("length(domain) = 32", name="ck_riot_domain"),)
+
+    domain: Mapped[str] = mapped_column(String(32), primary_key=True)
     state: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)

@@ -10,7 +10,7 @@ class RiotConfig(ProviderConfig):
     """Official VALORANT shard and continental account routing.
 
     RIOT_REGION selects eu, na, latam, br, ap or kr and supplies the default
-    shard host. RIOT_BASE_URL can override that host. RIOT_ACCOUNT_BASE_URL
+    shard host. RIOT_BASE_URL must match that host. RIOT_ACCOUNT_BASE_URL
     independently selects the nearest account cluster: europe (default),
     americas or asia, e.g. https://americas.api.riotgames.com for North America.
     """
@@ -30,6 +30,7 @@ class RiotConfig(ProviderConfig):
     match_history_limit: int = Field(
         10, ge=1, le=20, description="Maximum match details fetched per history"
     )
+    total_timeout_seconds: float = Field(12.0, gt=0, le=60)
 
     @field_validator("account_base_url")
     @classmethod
@@ -40,4 +41,10 @@ class RiotConfig(ProviderConfig):
     def use_region_host(self) -> Self:
         if "base_url" not in self.model_fields_set:
             self.base_url = f"https://{self.region}.api.riotgames.com"
+        if self.base_url != f"https://{self.region}.api.riotgames.com":
+            raise ValueError("Invalid Riot shard host")
+        if self.account_base_url not in {
+            f"https://{c}.api.riotgames.com" for c in ("europe", "americas", "asia")
+        }:
+            raise ValueError("Invalid Riot account host")
         return self

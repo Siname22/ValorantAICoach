@@ -179,3 +179,7 @@ $RECYCLE.BIN/
 
 # Local T08 test-runner dependencies and downloads
 .t08-tmp/
+
+# Isolated consolidation evidence and test directories (never delete .pytest-tmp).
+.t11-*/
+.pytest-tmp/

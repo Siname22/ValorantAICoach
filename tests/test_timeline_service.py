@@ -633,8 +633,16 @@ async def test_timeline_analytics_with_anterior_name_and_failed_profile_resoluti
 
     analytics = await service.get_player_timeline_analytics("NewAlice", "EU1")
 
-    # Alice's team (Red) won 100% on attack, NOT 0% from Blue (Enemy)
-    assert analytics.overall_attack_win_rate == 100.0
+    # Legacy data cannot authorize an application read. Keep checking the
+    # timeline algorithm separately with the synthetic authorized input.
+    assert analytics.matches_analyzed == 0
+    authorized = TimelineService.aggregate_player_timeline_analytics(
+        [match_detail],
+        player_identifier="p-alice-permanent",
+        game_name="NewAlice",
+        tag_line="EU1",
+    )
+    assert authorized.overall_attack_win_rate == 100.0
     await service.close()
 
 

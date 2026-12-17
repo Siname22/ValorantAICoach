@@ -75,6 +75,7 @@ class BaseHTTPClient:
 
         last_exception = None
         for attempt in range(self.config.retries + 1):
+            self._before_attempt()
             start_time = time.perf_counter()
             try:
                 response = await client.request(
@@ -117,10 +118,7 @@ class BaseHTTPClient:
             except HTTPProviderError as e:
                 # For 4xx/5xx errors, we might not want to retry unless it's a
                 # 5xx or 429.
-                if attempt < self.config.retries and (
-                    (e.status_code is not None and e.status_code >= 500)
-                    or e.status_code == 429
-                ):
+                if attempt < self.config.retries and self._should_retry(e):
                     wait_time = getattr(e, "retry_after", None)
                     if wait_time is None:
                         wait_time = self.config.backoff_factor * (2**attempt)
@@ -130,6 +128,14 @@ class BaseHTTPClient:
 
         raise last_exception or HTTPProviderError(
             f"Request failed for {self.provider_name}"
+        )
+
+    def _before_attempt(self) -> None:
+        """Provider-specific admission check, including retries after backoff."""
+
+    def _should_retry(self, error: HTTPProviderError) -> bool:
+        return (error.status_code is not None and error.status_code >= 500) or (
+            error.status_code == 429
         )
 
     def _normalize_endpoint(self, endpoint: str) -> str:

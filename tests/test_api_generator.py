@@ -11,7 +11,8 @@ import pytest
 
 def test_generated_report_methods_keep_optional_region(tmp_path):
     node = shutil.which("node.exe") or shutil.which("node")
-    if node is None:
+    docker = os.getenv("VAC_NODE_DOCKER") == "1"
+    if node is None and not docker:
         pytest.skip("Node runtime unavailable")
     root = Path(__file__).resolve().parents[1]
     spec = tmp_path / "openapi.json"
@@ -38,8 +39,30 @@ def test_generated_report_methods_keep_optional_region(tmp_path):
     env = os.environ.copy()
     env["VAC_OPENAPI_PATH"] = str(spec)
     env["VAC_API_OUTPUT_DIR"] = str(output)
+    script = root / "frontend/web/scripts/generate-api.mjs"
+    if docker:
+        command = [
+            "docker",
+            "run",
+            "--rm",
+            "--pull=never",
+            "--network=none",
+            "-v",
+            f"{script}:/generate-api.mjs:ro",
+            "-v",
+            f"{tmp_path}:/work",
+            "-e",
+            "VAC_OPENAPI_PATH=/work/openapi.json",
+            "-e",
+            "VAC_API_OUTPUT_DIR=/work/generated",
+            "node:22-alpine",
+            "node",
+            "/generate-api.mjs",
+        ]
+    else:
+        command = [node, str(script)]
     result = subprocess.run(
-        [node, str(root / "frontend/web/scripts/generate-api.mjs")],
+        command,
         check=False,
         env=env,
         capture_output=True,

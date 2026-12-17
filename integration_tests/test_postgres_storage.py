@@ -442,9 +442,13 @@ def test_real_match_upserts_isolate_players_and_providers(postgres_database):
             ["riot"],
         )
         store.put(detail_key, "match_detail", detail_parameters, detail, ["riot"])
-        assert store.get(ada_key) == updated_ada
+        assert store.get(ada_key) is None
+        with Session(engine) as session:
+            assert session.get(PlayerSnapshot, ada_key).payload == updated_ada
         assert store.get(bob_key) == [bob_match]
-        minimized = store.get(detail_key)
+        assert store.get(detail_key) is None
+        with Session(engine) as session:
+            minimized = session.get(PlayerSnapshot, detail_key).payload
         assert minimized["players"][0]["puuid"].startswith("anon-")
         assert "detail-player" not in minimized["players"][0].values()
         assert minimized == sanitize_match_detail(detail)

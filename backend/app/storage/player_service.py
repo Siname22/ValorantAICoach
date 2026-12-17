@@ -42,6 +42,10 @@ class PersistentPlayerService(PlayerService):
         super().__init__(**providers)
         self.store = store
         self._locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
+        from backend.app.services.riot_data_engine import RiotDataEngine
+        from backend.app.storage.riot_sync import RiotSyncStore
+
+        self.riot_engine = RiotDataEngine(RiotSyncStore(store), self.riot)
 
     async def _storage_call(self, operation, *args):
         try:
@@ -68,6 +72,10 @@ class PersistentPlayerService(PlayerService):
                 except ValidationError:
                     logger.warning("Invalid cached player data; refreshing")
             value, providers = await fetch()
+            if "riot" in providers:
+                raise PlayerServiceUnavailableError(
+                    "Private acquisition requires consent."
+                )
             await self._storage_call(
                 self.store.put,
                 key,
@@ -165,26 +173,9 @@ class PersistentPlayerService(PlayerService):
             fetch,
         )
 
-    async def get_match(self, match_id: str) -> dict[str, Any]:
-        original = super().get_match
-
-        async def fetch():
-            try:
-                return await original(match_id), ["riot"]
-            except PlayerServiceUnavailableError:
-                stored = await self._storage_call(self.store.get_match_record, match_id)
-                if stored is not None:
-                    return stored, ["stored"]
-                raise
-
-        return await self._cached(
-            "match_detail", {"match_id": match_id}, TypeAdapter(MatchDetail), fetch
-        )
-
     async def can_access_match(self, user_id: str, match_id: str) -> bool:
-        return await self._storage_call(
-            self.store.user_has_match_history, user_id, match_id
-        )
+        # Legacy global Riot detail has no verifiable acquisition consent.
+        return False
 
     async def has_active_link(
         self, user_id: str, game_name: str, tag_line: str, region: str | None

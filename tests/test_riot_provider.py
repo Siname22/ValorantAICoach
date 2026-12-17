@@ -21,7 +21,7 @@ SHARD_URL = "https://eu.api.riotgames.com"
 
 
 @pytest.fixture(autouse=True)
-def isolate_riot_environment(monkeypatch):
+def isolate_riot_environment(monkeypatch, riot_mock_transport):
     for name in os.environ:
         if name.startswith("RIOT_"):
             monkeypatch.delenv(name)
@@ -132,10 +132,10 @@ def test_riot_config_preserves_explicit_shard_host():
     config = RiotConfig(
         api_key="test-riot-key",
         region="na",
-        base_url="https://custom.api.riotgames.com",
+        base_url="https://na.api.riotgames.com",
         _env_file=None,
     )
-    assert config.base_url == "https://custom.api.riotgames.com"
+    assert config.base_url == "https://na.api.riotgames.com"
 
 
 @pytest.mark.asyncio
@@ -198,7 +198,8 @@ async def test_riot_account_propagates_http_errors(
         await riot_provider.get_player_by_riot_id("Player", "123")
 
     assert error.value.status_code == status_code
-    assert error.value.response_body == "upstream error"
+    assert error.value.response_body is None
+    assert "upstream error" not in str(error.value)
     assert route.call_count == 1
 
 
@@ -698,11 +699,11 @@ async def test_riot_health_does_not_expose_error_body(riot_provider):
 @pytest.mark.asyncio
 @respx.mock
 @pytest.mark.parametrize(
-    ("retry_after", "expected_wait"),
-    [("2", 2.0), ("0", 0.0), ("invalid", 0.5), ("-1", 0.5), ("nan", 0.5)],
+    ("retry_after", "expected_delay"),
+    [("2", 2.0), ("0", 1.0), ("invalid", None), ("-1", None), ("nan", None)],
 )
-async def test_riot_rate_limit_retry_respects_valid_retry_after(
-    riot_provider, riot_config, monkeypatch, retry_after, expected_wait
+async def test_riot_rate_limit_propagates_without_retry(
+    riot_provider, riot_config, monkeypatch, retry_after, expected_delay
 ):
     riot_config.retries = 1
     sleep = AsyncMock()
@@ -714,11 +715,11 @@ async def test_riot_rate_limit_retry_respects_valid_retry_after(
         ]
     )
 
-    player = await riot_provider.get_player_by_riot_id("Player", "123")
-
-    assert player.puuid == "account-puuid"
-    assert route.call_count == 2
-    sleep.assert_awaited_once_with(expected_wait)
+    with pytest.raises(RiotRateLimitError) as error:
+        await riot_provider.get_player_by_riot_id("Player", "123")
+    assert error.value.retry_after == expected_delay
+    assert route.call_count == 1
+    sleep.assert_not_awaited()
 
 
 @pytest.mark.asyncio
